@@ -615,7 +615,12 @@ upload flow adds its own `'image'` item. `createNode` may return a promise, and
 resolving to `null` cancels:
 
 ```tsx
-const insertItems = useMemo(
+import {
+  createDefaultBlockDocumentInsertItems,
+  type BlockDocumentInsertItem,
+} from '@sqlrooms/documents';
+
+const insertItems = useMemo<BlockDocumentInsertItem[]>(
   () => [
     ...createDefaultBlockDocumentInsertItems(),
     {
