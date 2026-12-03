@@ -37,6 +37,7 @@ import {
   loadTableSchemas,
   LoadTableSchemasFilter,
   LoadTableSchemasFilterFunction,
+  SchemaCatalogFilterEntry,
 } from './loadTableSchemas';
 
 const DUCKDB_COMMAND_OWNER = '@sqlrooms/duckdb';
@@ -47,7 +48,7 @@ const DUCKDB_TEMP_DATABASE = 'temp';
 
 /**
  * Default predicate: which tables/schemas/databases appear in the data source panel.
- * Hides `__sqlrooms_*` names and DuckDB's `temp` database.
+ * Hides `__sqlrooms*` names and DuckDB's `temp` database.
  */
 export const defaultLoadTableSchemasFilter: LoadTableSchemasFilterFunction = (
   table: QualifiedTableName,
@@ -67,10 +68,9 @@ export const defaultLoadTableSchemasFilter: LoadTableSchemasFilterFunction = (
 
 /**
  * Factory returning {@link defaultLoadTableSchemasFilter}.
- * Hides `__sqlrooms_*` names and DuckDB's `temp` database.
+ * Hides `__sqlrooms*` names and DuckDB's `temp` database.
  * A custom {@link CreateDuckDbSliceProps.loadTableSchemasFilter} replaces this
- * default; call the returned filter from it to add rules while keeping the
- * default hiding.
+ * default; it receives the default as its third argument to build on.
  */
 export function createDefaultLoadTableSchemasFilter(): LoadTableSchemasFilterFunction {
   return defaultLoadTableSchemasFilter;
@@ -379,19 +379,33 @@ export type CreateDuckDbSliceProps = {
    * Optional selectable-table filter for `db.tables` and `loadTableSchemas`.
    * Receives catalog metadata, including `isView`, as its second argument.
    * An independent catalog filter may retain entries in `db.schemaTrees`.
-   * Defaults to {@link createDefaultLoadTableSchemasFilter}. A custom filter
-   * replaces the default, so call the default from it to keep hiding
-   * `__sqlrooms*` names and the `temp` database. `null` disables filtering.
+   * Defaults to {@link defaultLoadTableSchemasFilter}. A custom filter
+   * replaces the default; to keep hiding `__sqlrooms*` names and the `temp`
+   * database, build on the default it receives as the third argument:
+   * `(table, metadata, defaultFilter) => defaultFilter(table, metadata) && ...`.
+   * `null` disables filtering.
    */
-  loadTableSchemasFilter?: LoadTableSchemasFilterFunction | null;
+  loadTableSchemasFilter?:
+    | ((
+        table: QualifiedTableName,
+        metadata: DataTable | undefined,
+        defaultFilter: LoadTableSchemasFilterFunction,
+      ) => boolean)
+    | null;
   /**
-   * Optional catalog visibility filter for the data source panel.
-   * Defaults to {@link defaultLoadSchemaCatalogFilter}. When omitted, custom
-   * table filters still apply to table entries while schemas/databases use the default.
-   * A custom catalog filter replaces the default; call
-   * {@link defaultLoadSchemaCatalogFilter} from it to keep the default hiding.
+   * Optional catalog visibility filter for `db.schemaTrees` (the data source
+   * panel). When omitted, `loadTableSchemasFilter` applies to table entries and
+   * databases/schemas use {@link defaultLoadSchemaCatalogFilter}. A custom
+   * catalog filter replaces the default; build on the default it receives as
+   * the third argument to keep the default hiding. `null` disables filtering.
    */
-  loadSchemaCatalogFilter?: LoadSchemaCatalogFilterFunction | null;
+  loadSchemaCatalogFilter?:
+    | ((
+        entry: SchemaCatalogFilterEntry,
+        metadata: DataTable | undefined,
+        defaultFilter: LoadSchemaCatalogFilterFunction,
+      ) => boolean)
+    | null;
 };
 
 /**
@@ -399,9 +413,23 @@ export type CreateDuckDbSliceProps = {
  */
 export function createDuckDbSlice({
   connector = createWasmDuckDbConnector(),
-  loadTableSchemasFilter = defaultLoadTableSchemasFilter,
-  loadSchemaCatalogFilter,
+  loadTableSchemasFilter: customTableFilter,
+  loadSchemaCatalogFilter: customCatalogFilter,
 }: CreateDuckDbSliceProps = {}): StateCreator<DuckDbSliceState> {
+  // Hand custom filters the defaults as their third argument to build on.
+  const loadTableSchemasFilter: LoadTableSchemasFilterFunction | null =
+    customTableFilter === undefined
+      ? defaultLoadTableSchemasFilter
+      : customTableFilter &&
+        ((table, metadata) =>
+          customTableFilter(table, metadata, defaultLoadTableSchemasFilter));
+  const loadSchemaCatalogFilter:
+    | LoadSchemaCatalogFilterFunction
+    | null
+    | undefined =
+    customCatalogFilter &&
+    ((entry, metadata) =>
+      customCatalogFilter(entry, metadata, defaultLoadSchemaCatalogFilter));
   let refreshPromise: Promise<DataTable[]> | null = null;
   let pendingSchemaRefresh = false;
   const effectiveSchemaCatalogFilter =
