@@ -214,7 +214,12 @@ export function createStatefulBlockInsertItems(
 /** Where an insert item's node goes. */
 export type BlockDocumentInsertTarget =
   | {
-      /** Insert at the current selection. */
+      /**
+       * Insert at the current selection. After an async `createNode`, the
+       * insert goes to the top-level block that held the selection when the
+       * item was chosen: at the selection if it is still in that block,
+       * otherwise right after the block, and nowhere if the block is gone.
+       */
       kind: 'selection';
     }
   | {
@@ -255,17 +260,46 @@ function findTopLevelBlock(editor: Editor, blockId: string) {
   return found as {pos: number; node: ProseMirrorNode} | null;
 }
 
+/** Id of the top-level block holding (or selected by) the current selection. */
+function selectionBlockId(editor: Editor): string | undefined {
+  const {$from} = editor.state.selection;
+  const block = $from.depth >= 1 ? $from.node(1) : $from.nodeAfter;
+  const id: unknown = block?.attrs.id;
+  return typeof id === 'string' ? id : undefined;
+}
+
+function applySelectionInsert(
+  editor: Editor,
+  created: Record<string, unknown>,
+  selectionBlock: string | undefined,
+) {
+  if (selectionBlock !== undefined) {
+    const block = findTopLevelBlock(editor, selectionBlock);
+    if (!block) return;
+    if (selectionBlockId(editor) !== selectionBlock) {
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(block.pos + block.node.nodeSize, created)
+        .run();
+      return;
+    }
+  }
+  editor.chain().focus().insertContent(created).run();
+}
+
 function applyInsert(
   editor: Editor,
   item: BlockDocumentInsertItem,
   target: BlockDocumentInsertTarget,
   created: Record<string, unknown> | null,
   findTargetById: boolean,
+  selectionBlock: string | undefined,
 ) {
   if (!created || editor.isDestroyed) return;
 
   if (target.kind === 'selection') {
-    editor.chain().focus().insertContent(created).run();
+    applySelectionInsert(editor, created, selectionBlock);
     return;
   }
 
@@ -299,8 +333,8 @@ function applyInsert(
  *
  * A synchronous `createNode` is applied right away and this returns
  * `undefined`. A promise is awaited: further inserts into the same editor are
- * ignored until it settles, the target block is re-found by `blockId` (not by
- * its old position), `null` cancels, and a rejection is logged without
+ * ignored until it settles, the target block is re-found by id (not by its
+ * old position) and the insert is skipped if it is gone, `null` cancels, and a rejection is logged without
  * changing the document. In that case the returned promise settles once the
  * insert is done, so callers can close their menus right away. While another
  * insert is pending this returns `undefined` without calling `createNode`.
@@ -322,13 +356,17 @@ export function insertBlockDocumentItem({
 
   const created = item.createNode(nodeId, createNodeOptions);
   if (!isPromiseLike(created)) {
-    applyInsert(editor, item, target, created, false);
+    applyInsert(editor, item, target, created, false, undefined);
     return undefined;
   }
 
   pendingInsertEditors.add(editor);
+  const selectionBlock =
+    target.kind === 'selection' ? selectionBlockId(editor) : undefined;
   return Promise.resolve(created)
-    .then((node) => applyInsert(editor, item, target, node, true))
+    .then((node) =>
+      applyInsert(editor, item, target, node, true, selectionBlock),
+    )
     .catch((error: unknown) => {
       console.error(`Failed to insert block for item "${item.id}"`, error);
     })

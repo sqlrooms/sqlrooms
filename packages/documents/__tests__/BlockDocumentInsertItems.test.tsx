@@ -415,6 +415,88 @@ describe('BlockDocumentEditor.Toolbar', () => {
     expect(createNode).toHaveBeenCalledTimes(2);
   });
 
+  function twoParagraphDocument(): BlockDocumentContent {
+    return {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          attrs: {id: 'block-a'},
+          content: [{type: 'text', text: 'A'}],
+        },
+        {
+          type: 'paragraph',
+          attrs: {id: 'block-b'},
+          content: [{type: 'text', text: 'B'}],
+        },
+      ],
+    };
+  }
+
+  function blockEnd(editor: Editor, id: string) {
+    let end = 0;
+    editor.state.doc.forEach((node, offset) => {
+      if (node.attrs.id === id) end = offset + node.nodeSize - 1;
+    });
+    return end;
+  }
+
+  async function startAsyncToolbarInsert() {
+    const pending = deferred<Record<string, unknown> | null>();
+    const {container, editor} = await mountEditor({
+      toolbar: true,
+      value: twoParagraphDocument(),
+      insertItems: [{...calloutItem(() => pending.promise), id: 'chart'}],
+    });
+    act(() => {
+      editor.commands.setTextSelection(blockEnd(editor, 'block-a'));
+    });
+    act(() =>
+      container
+        .querySelector<HTMLElement>('[aria-label="Insert callout"]')!
+        .click(),
+    );
+    return {editor, pending};
+  }
+
+  it('inserts an async item after its original block if the selection moved', async () => {
+    const {editor, pending} = await startAsyncToolbarInsert();
+    act(() => {
+      editor.commands.setTextSelection(blockEnd(editor, 'block-b'));
+    });
+    await act(async () => {
+      pending.resolve({type: 'horizontalRule', attrs: {id: 'new-rule'}});
+      await pending.promise;
+    });
+    expect(topLevelBlocks(editor).map((block) => block.id)).toEqual([
+      'block-a',
+      'new-rule',
+      'block-b',
+    ]);
+  });
+
+  it('skips an async toolbar insert if its original block is deleted', async () => {
+    const {editor, pending} = await startAsyncToolbarInsert();
+    await act(async () => {
+      let from = 0;
+      let to = 0;
+      editor.state.doc.forEach((node, offset) => {
+        if (node.attrs.id === 'block-a') {
+          from = offset;
+          to = offset + node.nodeSize;
+        }
+      });
+      editor.view.dispatch(editor.state.tr.delete(from, to));
+    });
+    await act(async () => {
+      pending.resolve({type: 'horizontalRule', attrs: {id: 'new-rule'}});
+      await pending.promise;
+    });
+    expect(topLevelBlocks(editor).map((block) => block.id)).toEqual([
+      'block-b',
+    ]);
+  });
+
   it('renders composed children in the given order', async () => {
     const {container} = await mountEditor({
       insertItems: [...createDefaultBlockDocumentInsertItems(), imageItem],
