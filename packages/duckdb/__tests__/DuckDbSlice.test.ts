@@ -166,7 +166,7 @@ describe('DuckDbSlice', () => {
               view,
             }),
         ).rejects.toThrow(
-          'createTableFromQuery: temporary tables and views are not supported by the DuckDB-Wasm connector',
+          "createTableFromQuery: temp tables aren't supported by the DuckDB-Wasm connector",
         );
       }
       // Rejected before any CREATE statement reaches DuckDB.
