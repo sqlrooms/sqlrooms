@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it} from '@jest/globals';
+import {afterEach, beforeEach, describe, expect, it, jest} from '@jest/globals';
 import {Server} from '@modelcontextprotocol/sdk/server/index.js';
 import {
   CallToolRequestSchema,
@@ -18,6 +18,11 @@ import {
   type PreparedExternalTarget,
 } from '../external/runScenario';
 import {defineScenario} from '../scenario';
+
+// Most tests here spawn a Node child process and start an MCP host. That takes
+// milliseconds locally but can exceed Jest's 5 s default on a busy CI runner,
+// so allow the same budget as the process tests in supervise.test.ts.
+jest.setTimeout(30_000);
 
 /**
  * A stand-in CLI: lists tools, calls `increment`, prints JSONL. It exercises
