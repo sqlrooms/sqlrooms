@@ -260,23 +260,53 @@ function findTopLevelBlock(editor: Editor, blockId: string) {
   return found as {pos: number; node: ProseMirrorNode} | null;
 }
 
-/** Id of the top-level block holding (or selected by) the current selection. */
-function selectionBlockId(editor: Editor): string | undefined {
-  const {$from} = editor.state.selection;
-  const block = $from.depth >= 1 ? $from.node(1) : $from.nodeAfter;
-  const id: unknown = block?.attrs.id;
-  return typeof id === 'string' ? id : undefined;
+/**
+ * Identifies a top-level block across edits: by its block id, or by its index
+ * and type for blocks without one, such as the document title.
+ */
+type TopLevelBlockKey = {id: string} | {index: number; type: string};
+
+/** Key of the top-level block holding (or selected by) the current selection. */
+function selectionBlockKey(editor: Editor): TopLevelBlockKey | null {
+  const {doc, selection} = editor.state;
+  const index = selection.$from.index(0);
+  const node = doc.maybeChild(index);
+  if (!node) return null;
+  const id: unknown = node.attrs.id;
+  return typeof id === 'string' ? {id} : {index, type: node.type.name};
+}
+
+function isSameBlockKey(a: TopLevelBlockKey | null, b: TopLevelBlockKey) {
+  if (!a) return false;
+  if ('id' in a || 'id' in b) {
+    return 'id' in a && 'id' in b && a.id === b.id;
+  }
+  return a.index === b.index && a.type === b.type;
+}
+
+function findTopLevelBlockByKey(editor: Editor, key: TopLevelBlockKey) {
+  if ('id' in key) return findTopLevelBlock(editor, key.id);
+  let found: {pos: number; node: ProseMirrorNode} | null = null;
+  editor.state.doc.forEach((node, offset, index) => {
+    if (index === key.index && node.type.name === key.type) {
+      found = {pos: offset, node};
+    }
+  });
+  return found as {pos: number; node: ProseMirrorNode} | null;
 }
 
 function applySelectionInsert(
   editor: Editor,
   created: Record<string, unknown>,
-  selectionBlock: string | undefined,
+  async: boolean,
+  selectionBlock: TopLevelBlockKey | null,
 ) {
-  if (selectionBlock !== undefined) {
-    const block = findTopLevelBlock(editor, selectionBlock);
+  if (async) {
+    // Only a synchronous insert may fall back to wherever the selection is.
+    if (!selectionBlock) return;
+    const block = findTopLevelBlockByKey(editor, selectionBlock);
     if (!block) return;
-    if (selectionBlockId(editor) !== selectionBlock) {
+    if (!isSameBlockKey(selectionBlockKey(editor), selectionBlock)) {
       editor
         .chain()
         .focus()
@@ -293,18 +323,18 @@ function applyInsert(
   item: BlockDocumentInsertItem,
   target: BlockDocumentInsertTarget,
   created: Record<string, unknown> | null,
-  findTargetById: boolean,
-  selectionBlock: string | undefined,
+  async: boolean,
+  selectionBlock: TopLevelBlockKey | null,
 ) {
   if (!created || editor.isDestroyed) return;
 
   if (target.kind === 'selection') {
-    applySelectionInsert(editor, created, selectionBlock);
+    applySelectionInsert(editor, created, async, selectionBlock);
     return;
   }
 
   let block: {pos: number; node: ProseMirrorNode} | null;
-  if (findTargetById) {
+  if (async) {
     block = findTopLevelBlock(editor, target.blockId);
   } else {
     const node = editor.state.doc.nodeAt(target.pos);
@@ -334,10 +364,11 @@ function applyInsert(
  * A synchronous `createNode` is applied right away and this returns
  * `undefined`. A promise is awaited: further inserts into the same editor are
  * ignored until it settles, the target block is re-found by id (not by its
- * old position) and the insert is skipped if it is gone, `null` cancels, and a rejection is logged without
- * changing the document. In that case the returned promise settles once the
- * insert is done, so callers can close their menus right away. While another
- * insert is pending this returns `undefined` without calling `createNode`.
+ * old position) and the insert is skipped if it is gone, `null` cancels, and
+ * a rejection is logged without changing the document. In that case the
+ * returned promise settles once the insert is done, so callers can close
+ * their menus right away. While another insert is pending this returns
+ * `undefined` without calling `createNode`.
  */
 export function insertBlockDocumentItem({
   editor,
@@ -356,13 +387,13 @@ export function insertBlockDocumentItem({
 
   const created = item.createNode(nodeId, createNodeOptions);
   if (!isPromiseLike(created)) {
-    applyInsert(editor, item, target, created, false, undefined);
+    applyInsert(editor, item, target, created, false, null);
     return undefined;
   }
 
   pendingInsertEditors.add(editor);
   const selectionBlock =
-    target.kind === 'selection' ? selectionBlockId(editor) : undefined;
+    target.kind === 'selection' ? selectionBlockKey(editor) : null;
   return Promise.resolve(created)
     .then((node) =>
       applyInsert(editor, item, target, node, true, selectionBlock),
