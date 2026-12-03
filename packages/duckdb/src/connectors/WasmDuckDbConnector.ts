@@ -38,12 +38,9 @@ const FORMAT_SNIFF_BYTES = 4096;
  */
 export function createWasmTempObjectError(operation: string): Error {
   return new Error(
-    `${operation}: temporary tables and views are not supported by the ` +
-      `DuckDB-Wasm connector. DuckDB keeps a temp object only on the ` +
-      `connection that created it, and this connector runs each query on its ` +
-      `own connection, so later queries could not see it. Create a regular ` +
-      `table instead; to hide it from the table list, use the DuckDB slice's ` +
-      `loadTableSchemasFilter and loadSchemaCatalogFilter.`,
+    `${operation}: temp tables aren't supported by the DuckDB-Wasm connector ` +
+      `(each query runs on its own connection); create a regular table and ` +
+      `hide it with loadTableSchemasFilter/loadSchemaCatalogFilter.`,
   );
 }
 
