@@ -129,6 +129,36 @@ function RoomActions() {
 }
 ```
 
+## Hiding internal tables
+
+Apps sometimes keep tables that users should not pick from, such as a staging
+table for a pending replacement. Pass a table filter to the DuckDB slice through
+`createDbProps.duckDb`. It receives the default filter, which hides
+`__sqlrooms*` names and DuckDB's `temp` database, as its third argument; build
+on it so that hiding is kept:
+
+```ts
+createRoomShellSlice({
+  // ...
+  createDbProps: {
+    duckDb: {
+      loadTableSchemasFilter: (table, metadata, defaultFilter) =>
+        defaultFilter(table, metadata) && !table.table.startsWith('staging_'),
+    },
+  },
+})(set, get, store);
+```
+
+Matching tables disappear from `db.tables` and the data source panel after the
+next schema refresh, but stay queryable by SQL. Use `loadSchemaCatalogFilter`
+only to hide whole schemas or databases; see
+[`@sqlrooms/duckdb`](../duckdb/README.md#table-visibility-and-catalog-inspection).
+
+Unlike a temp table, a hidden table is not dropped for you. In a file-backed
+database it survives a crash or reload, keeps its name, and is hard to spot
+because it is hidden. Create it with `CREATE OR REPLACE`, and drop leftovers on
+startup.
+
 ## Persistence
 
 Use `persistSliceConfigs` with schemas:

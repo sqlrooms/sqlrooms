@@ -87,6 +87,26 @@ filter applies to catalog table entries too. `null` disables the respective filt
 Hiding a database, schema, or table from the catalog does not remove tables
 accepted by `loadTableSchemasFilter` from `db.tables`.
 
+A custom filter replaces the default one, which hides `__sqlrooms*` names and
+DuckDB's `temp` database. Each filter receives that default as its third
+argument, so build on it to add rules and keep the default hiding:
+
+```ts
+import {createDuckDbSlice} from '@sqlrooms/duckdb';
+
+createDuckDbSlice({
+  // Also hides these tables from `db.schemaTrees`, since no catalog filter is set.
+  loadTableSchemasFilter: (table, metadata, defaultFilter) =>
+    defaultFilter(table, metadata) && !table.table.startsWith('staging_'),
+});
+```
+
+Add `loadSchemaCatalogFilter` only to hide whole schemas or databases from the
+catalog, again building on its default:
+`(entry, metadata, defaultFilter) => defaultFilter(entry, metadata) && !(entry.type === 'schema' && entry.schema === 'scratch')`.
+With `@sqlrooms/room-shell`, pass these options as
+`createRoomShellSlice({createDbProps: {duckDb: {...}}})`.
+
 ### Monitoring WebSocket DuckDB Connections
 
 `createWebSocketDuckDbConnector()` exposes the persistent WebSocket lifecycle
