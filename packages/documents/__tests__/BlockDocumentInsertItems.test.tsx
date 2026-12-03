@@ -441,7 +441,7 @@ describe('BlockDocumentEditor.Toolbar', () => {
     return end;
   }
 
-  async function startAsyncToolbarInsert() {
+  async function startAsyncToolbarInsert(caretInTitle = false) {
     const pending = deferred<Record<string, unknown> | null>();
     const {container, editor} = await mountEditor({
       toolbar: true,
@@ -449,7 +449,10 @@ describe('BlockDocumentEditor.Toolbar', () => {
       insertItems: [{...calloutItem(() => pending.promise), id: 'chart'}],
     });
     act(() => {
-      editor.commands.setTextSelection(blockEnd(editor, 'block-a'));
+      // Position 1 is inside the title node, which has no block id.
+      editor.commands.setTextSelection(
+        caretInTitle ? 1 : blockEnd(editor, 'block-a'),
+      );
     });
     act(() =>
       container
@@ -471,6 +474,22 @@ describe('BlockDocumentEditor.Toolbar', () => {
     expect(topLevelBlocks(editor).map((block) => block.id)).toEqual([
       'block-a',
       'new-rule',
+      'block-b',
+    ]);
+  });
+
+  it('inserts an async item after the title if it started there', async () => {
+    const {editor, pending} = await startAsyncToolbarInsert(true);
+    act(() => {
+      editor.commands.setTextSelection(blockEnd(editor, 'block-b'));
+    });
+    await act(async () => {
+      pending.resolve({type: 'horizontalRule', attrs: {id: 'new-rule'}});
+      await pending.promise;
+    });
+    expect(topLevelBlocks(editor).map((block) => block.id)).toEqual([
+      'new-rule',
+      'block-a',
       'block-b',
     ]);
   });
