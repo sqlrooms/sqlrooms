@@ -198,7 +198,18 @@ jobs:
           fi
 
           base=$(git describe --tags --abbrev=0 --match 'v*.*.*' HEAD 2>/dev/null || true)
-          nightly_version=$(npm view @sqlrooms/room-store@nightly version 2>/dev/null || true)
+          # lerna doesn't roll back a partially failed publish, so only treat the
+          # last nightly as a checkpoint if every public package's `nightly` tag
+          # points at the same version (a new package has none yet).
+          names=$(node -e "const fs=require('fs');for(const d of fs.readdirSync('packages')){try{const p=JSON.parse(fs.readFileSync('packages/'+d+'/package.json','utf8'));if(p.name?.startsWith('@sqlrooms/')&&!p.private)console.log(p.name)}catch{}}")
+          versions=$(echo "$names" | xargs -P 8 -I{} sh -c 'v=$(npm view "{}@nightly" version 2>/dev/null); echo "${v:-missing}"' | sort -u)
+          if [ "$(echo "$versions" | wc -l)" -ne 1 ] || [ "$versions" = "missing" ]; then
+            echo "Nightly versions are missing or inconsistent across packages, publishing:"
+            echo "$versions"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          nightly_version=$versions
           nightly_sha=$(echo "$nightly_version" | sed -nE 's/.*-nightly\.[0-9]+\.([0-9a-f]+)$/\1/p')
           # Prefer the last nightly unless a release was tagged after it.
           if [ -n "$nightly_sha" ] && git cat-file -e "${nightly_sha}^{commit}" 2>/dev/null; then
