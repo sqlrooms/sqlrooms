@@ -52,7 +52,7 @@ overrides:
   sharp@<0.35.0: 0.35.5
   shell-quote@<=1.8.4: 1.11.0
   sigstore@<=4.1.0: 4.1.1
-  tar@<=7.5.20: 7.5.22
+  tar@<=7.5.20: 8.0.2
   thrift: 0.23.0
   typescript: 5.9.3
   undici@>=5.0.0 <6.28.0: 6.29.1
