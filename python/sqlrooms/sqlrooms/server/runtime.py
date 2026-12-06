@@ -18,6 +18,10 @@ from .metadata import MetadataStorage
 
 logger = logging.getLogger(__name__)
 
+# New database files stay readable by the pinned DuckDB-Wasm 1.4 engine. Existing
+# files keep their storage version; this setting never downgrades them.
+PORTABLE_STORAGE_CONFIG = {"storage_compatibility_version": "v1.4.0"}
+
 
 @dataclass
 class Operation:
@@ -87,11 +91,8 @@ class DuckDBRuntime(MetadataStorage):
 
         def initialize():
             self.storage_root.mkdir(parents=True, exist_ok=True)
-            # New workspaces remain readable by the pinned WASM 1.4 engine.
-            # Existing files retain their storage version; this is not a downgrade.
             self.connection = duckdb.connect(
-                self.database_path,
-                config={"storage_compatibility_version": "v1.4.0"},
+                self.database_path, config=dict(PORTABLE_STORAGE_CONFIG)
             )
             try:
                 for spec in self.extensions:

@@ -20,10 +20,14 @@ feature introduced after 1.4 may still be unsupported by an older reader. New
 the storage version merely to change SQL AST serialization.
 
 Save and close the old application before copying its workspace file and uploads
-directory. Test the copy with the new runtime and retain the original for
-rollback. Stop all writers before switching engines. An older engine cannot open
-a database newly created by an unconfigured DuckDB 2.0 process, whose default
-format is 2.0; restore the pre-upgrade copy instead. For an intentional file
+directory. If the workspace uses `--meta-db`, copy that metadata file too and
+point `--meta-db` at the copy while testing; otherwise UI state and sync
+snapshots are written to the original metadata file. Test the copies with the
+new runtime and retain the originals for rollback. Stop all writers before
+switching engines. A database newly created by an unconfigured DuckDB 2.0
+process uses the 2.0 storage format; whether an older engine can open it depends
+on the features stored in it, so restore the pre-upgrade copy rather than
+relying on old-reader compatibility. For an intentional file
 conversion, use DuckDB's documented export/import or copy-to-compatible-file
 workflow, checking the stored types and extensions as well as the file format.
 
@@ -72,8 +76,8 @@ DUCKDB_TEST_PYTHON="$PWD/.venv/bin/python" pnpm --filter @sqlrooms/mcp test --ru
 ```
 
 The file test creates a disposable old workspace, copies it, upgrades only the
-copy, checks old readers after checkpoint/close, and confirms default 2.0 files
-are rejected by the old engine. It never opens a user's workspace.
+copy, checks old readers after checkpoint/close, and confirms that runtime writes
+preserve the `v2.0.0+` storage version of a native 2.0 file. It never opens a user's workspace.
 
 References: [engine migration](https://duckdb.org/docs/2.0/operations_manual/migration),
 [Python migration](https://duckdb.org/docs/2.0/clients/python/migration),

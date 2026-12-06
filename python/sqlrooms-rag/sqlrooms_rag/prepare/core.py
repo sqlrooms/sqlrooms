@@ -5,6 +5,7 @@ Core orchestration logic for preparing embeddings from markdown files.
 from pathlib import Path
 from typing import Optional, Literal
 
+import duckdb
 from llama_index.core import (
     StorageContext,
     VectorStoreIndex,
@@ -12,6 +13,7 @@ from llama_index.core import (
     Settings,
 )
 from llama_index.core.node_parser import MarkdownNodeParser
+from . import _duckdb_compat  # noqa: F401  (must precede the vector store import)
 from llama_index.vector_stores.duckdb import DuckDBVectorStore
 
 from .chunking import count_tokens, validate_and_split_chunks
@@ -233,6 +235,14 @@ def prepare_embeddings(
 
     if verbose:
         print(f"Creating DuckDB vector store: {persist_dir}/{database_name}")
+
+    # Create the file in DuckDB 1.4-compatible storage so the browser
+    # (DuckDB-Wasm 1.4) can attach it. Later writes keep this storage version.
+    full_db_path.parent.mkdir(parents=True, exist_ok=True)
+    duckdb.connect(
+        str(full_db_path),
+        config={"storage_compatibility_version": "v1.4.0"},
+    ).close()
 
     vector_store = DuckDBVectorStore(
         database_name=database_name,

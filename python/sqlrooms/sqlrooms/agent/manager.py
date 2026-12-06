@@ -227,7 +227,9 @@ class Manager:
                 try:
                     import duckdb
 
-                    with duckdb.connect(path):
+                    from sqlrooms.server.runtime import PORTABLE_STORAGE_CONFIG
+
+                    with duckdb.connect(path, config=dict(PORTABLE_STORAGE_CONFIG)):
                         pass
                 except Exception:
                     raise WorkspaceError(

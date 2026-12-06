@@ -18,12 +18,14 @@ endpoint or browser transport replacement is included.
 | Default extensions          | core_functions, icu, json, parquet `v2.0.0`; httpfs `77392a7207` | Native extension inventory; explicit httpfs install/load with storage policy          |
 
 Python's declared minimum is now 3.11, as required by the 2.0 Python wheel. Both
-Python workspace members and Roomie declare it. Linux/Python 3.12 remains the
-repository's CI target; this local run does not establish Linux or Windows
-results. Native credential handling is POSIX-only. Python 3.11, other Python
-versions/platforms, community extensions and the RAG embedding/VSS pipeline
-still require their release checks. The RAG manifest follows the workspace's
-engine constraint; its complete application workflow was not tested here.
+Python workspace members and Roomie declare it. CI now runs on Linux/Python 3.14;
+Python 3.12 is used there only for the isolated DuckDB 1.4.4 reader. This local
+run (Python 3.12.9) does not establish Linux or Windows results. Native credential handling is POSIX-only. Python 3.11, other Python
+versions/platforms and community extensions still require their release checks.
+The RAG embedding pipeline is covered by an end-to-end test with mock
+embeddings: it writes `v1.4.0+` storage that DuckDB 1.4.4 reads, including the
+FTS index. `llama-index-vector-stores-duckdb` still imports the removed
+`duckdb.typing` module, so `sqlrooms-rag` aliases it to `duckdb.sqltypes`.
 
 ## Verification performed
 
@@ -98,9 +100,10 @@ not silently rewritten; see the package migration guidance.
 ## Storage and result policy
 
 New runtime files use explicit `v1.4.0` storage compatibility. Existing files
-retain their format, including existing 2.0 files, which are still unreadable by
-older engines. Tests prove old readers reject a native-default 2.0 file. File
-compatibility does not imply support for newer types/features: the tested
+retain their format: tests check that a native 2.0 file still records `v2.0.0+`
+after runtime writes. Whether an older engine can open a 2.0 file depends on the
+features stored in it; DuckDB 1.4 opens 2.0 files that use no 2.0-only
+features, so do not rely on old readers rejecting them. File compatibility does not imply support for newer types/features: the tested
 portable subset includes existing tables/metadata and ordinary scalar/nested
 values. Retain pre-upgrade copies for rollback.
 
