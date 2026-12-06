@@ -139,7 +139,7 @@ patchedDependencies:
   sigstore@4.1.1: patches/sigstore@4.1.0.patch
 allowBuilds:
   '@mongodb-js/zstd': false
-  '@parcel/watcher': set this to true or false
+  '@parcel/watcher': false
   '@swc/core': true
   '@vaadin/vaadin-usage-statistics': false
   esbuild: true
