@@ -182,10 +182,9 @@ async def test_storage_policy_with_older_reader(tmp_path):
     with duckdb.connect(str(native)) as con:
         con.execute("CREATE TABLE t AS SELECT 1 AS value")
 
-    # The compatibility setting must not silently downgrade an existing 2.0 file.
-    # Check the recorded storage version rather than expecting an older reader
-    # to fail: native DuckDB 1.4.4 can open 2.0 files without 2.0-only features
-    # (DuckDB-Wasm 1.4.3 rejects them), so rejection is not a stable contract.
+    # The compatibility setting must not silently downgrade an existing 2.0
+    # file: it keeps its recorded storage version, and an older reader still
+    # rejects it.
     def storage_version(path: os.PathLike[str]) -> str:
         with duckdb.connect(":memory:") as con:
             con.execute(f"ATTACH '{path}' AS inspected (READ_ONLY)")
@@ -206,4 +205,14 @@ async def test_storage_policy_with_older_reader(tmp_path):
     finally:
         await runtime.close()
     assert storage_version(native) == "v2.0.0+"
+    assert (
+        older(
+            "import duckdb,sys; duckdb.connect(sys.argv[1])", native, check=False
+        ).returncode
+        != 0
+    )
+    # Files the runtime created or wrote (including an attached metadata DB)
+    # must stay in a format DuckDB-Wasm 1.4.x can read.
     assert storage_version(new) == "v1.4.0+"
+    assert storage_version(attached) == "v1.4.0+"
+    assert storage_version(copy) != "v2.0.0+"
