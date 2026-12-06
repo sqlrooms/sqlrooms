@@ -341,7 +341,7 @@ export function createLocalRoomCapabilities({
     return {
       ...LOCAL_MCP_TOOLS.execute_command,
       execute: async (rawInput, context) => {
-        const {commandId, input} = rawInput as {
+        const {commandId, input: rawCommandInput} = rawInput as {
           commandId: string;
           input?: unknown;
         };
@@ -355,6 +355,7 @@ export function createLocalRoomCapabilities({
             message: `Unknown command "${commandId}".`,
           };
         }
+        const input = decodeJsonObjectCommandInput(rawCommandInput, command);
         const result = await enqueueCommandInvocation(
           commandId,
           async () => {
@@ -545,5 +546,24 @@ export function createLocalRoomCapabilities({
         }
       }
     });
+  }
+}
+
+/**
+ * Some models encode `execute_command.input` as JSON text. Decode it only for
+ * commands whose schema expects an object, so literal string inputs keep their
+ * meaning; malformed JSON is passed through for normal validation to report.
+ */
+function decodeJsonObjectCommandInput(
+  input: unknown,
+  command: Pick<RoomCommandDescriptor, 'inputSchema'>,
+): unknown {
+  if (typeof input !== 'string' || command.inputSchema?.type !== 'object') {
+    return input;
+  }
+  try {
+    return JSON.parse(input) as unknown;
+  } catch {
+    return input;
   }
 }

@@ -171,6 +171,20 @@ it('discovers and executes through real MCP, enforces fixture policy and closes 
         input: {artifactId: id},
       }),
     ).toMatchObject({ok: true});
+    // Some models send nested command input as JSON text; the policy and the
+    // command must both see the decoded object.
+    expect(
+      await call('execute_command', {
+        commandId: 'block-document.get',
+        input: JSON.stringify({artifactId: id}),
+      }),
+    ).toMatchObject({ok: true, data: {data: {artifactId: id}}});
+    expect(
+      await call('execute_command', {
+        commandId: 'block-document.get',
+        input: JSON.stringify({artifactId: ''}),
+      }),
+    ).toMatchObject({ok: false, code: 'permission_denied'});
     const documentId = seedDocument(
       workspace.store,
       CLI_BEHAVIORAL_SCENARIOS[1]!,
