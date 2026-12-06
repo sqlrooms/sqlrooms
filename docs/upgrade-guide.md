@@ -60,7 +60,16 @@ if (map.config) {
 3.3.0-alpha.19 pins all four to `0.29.0`. Install every `@sqlrooms/*` package at
 that same version. Otherwise npm installs a second copy inside
 `@kepler.gl/sqlrooms`, and the app and Kepler end up with separate room stores.
-Check the pinned version with `npm view @kepler.gl/sqlrooms dependencies`.
+Check the pins for the version you install, for example
+`npm view @kepler.gl/sqlrooms@3.3.0-alpha.19 dependencies`.
+
+If your Tailwind CSS scans `@sqlrooms/*/dist/` for classes, add the new package.
+Otherwise Kepler-specific utilities are not generated:
+
+```css
+@source '../node_modules/@sqlrooms/*/dist/';
+@source '../node_modules/@kepler.gl/sqlrooms/dist/';
+```
 
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
