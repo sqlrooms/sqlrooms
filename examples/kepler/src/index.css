@@ -6,6 +6,7 @@
 @source './**/*.{ts,tsx}';
 @source '../../../packages/*/src/**/*.{ts,tsx}';
 @source '../node_modules/@sqlrooms/*/dist/';
+@source '../node_modules/@kepler.gl/sqlrooms/dist/';
 
 #root {
   width: 100vw;

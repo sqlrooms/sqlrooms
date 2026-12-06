@@ -12,6 +12,12 @@ overrides:
   '@babel/core@<=7.29.0': 7.29.7
   '@duckdb/duckdb-wasm': 1.32.0
   '@hono/node-server@>=2.0.0 <2.1.6': 2.1.11
+  # @kepler.gl/sqlrooms pins published @sqlrooms/* versions; link the workspace
+  # packages instead so the kepler example shares a single room store.
+  '@kepler.gl/sqlrooms>@sqlrooms/duckdb-core': workspace:*
+  '@kepler.gl/sqlrooms>@sqlrooms/room-shell': workspace:*
+  '@kepler.gl/sqlrooms>@sqlrooms/s3-browser': workspace:*
+  '@kepler.gl/sqlrooms>@sqlrooms/ui': workspace:*
   '@loaders.gl/wms': 4.4.2
   '@loaders.gl/xml': 4.4.2
   # Keep the complete luma.gl rendering stack aligned with Kepler and Deck.
