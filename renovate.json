@@ -9,9 +9,15 @@
   "dependencyDashboard": true,
   "packageRules": [
     {
+      "description": "Group npm patch bumps; minor bumps get their own PRs (monorepo packages stay grouped via config:recommended).",
       "matchManagers": ["npm"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "JavaScript non-major dependencies"
+      "matchUpdateTypes": ["patch"],
+      "groupName": "JavaScript patch updates"
+    },
+    {
+      "description": "kepler.gl prereleases move together and separately from other updates.",
+      "matchPackageNames": ["@kepler.gl/**"],
+      "groupName": "kepler.gl"
     },
     {
       "matchManagers": ["pep621", "pyenv"],
