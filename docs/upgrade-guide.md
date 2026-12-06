@@ -71,6 +71,9 @@ Otherwise Kepler-specific utilities are not generated:
 @source '../node_modules/@kepler.gl/sqlrooms/dist/';
 ```
 
+`@source` paths are relative to the stylesheet. The example assumes it is at
+`src/index.css`; adjust the `../` prefix if yours lives elsewhere.
+
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
 The prerelease document APIs now distinguish structured block documents from
