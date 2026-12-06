@@ -19,11 +19,14 @@ feature introduced after 1.4 may still be unsupported by an older reader. New
 2.0-only persisted features are outside this compatibility policy. Do not raise
 the storage version merely to change SQL AST serialization.
 
-Save and close the old application before copying its workspace file and uploads
-directory. If the workspace uses `--meta-db`, copy that metadata file too and
-point `--meta-db` at the copy while testing; otherwise UI state and sync
-snapshots are written to the original metadata file. Test the copies with the
-new runtime and retain the originals for rollback. Stop all writers before
+Save and close the old application, then copy the workspace file and its
+`sqlrooms_uploads` directory into a separate, new directory. SQLRooms keeps
+uploads in `sqlrooms_uploads` next to the database file, so a copy left in the
+original directory shares, and can overwrite, the original uploads. If the
+workspace uses `--meta-db`, copy that metadata file too and point `--meta-db` at
+the copy; otherwise UI state and sync snapshots are written to the original
+metadata file. Run the new runtime against the copied database in the new
+directory and keep the originals untouched for rollback. Stop all writers before
 switching engines. A database newly created by an unconfigured DuckDB 2.0
 process uses the 2.0 storage format; whether an older engine can open it depends
 on the features stored in it, so restore the pre-upgrade copy rather than

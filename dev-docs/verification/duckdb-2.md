@@ -23,8 +23,10 @@ Python 3.12 is used there only for the isolated DuckDB 1.4.4 reader. This local
 run (Python 3.12.9) does not establish Linux or Windows results. Native credential handling is POSIX-only. Python 3.11, other Python
 versions/platforms and community extensions still require their release checks.
 The RAG embedding pipeline is covered by an end-to-end test with mock
-embeddings: it writes `v1.4.0+` storage that DuckDB 1.4.4 reads, including the
-FTS index. `llama-index-vector-stores-duckdb` still imports the removed
+embeddings (`sqlrooms-rag/tests/test_prepare_duckdb.py`). Using the workspace
+DuckDB 2.0 package, it asserts `v1.4.0+` storage and at least one stored chunk.
+Separate manual runs confirmed that native DuckDB 1.4.4 reads such a file and
+answers a BM25 FTS query, and that DuckDB-Wasm 1.32.0 attaches it `READ_ONLY`. `llama-index-vector-stores-duckdb` still imports the removed
 `duckdb.typing` module, so `sqlrooms-rag` aliases it to `duckdb.sqltypes`.
 
 ## Verification performed
