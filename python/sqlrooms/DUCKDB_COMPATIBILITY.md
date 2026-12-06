@@ -31,7 +31,7 @@ To test an upgrade without risking the original workspace:
    Roomie keeps uploads in `ROOMIE_HOME/uploads`; copy that `uploads` directory
    into a new directory and point `ROOMIE_HOME` at that new parent directory
    (not at the copied `uploads` directory itself) while testing. If the workspace uses `--meta-db`, copy that
-   metadata file too and point `--meta-db` at the copy; otherwise UI state and
+   metadata file and its `.wal` file too and point `--meta-db` at the copy; otherwise UI state and
    sync snapshots are written to the original metadata file.
 3. Before testing, check views and saved queries for absolute paths that point
    into the original uploads directory, and rewrite them to the copy. Otherwise
