@@ -4,16 +4,17 @@ dynamic = ["version"]
 description = "Local-first SQLRooms project launcher for DuckDB documents and Mosaic dashboards."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
   { name = "SQLRooms Contributors" }
 ]
 classifiers = [
   "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
   "anyio>=4.14.2",
@@ -32,7 +33,6 @@ dependencies = [
   "pandas",
   "loro>=1.10.0",
   "starlette>=1.3.1",
-  "tomli>=2.0.0; python_version < '3.11'",
   "tomlkit>=0.13.0",
   "typer>=0.12.5",
   "uvicorn>=0.30.0",
