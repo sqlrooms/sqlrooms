@@ -2,7 +2,7 @@ name: NPM Publish
 
 on:
   schedule:
-    # Nightly snapshot of @sqlrooms/* packages (skipped when packages/ is unchanged).
+    # Nightly snapshot of @sqlrooms/* packages (skipped when package code is unchanged).
     - cron: '0 3 * * *'
   # push:
   #   branches:
@@ -188,7 +188,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check for package changes since last nightly or release
+      - name: Check for package code changes since last nightly or release
         id: changes
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -219,8 +219,20 @@ jobs:
           fi
           echo "Last nightly: ${nightly_version:-none}; comparing against: ${base:-nothing}"
 
-          if [ -n "$base" ] && git diff --quiet "$base" HEAD -- packages/; then
-            echo "No changes in packages/ since $base, skipping"
+          # Only published inputs count: package sources (minus tests), package
+          # manifests, tsconfigs, and extra files listed in a package's `files`.
+          # Keep this list in sync when a package publishes something new.
+          code_paths=(
+            ':(glob)packages/*/src/**'
+            ':(glob)packages/*/package.json'
+            ':(glob)packages/*/tsconfig.json'
+            ':(glob)packages/ui/tailwind-preset.css'
+            ':(exclude,glob)packages/**/__tests__/**'
+            ':(exclude,glob)packages/**/*.test.*'
+            ':(exclude,glob)packages/**/*.spec.*'
+          )
+          if [ -n "$base" ] && git diff --quiet "$base" HEAD -- "${code_paths[@]}"; then
+            echo "No package code changes since $base, skipping"
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"

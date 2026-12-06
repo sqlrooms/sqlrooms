@@ -52,8 +52,8 @@ We actively welcome pull requests. If you want to submit one, please follow the 
 Releases and `rc` prereleases are cut manually via the
 [NPM Publish](.github/workflows/npm-publish.yml) workflow. In addition, a
 nightly job publishes a snapshot of all `@sqlrooms/*` packages under the
-`nightly` dist-tag whenever `packages/` changed since the previous nightly or
-release (versions look like `0.29.1-nightly.52.d7f2dd6`). Nightlies create no
+`nightly` dist-tag whenever package code (`src/`, `package.json` or
+`tsconfig.json`, excluding tests) changed since the previous nightly or release (versions look like `0.29.1-nightly.52.d7f2dd6`). Nightlies create no
 commits, tags or GitHub releases. To try one:
 
 ```bash
