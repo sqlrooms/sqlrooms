@@ -101,9 +101,14 @@ not silently rewritten; see the package migration guidance.
 
 New runtime files use explicit `v1.4.0` storage compatibility. Existing files
 retain their format: tests check that a native 2.0 file still records `v2.0.0+`
-after runtime writes. Whether an older engine can open a 2.0 file depends on the
-features stored in it; DuckDB 1.4 opens 2.0 files that use no 2.0-only
-features, so do not rely on old readers rejecting them. File compatibility does not imply support for newer types/features: the tested
+after runtime writes. Whether an older engine opens a 2.0-format file varies by
+build: native DuckDB 1.4.4 opened such files when they used no 2.0-only
+features, while the pinned DuckDB-Wasm 1.32.0 (engine 1.4.3) rejects them
+("can only read versions between 64 and 67"). Do not rely on either behaviour;
+new files must use `v1.4.0` storage to stay attachable in the browser. A
+`sqlrooms-rag` output file was verified to attach `READ_ONLY` and query
+`documents` through DuckDB-Wasm 1.32.0. File compatibility does not imply
+support for newer types/features: the tested
 portable subset includes existing tables/metadata and ordinary scalar/nested
 values. Retain pre-upgrade copies for rollback.
 
