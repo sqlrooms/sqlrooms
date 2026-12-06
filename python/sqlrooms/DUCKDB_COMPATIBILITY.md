@@ -23,12 +23,14 @@ To test an upgrade without risking the original workspace:
 
 1. Stop every process that writes to the workspace (the old application, other
    SQLRooms or Roomie servers, scripts) before copying anything.
-2. Copy the database file and its uploads into a separate, new directory, and
-   keep the originals untouched for rollback. SQLRooms keeps uploads in
-   `sqlrooms_uploads` next to the database file, so a copy left in the original
-   directory shares, and can overwrite, the original uploads. Roomie keeps
-   uploads in `ROOMIE_HOME/uploads`; point `ROOMIE_HOME` at a copy of that
-   directory while testing. If the workspace uses `--meta-db`, copy that
+2. Copy the database file, any `.wal` file next to it (committed changes left by
+   a writer that did not shut down cleanly), and its uploads into a separate,
+   new directory, and keep the originals untouched for rollback. SQLRooms keeps
+   uploads in `sqlrooms_uploads` next to the database file, so a copy left in
+   the original directory shares, and can overwrite, the original uploads.
+   Roomie keeps uploads in `ROOMIE_HOME/uploads`; copy that `uploads` directory
+   into a new directory and point `ROOMIE_HOME` at that new parent directory
+   (not at the copied `uploads` directory itself) while testing. If the workspace uses `--meta-db`, copy that
    metadata file too and point `--meta-db` at the copy; otherwise UI state and
    sync snapshots are written to the original metadata file.
 3. Before testing, check views and saved queries for absolute paths that point
