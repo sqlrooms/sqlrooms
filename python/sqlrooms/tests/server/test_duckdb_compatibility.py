@@ -181,12 +181,28 @@ async def test_storage_policy_with_older_reader(tmp_path):
     native = tmp_path / "native-2.duckdb"
     with duckdb.connect(str(native)) as con:
         con.execute("CREATE TABLE t AS SELECT 1 AS value")
+
     # The compatibility setting must not silently downgrade an existing 2.0 file.
+    # Check the recorded storage version rather than expecting an older reader
+    # to fail: DuckDB 1.4 can still open 2.0 files that use no 2.0-only features.
+    def storage_version(path: os.PathLike[str]) -> str:
+        with duckdb.connect(":memory:") as con:
+            con.execute(f"ATTACH '{path}' AS inspected (READ_ONLY)")
+            row = con.execute(
+                "SELECT tags['storage_version'] FROM duckdb_databases() "
+                "WHERE database_name = 'inspected'"
+            ).fetchone()
+        assert row is not None
+        return row[0]
+
+    assert storage_version(native) == "v2.0.0+"
     runtime = DuckDBRuntime(str(native), tmp_path, extensions=[])
     await runtime.start()
-    await runtime.close()
-    rejected = older(
-        "import duckdb,sys; duckdb.connect(sys.argv[1])", native, check=False
-    )
-    assert rejected.returncode != 0
-    assert "version" in rejected.stderr.lower()
+    try:
+        await runtime.run_db_task(
+            lambda con: con.execute("CREATE TABLE added AS SELECT 7 AS value")
+        )
+    finally:
+        await runtime.close()
+    assert storage_version(native) == "v2.0.0+"
+    assert storage_version(new) == "v1.4.0+"
