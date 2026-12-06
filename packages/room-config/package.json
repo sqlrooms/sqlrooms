@@ -26,10 +26,6 @@
     "@sqlrooms/layout-config": "workspace:*",
     "zod": "^4.1.8"
   },
-  "peerDependencies": {
-    "react": ">=18",
-    "react-dom": ">=18"
-  },
   "publishConfig": {
     "access": "public"
   }
