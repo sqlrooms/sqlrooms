@@ -10,6 +10,15 @@ When upgrading, please follow the version-specific instructions below that apply
 
 ## 0.29.0 (upcoming)
 
+### `@sqlrooms/duckdb`: Wasm connector rejects `temp: true` (breaking)
+
+With the Wasm connector, `loadFile`, `loadObjects` and `db.createTableFromQuery`
+now throw on `temp: true`, because each query runs on its own connection and
+DuckDB temp tables are per-connection. Create a regular table instead and hide
+it with `loadTableSchemasFilter`/`loadSchemaCatalogFilter`. If you read a temp
+table only through Mosaic, create it with
+`connector.getConnection().query('CREATE TEMP TABLE ...')`.
+
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
 The prerelease document APIs now distinguish structured block documents from

@@ -443,6 +443,20 @@ function AdvancedDataLoader() {
 }
 ```
 
+### Temporary tables and the Wasm connector
+
+The Wasm connector runs each query on its own connection, and DuckDB temp
+tables exist only on the connection that created them. So with that connector,
+`loadFile`, `loadObjects` and `db.createTableFromQuery` reject `temp: true`. To
+keep an internal table out of the table list, create a regular table and hide it
+with [`loadTableSchemasFilter`/`loadSchemaCatalogFilter`](#table-visibility-and-catalog-inspection).
+For a connection-scoped temp table (for example, for Mosaic queries), use the
+connector's long-lived connection, which `connector.query()` does not see:
+
+```ts
+await connector.getConnection().query('CREATE TEMP TABLE scratch AS SELECT 1');
+```
+
 ### Detecting the File Format
 
 `detectFileFormat` identifies which DuckDB reader fits a file when its name
