@@ -19,15 +19,24 @@ feature introduced after 1.4 may still be unsupported by an older reader. New
 2.0-only persisted features are outside this compatibility policy. Do not raise
 the storage version merely to change SQL AST serialization.
 
-Save and close the old application, then copy the workspace file and its
-`sqlrooms_uploads` directory into a separate, new directory. SQLRooms keeps
-uploads in `sqlrooms_uploads` next to the database file, so a copy left in the
-original directory shares, and can overwrite, the original uploads. If the
-workspace uses `--meta-db`, copy that metadata file too and point `--meta-db` at
-the copy; otherwise UI state and sync snapshots are written to the original
-metadata file. Run the new runtime against the copied database in the new
-directory and keep the originals untouched for rollback. Stop all writers before
-switching engines. A database newly created by an unconfigured DuckDB 2.0
+To test an upgrade without risking the original workspace:
+
+1. Stop every process that writes to the workspace (the old application, other
+   SQLRooms or Roomie servers, scripts) before copying anything.
+2. Copy the database file and its uploads into a separate, new directory, and
+   keep the originals untouched for rollback. SQLRooms keeps uploads in
+   `sqlrooms_uploads` next to the database file, so a copy left in the original
+   directory shares, and can overwrite, the original uploads. Roomie keeps
+   uploads in `ROOMIE_HOME/uploads`; point `ROOMIE_HOME` at a copy of that
+   directory while testing. If the workspace uses `--meta-db`, copy that
+   metadata file too and point `--meta-db` at the copy; otherwise UI state and
+   sync snapshots are written to the original metadata file.
+3. Before testing, check views and saved queries for absolute paths that point
+   into the original uploads directory, and rewrite them to the copy. Otherwise
+   the test still reads the original files.
+4. Run the new runtime against the copied database in the new directory.
+
+A database newly created by an unconfigured DuckDB 2.0
 process uses the 2.0 storage format; whether an older engine can open it depends
 on the features stored in it, so restore the pre-upgrade copy rather than
 relying on old-reader compatibility. For an intentional file
