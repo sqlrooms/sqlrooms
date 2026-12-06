@@ -58,7 +58,7 @@ workflow, checking the stored types and extensions as well as the file format.
 The implementation record and exact tested versions are in
 [`dev-docs/verification/duckdb-2.md`](https://github.com/sqlrooms/sqlrooms/blob/main/dev-docs/verification/duckdb-2.md).
 Native macOS arm64/Python 3.12 is the local verification platform. The Python
-workflow exercises Linux/Python 3.12 and an isolated 1.4.4 reader. Other platforms
+workflow exercises Linux/Python 3.14 and an isolated 1.4.4 reader. Other platforms
 and optional extensions require release checks; they are not established by a
 successful dependency resolution. The independent RAG application's full
 embedding/VSS pipeline is not part of the SQLRooms/Roomie compatibility gate.
