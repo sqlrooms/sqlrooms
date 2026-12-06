@@ -1,6 +1,9 @@
 name: NPM Publish
 
 on:
+  schedule:
+    # Nightly snapshot of @sqlrooms/* packages (skipped when packages/ is unchanged).
+    - cron: '0 3 * * *'
   # push:
   #   branches:
   #     - main
@@ -13,6 +16,7 @@ on:
         type: choice
         options:
           - prerelease
+          - nightly
           - patch
           - minor
           - major
@@ -50,9 +54,9 @@ jobs:
     env:
       HUSKY: 0
     # only run publish if run manually or if commit starts with one of "feat|fix"
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'feat:') || startsWith(github.event.head_commit.message, 'fix:')}}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.version != 'nightly') || startsWith(github.event.head_commit.message, 'feat:') || startsWith(github.event.head_commit.message, 'fix:')}}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           token: ${{ secrets.GH_PAT }}
           fetch-depth: 0
@@ -79,7 +83,7 @@ jobs:
         run: pnpm install
 
       - name: Cache for Turbo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: .turbo
           key: ${{ runner.os }}-turbo-${{ github.sha }}
@@ -166,6 +170,96 @@ jobs:
             prerelease_flag="--prerelease"
           fi
           gh release create "$tag" --title "$tag" --generate-notes ${prerelease_flag}
+
+  # Publishes snapshot versions like 0.29.1-nightly.<commits since tag>.<sha>
+  # under the `nightly` dist-tag. Unlike the release job it creates no version
+  # commit, git tag, GitHub release or docs deploy. It lives in this file
+  # because npm trusted publishing is bound to npm-publish.yml.
+  nightly:
+    if: ${{ (github.event_name == 'schedule' && github.repository == 'sqlrooms/sqlrooms') || (github.event_name == 'workflow_dispatch' && inputs.version == 'nightly') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      HUSKY: 0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check for package changes since last nightly or release
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "Manual run, publishing regardless of changes"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          base=$(git describe --tags --abbrev=0 --match 'v*.*.*' HEAD 2>/dev/null || true)
+          # lerna doesn't roll back a partially failed publish, so only treat the
+          # last nightly as a checkpoint if every public package's `nightly` tag
+          # points at the same version (a new package has none yet).
+          names=$(node -e "const fs=require('fs');for(const d of fs.readdirSync('packages')){try{const p=JSON.parse(fs.readFileSync('packages/'+d+'/package.json','utf8'));if(p.name?.startsWith('@sqlrooms/')&&!p.private)console.log(p.name)}catch{}}")
+          versions=$(echo "$names" | xargs -P 8 -I{} sh -c 'v=$(npm view "{}@nightly" version 2>/dev/null); echo "${v:-missing}"' | sort -u)
+          if [ "$(echo "$versions" | wc -l)" -ne 1 ] || [ "$versions" = "missing" ]; then
+            echo "Nightly versions are missing or inconsistent across packages, publishing:"
+            echo "$versions"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          nightly_version=$versions
+          nightly_sha=$(echo "$nightly_version" | sed -nE 's/.*-nightly\.[0-9]+\.([0-9a-f]+)$/\1/p')
+          # Prefer the last nightly unless a release was tagged after it.
+          if [ -n "$nightly_sha" ] && git cat-file -e "${nightly_sha}^{commit}" 2>/dev/null; then
+            if [ -z "$base" ] || ! git merge-base --is-ancestor "$nightly_sha" "$base"; then
+              base=$nightly_sha
+            fi
+          fi
+          echo "Last nightly: ${nightly_version:-none}; comparing against: ${base:-nothing}"
+
+          if [ -n "$base" ] && git diff --quiet "$base" HEAD -- packages/; then
+            echo "No changes in packages/ since $base, skipping"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.changes.outputs.publish == 'true'
+        name: Install pnpm
+        with:
+          run_install: false
+
+      - name: Setup Node
+        if: steps.changes.outputs.publish == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+          registry-url: 'https://registry.npmjs.org'
+          scope: '@sqlrooms'
+
+      - name: Install dependencies
+        if: steps.changes.outputs.publish == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        if: steps.changes.outputs.publish == 'true'
+        run: pnpm build
+
+      # The committed .npmrc already sets access=public and provenance=true;
+      # lerna's canary mode requires a clean working tree, so don't append to it.
+      - name: Publish nightly
+        if: steps.changes.outputs.publish == 'true'
+        run: pnpm publish-nightly
+
+      - name: Show published version
+        if: steps.changes.outputs.publish == 'true'
+        run: |
+          echo "### Nightly published" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$(npm view @sqlrooms/room-store@nightly version)\` (install with \`@sqlrooms/<pkg>@nightly\`)" >> "$GITHUB_STEP_SUMMARY"
 
   deploy-docs:
     needs: publish

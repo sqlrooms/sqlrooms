@@ -18,6 +18,10 @@ from .metadata import MetadataStorage
 
 logger = logging.getLogger(__name__)
 
+# New database files stay readable by the pinned DuckDB-Wasm 1.4 engine. Existing
+# files keep their storage version; this setting never downgrades them.
+PORTABLE_STORAGE_CONFIG = {"storage_compatibility_version": "v1.4.0"}
+
 
 @dataclass
 class Operation:
@@ -87,7 +91,9 @@ class DuckDBRuntime(MetadataStorage):
 
         def initialize():
             self.storage_root.mkdir(parents=True, exist_ok=True)
-            self.connection = duckdb.connect(self.database_path)
+            self.connection = duckdb.connect(
+                self.database_path, config=dict(PORTABLE_STORAGE_CONFIG)
+            )
             try:
                 for spec in self.extensions:
                     name, repo = (spec.split("@", 1) + [None])[:2]

@@ -57,6 +57,10 @@
     "examples/*": {
       "entry": ["src/main.{ts,tsx}"]
     },
+    "examples/kepler": {
+      "entry": ["src/main.{ts,tsx}"],
+      "ignoreDependencies": ["@sqlrooms/s3-browser"]
+    },
     "apps/*": {},
     "apps/roomie-cli-ui": {
       "ignoreDependencies": ["jest-environment-jsdom", "jsdom"]

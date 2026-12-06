@@ -69,11 +69,13 @@ export {
 } from './useSql';
 
 // Re-export from @sqlrooms/duckdb-core
+export {isReadOnlySqlSelect} from '@sqlrooms/duckdb-core';
 export {
   arrowTableToJson,
   columnTypeCategoryToSelectorType,
   createBaseDuckDbConnector,
   createDbSchemaTrees,
+  detectFileFormat,
   createTypedRowAccessor,
   escapeId,
   escapeVal,
@@ -124,6 +126,8 @@ export {
   type ColumnTypeCategory,
   type ColumnTypeLike,
   type DatabaseNodeObject,
+  type DetectedFileFormat,
+  type DetectFileFormatInput,
   type DataTable,
   type DbSchemaNode,
   type DuckDbConnector,

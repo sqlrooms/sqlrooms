@@ -39,7 +39,9 @@ export default defineConfig({
     // @kepler.gl/sqlrooms is pre-bundled from node_modules. In the monorepo the
     // @sqlrooms/* packages are workspace links, which Vite would otherwise inline
     // into that bundle, creating a second room store. Pre-bundling them too
-    // makes the app and Kepler share one copy of each.
+    // makes the app and Kepler share one copy of each. Because they are
+    // pre-bundled, rebuilt workspace packages only show up after restarting
+    // the dev server with `vite --force`.
     include: [
       '@sqlrooms/ai-config',
       '@sqlrooms/artifacts',
