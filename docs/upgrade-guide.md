@@ -26,7 +26,7 @@ The Kepler.gl integration now lives in the
 and is published as `@kepler.gl/sqlrooms`. `@sqlrooms/kepler` and
 `@sqlrooms/kepler-config` are deprecated and will not receive further updates.
 
-Swap the dependency and update imports; the exported API is unchanged:
+Swap the dependency and update imports:
 
 ```bash
 npm uninstall @sqlrooms/kepler @sqlrooms/kepler-config
@@ -43,10 +43,24 @@ import {createKeplerSlice, KeplerMapContainer} from '@kepler.gl/sqlrooms';
 import {KeplerSliceConfig} from '@kepler.gl/sqlrooms/config';
 ```
 
-`@kepler.gl/sqlrooms` depends on `@sqlrooms/room-shell`, `@sqlrooms/ui`,
-`@sqlrooms/duckdb-core`, and `@sqlrooms/s3-browser`. Keep those on the same
-version as the rest of your `@sqlrooms/*` packages so the app and Kepler share
-one room store.
+The exported API is the same, with one type fix: `kepler.addConfigToMap(mapId,
+config)` now takes the saved Kepler config, `NonNullable<KeplerMapSchema['config']>`,
+instead of a whole `KeplerMapSchema` map entry. The function always parsed its
+argument as a saved config, so pass `map.config` rather than `map`, and skip maps
+whose `config` is undefined:
+
+```ts
+if (map.config) {
+  kepler.addConfigToMap(map.id, map.config);
+}
+```
+
+`@kepler.gl/sqlrooms` pins exact versions of `@sqlrooms/room-shell`,
+`@sqlrooms/ui`, `@sqlrooms/duckdb-core`, and `@sqlrooms/s3-browser`. For example,
+3.3.0-alpha.19 pins all four to `0.29.0`. Install every `@sqlrooms/*` package at
+that same version. Otherwise npm installs a second copy inside
+`@kepler.gl/sqlrooms`, and the app and Kepler end up with separate room stores.
+Check the pinned version with `npm view @kepler.gl/sqlrooms dependencies`.
 
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
