@@ -9,7 +9,7 @@
   "dependencyDashboard": true,
   "packageRules": [
     {
-      "description": "Group npm patch bumps; minor bumps get their own PRs (monorepo packages stay grouped via config:recommended).",
+      "description": "Group npm patch bumps; minor bumps get their own PRs (or their monorepo group from config:recommended).",
       "matchManagers": ["npm"],
       "matchUpdateTypes": ["patch"],
       "groupName": "JavaScript patch updates"
@@ -18,6 +18,25 @@
       "description": "kepler.gl prereleases move together and separately from other updates.",
       "matchPackageNames": ["@kepler.gl/**"],
       "groupName": "kepler.gl"
+    },
+    {
+      "description": "Coupled families with independently versioned packages: keep minor and patch bumps in one PR. Must come after the patch group, which would otherwise split them.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["ai", "@ai-sdk/**"],
+      "groupName": "AI SDK"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["@codemirror/**", "@lezer/**"],
+      "groupName": "CodeMirror"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["deck.gl", "@deck.gl/**", "@luma.gl/**"],
+      "groupName": "deck.gl"
     },
     {
       "matchManagers": ["pep621", "pyenv"],
