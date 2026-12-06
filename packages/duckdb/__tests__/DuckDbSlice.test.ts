@@ -605,6 +605,114 @@ describe('DuckDbSlice', () => {
       }
     });
 
+    describe('default hiding', () => {
+      /** Creates an ordinary, an app-internal and a SQLRooms-internal table. */
+      async function refreshWithTables(
+        options: Omit<CreateDuckDbSliceProps, 'connector'> = {},
+      ) {
+        const filtered = createTestStore(options);
+        await filtered.getState().db.initialize();
+        const connector = await filtered.getState().db.getConnector();
+        await connector.query(`
+          CREATE TABLE visible AS SELECT 1 AS id;
+          CREATE TABLE staging_replacement AS SELECT 1 AS id;
+          CREATE TABLE __sqlrooms_internal AS SELECT 1 AS id;
+          CREATE SCHEMA scratch;
+          CREATE TABLE scratch.notes AS SELECT 1 AS id;
+        `);
+        await filtered.getState().db.refreshTableSchemas();
+        const {tables, schemaTrees} = filtered.getState().db;
+        return {
+          store: filtered,
+          tableNames: tables.map((t) => t.table.table).sort(),
+          tree: JSON.stringify(schemaTrees),
+        };
+      }
+
+      it('hides __sqlrooms* names without custom filters', async () => {
+        const {store: filtered, tableNames, tree} = await refreshWithTables();
+        try {
+          expect(tableNames).toEqual([
+            'notes',
+            'staging_replacement',
+            'visible',
+          ]);
+          expect(tree).toContain('staging_replacement');
+          expect(tree).toContain('"scratch"');
+          expect(tree).not.toContain('__sqlrooms_internal');
+        } finally {
+          await filtered.getState().db.destroy();
+        }
+      });
+
+      it('passes the default table filter as the third argument', async () => {
+        const {
+          store: filtered,
+          tableNames,
+          tree,
+        } = await refreshWithTables({
+          loadTableSchemasFilter: (table, metadata, defaultFilter) =>
+            defaultFilter(table, metadata) &&
+            !table.table.startsWith('staging_'),
+        });
+        try {
+          expect(tableNames).toEqual(['notes', 'visible']);
+          // Without a catalog filter, the table filter also applies to the tree.
+          expect(tree).not.toContain('staging_replacement');
+          expect(tree).not.toContain('__sqlrooms_internal');
+          // Hidden tables stay queryable.
+          const connector = await filtered.getState().db.getConnector();
+          const result = await connector.query(
+            'SELECT * FROM staging_replacement',
+          );
+          expect(result.numRows).toBe(1);
+        } finally {
+          await filtered.getState().db.destroy();
+        }
+      });
+
+      it('passes the default catalog filter as the third argument', async () => {
+        const {
+          store: filtered,
+          tableNames,
+          tree,
+        } = await refreshWithTables({
+          loadSchemaCatalogFilter: (entry, metadata, defaultFilter) =>
+            defaultFilter(entry, metadata) &&
+            !(entry.type === 'schema' && entry.schema === 'scratch'),
+        });
+        try {
+          // The catalog filter does not change selectable tables.
+          expect(tableNames).toEqual([
+            'notes',
+            'staging_replacement',
+            'visible',
+          ]);
+          expect(tree).not.toContain('"scratch"');
+          expect(tree).not.toContain('__sqlrooms_internal');
+          expect(tree).toContain('staging_replacement');
+        } finally {
+          await filtered.getState().db.destroy();
+        }
+      });
+
+      it('replaces the default when a filter ignores the third argument', async () => {
+        const {store: filtered, tableNames} = await refreshWithTables({
+          loadTableSchemasFilter: (table) =>
+            !table.table.startsWith('staging_'),
+        });
+        try {
+          expect(tableNames).toEqual([
+            '__sqlrooms_internal',
+            'notes',
+            'visible',
+          ]);
+        } finally {
+          await filtered.getState().db.destroy();
+        }
+      });
+    });
+
     it('should issue a single catalog metadata query per refresh', async () => {
       const connector = createNodeDuckDbConnector({dbPath: ':memory:'});
       const querySql: string[] = [];

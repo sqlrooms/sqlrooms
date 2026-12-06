@@ -71,7 +71,10 @@ export const {roomStore, useRoomStore} = createRoomStore<RoomState>(
         config: {title: 'Roomie', dataSources: []},
         createDbProps: {
           duckDb: {
-            loadTableSchemasFilter: isRoomieRenderTable,
+            // Wrapped: the slice passes the default filter as a third
+            // argument, which isRoomieRenderTable reads as currentDatabase.
+            loadTableSchemasFilter: (table, metadata) =>
+              isRoomieRenderTable(table, metadata),
             loadSchemaCatalogFilter: (entry) =>
               entry.type === 'database'
                 ? !entry.database.startsWith('__')
