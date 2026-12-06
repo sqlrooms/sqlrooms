@@ -13,7 +13,7 @@ from llama_index.core import (
     Settings,
 )
 from llama_index.core.node_parser import MarkdownNodeParser
-from . import _duckdb_compat  # noqa: F401  (must precede the vector store import)
+from .. import _duckdb_compat  # noqa: F401  (must precede the vector store import)
 from llama_index.vector_stores.duckdb import DuckDBVectorStore
 
 from .chunking import count_tokens, validate_and_split_chunks
