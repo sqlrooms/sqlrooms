@@ -6,7 +6,7 @@ import {
   type BaseRoomStoreState,
 } from '@sqlrooms/room-store';
 import {createDbSlice} from '../src/DbSlice';
-import {isConnectionAvailable} from '../src/helpers';
+import {createDefaultDbConfig, isConnectionAvailable} from '../src/helpers';
 import {DbConnection} from '../src/types';
 import type {DbBridge, DbSliceState} from '../src/types';
 
@@ -169,6 +169,23 @@ describe('registerConnection', () => {
       ),
     ).toThrow('Cannot replace core connection');
     expect(store.getState().db.config.connections[coreId]).toEqual(core);
+  });
+
+  it('keeps the core entry when initial config reuses the core ID', () => {
+    const config = createDefaultDbConfig({
+      connections: {
+        'duckdb-core': DbConnection.parse({
+          id: 'duckdb-core',
+          engineId: 'postgres',
+          title: 'Impostor',
+          isCore: false,
+        }),
+      },
+    });
+    expect(config.connections['duckdb-core']).toMatchObject({
+      engineId: 'duckdb',
+      isCore: true,
+    });
   });
 
   it('drops a cached connector only when the definition changes', () => {

@@ -56,6 +56,18 @@ export function createDefaultDbConfig(
   const coreConnectionId =
     config?.coreConnectionId ?? CORE_DUCKDB_CONNECTION_ID;
   const runtime: RuntimeSupport = config?.currentRuntime ?? 'both';
+  const connections = {...config?.connections};
+  // Like registerConnection, never let a non-core definition take the core ID.
+  if (!connections[coreConnectionId]?.isCore) {
+    connections[coreConnectionId] = {
+      id: coreConnectionId,
+      engineId: 'duckdb',
+      title: 'Core DuckDB',
+      runtimeSupport: 'both',
+      requiresBridge: false,
+      isCore: true,
+    };
+  }
   return {
     currentRuntime: runtime,
     coreConnectionId,
@@ -65,17 +77,7 @@ export function createDefaultDbConfig(
       attachedDatabaseName: '__sqlrooms_ephemeral',
       ...config?.coreMaterialization,
     },
-    connections: {
-      [coreConnectionId]: {
-        id: coreConnectionId,
-        engineId: 'duckdb',
-        title: 'Core DuckDB',
-        runtimeSupport: 'both',
-        requiresBridge: false,
-        isCore: true,
-      },
-      ...(config?.connections ?? {}),
-    },
+    connections,
   };
 }
 
