@@ -7,6 +7,21 @@ import type {
   RuntimeSupport,
 } from './types';
 
+/** Deep equality for JSON-like values, independent of object key order. */
+export function isSameJsonValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const aRecord = a as Record<string, unknown>;
+  const bRecord = b as Record<string, unknown>;
+  const aKeys = Object.keys(aRecord).filter((k) => aRecord[k] !== undefined);
+  const bKeys = Object.keys(bRecord).filter((k) => bRecord[k] !== undefined);
+  return (
+    aKeys.length === bKeys.length &&
+    aKeys.every((k) => isSameJsonValue(aRecord[k], bRecord[k]))
+  );
+}
+
 /**
  * Whether driver diagnostics permit execution for a connection. Missing diagnostics
  * do not block execution, and core DuckDB is always available. This does not test

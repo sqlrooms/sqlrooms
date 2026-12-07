@@ -180,7 +180,7 @@ describe('registerConnection', () => {
       title: 'Direct',
       requiresBridge: false,
       runtimeSupport: 'both',
-      config: {path: 'a.db'},
+      config: {path: 'a.db', mode: 'ro'},
     });
     const connector = createMockCoreConnector() as unknown as Parameters<
       typeof db.connectors.registerConnector
@@ -189,6 +189,11 @@ describe('registerConnection', () => {
     db.connectors.registerConnector('direct', connector);
 
     db.connectors.registerConnection({...connection});
+    expect(store.getState().db.connectors.connectors.direct).toBe(connector);
+
+    // Same definition, different key order: still unchanged.
+    const {config, ...rest} = connection;
+    db.connectors.registerConnection({config: {...config}, ...rest});
     expect(store.getState().db.connectors.connectors.direct).toBe(connector);
 
     db.connectors.registerConnection({...connection, config: {path: 'b.db'}});

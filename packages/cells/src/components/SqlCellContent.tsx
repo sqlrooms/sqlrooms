@@ -1,4 +1,8 @@
-import {getCoreDuckDbConnectionId, isConnectionAvailable} from '@sqlrooms/db';
+import {
+  DbConnection,
+  getCoreDuckDbConnectionId,
+  isConnectionAvailable,
+} from '@sqlrooms/db';
 import {useRoomStoreApi} from '@sqlrooms/room-store';
 import {type Draft, produce} from 'immer';
 import {CornerDownRightIcon} from 'lucide-react';
@@ -46,23 +50,30 @@ export const SqlCellContent: React.FC<SqlCellContentProps> = ({
   const selectedConnectorId =
     cell.data.connectorId || getCoreDuckDbConnectionId();
   // Offer only available connections, but keep the cell's current selection
-  // (marked unavailable) so the user can still switch away from it.
-  const dbConnections = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(connectionDefinitions).flatMap(([id, connection]) => {
-          if (isConnectionAvailable(connection, diagnostics)) {
-            return [[id, connection] as const];
-          }
-          if (id === selectedConnectorId) {
-            const title = `${connection.title || id} (unavailable)`;
-            return [[id, {...connection, title}] as const];
-          }
-          return [];
-        }),
-      ),
-    [connectionDefinitions, diagnostics, selectedConnectorId],
-  );
+  // (marked unavailable or missing) so the user can still switch away from it.
+  const dbConnections = useMemo(() => {
+    const options: Record<string, DbConnection> = Object.fromEntries(
+      Object.entries(connectionDefinitions).flatMap(([id, connection]) => {
+        if (isConnectionAvailable(connection, diagnostics)) {
+          return [[id, connection] as const];
+        }
+        if (id === selectedConnectorId) {
+          const title = `${connection.title || id} (unavailable)`;
+          return [[id, {...connection, title}] as const];
+        }
+        return [];
+      }),
+    );
+    if (!options[selectedConnectorId]) {
+      // Display-only placeholder for a deleted connection; never registered.
+      options[selectedConnectorId] = DbConnection.parse({
+        id: selectedConnectorId,
+        engineId: 'unknown',
+        title: `${selectedConnectorId} (missing)`,
+      });
+    }
+    return options;
+  }, [connectionDefinitions, diagnostics, selectedConnectorId]);
   const connector = useCellsStore((s) => s.db.connector);
   const tableSchemas = useCellsStore((s) => s.db.tables);
 

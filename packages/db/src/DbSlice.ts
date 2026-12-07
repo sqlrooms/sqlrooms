@@ -10,6 +10,7 @@ import {
   isConnectionAvailable,
   isDuplicateAttachError,
   isRuntimeCompatible,
+  isSameJsonValue,
 } from './helpers';
 import type {
   CatalogEntry,
@@ -459,8 +460,7 @@ export function createDbSlice(props?: CreateDbSliceProps) {
             // A cached direct connector was built from the previous definition;
             // drop it when the definition changes so it can't run stale config.
             const definitionChanged =
-              existing !== undefined &&
-              JSON.stringify(existing) !== JSON.stringify(connection);
+              existing !== undefined && !isSameJsonValue(existing, connection);
             set((state) =>
               produce(state, (draft) => {
                 draft.db.config.connections[connection.id] = connection;
