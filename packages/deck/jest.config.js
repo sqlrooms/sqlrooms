@@ -13,6 +13,8 @@ const sharedConfig = {
 
 /** @type {import('jest').Config} */
 export default {
+  // maxWorkers is a global option: Jest ignores it inside `projects` entries.
+  maxWorkers: nodeConfig.maxWorkers,
   projects: [
     {
       ...sharedConfig,

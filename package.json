@@ -50,6 +50,7 @@
     "lint": "turbo lint --filter=@sqlrooms/* --",
     "prepare": "husky",
     "publish-dry-run": "turbo run publish --filter=@sqlrooms/* --concurrency=3 && lerna publish from-package --yes --dry-run",
+    "publish-nightly": "turbo run publish --filter=@sqlrooms/* --concurrency=3 && lerna publish prepatch --canary --force-publish --preid nightly --dist-tag nightly --yes --throttle --throttle-size=1 --throttle-delay=1",
     "publish-prerelease": "turbo run publish --filter=@sqlrooms/* --concurrency=3 && lerna publish from-package --yes --dist-tag next --pre-dist-tag next --throttle --throttle-size=1 --throttle-delay=1",
     "publish-release": "turbo run publish --filter=@sqlrooms/* --concurrency=3 && lerna publish from-package --yes --throttle --throttle-size=1 --throttle-delay=1",
     "roomie:build": "pnpm --filter roomie-python build",
@@ -58,7 +59,7 @@
     "setup-trusted-publishing": "node scripts/setup-trusted-publishing.mjs",
     "sort-package-json": "sort-package-json package.json 'packages/*/package.json' 'examples/*/package.json' 'apps/*/package.json'",
     "sort-package-json:check": "sort-package-json --check package.json 'packages/*/package.json' 'examples/*/package.json' 'apps/*/package.json'",
-    "test": "turbo test",
+    "test": "turbo test --concurrency=50%",
     "test:watch": "turbo test:watch",
     "typecheck": "turbo typecheck",
     "typecheck:examples": "turbo typecheck --filter=./examples/*",
@@ -90,7 +91,7 @@
     "concurrently": "^9.2.1",
     "eslint": "^9.36.0",
     "gh-pages": "^6.3.0",
-    "glob": "^13.0.0",
+    "glob": "^15.0.0",
     "husky": "^9.1.7",
     "jest": "^30.1.3",
     "knip": "^5.71.0",
@@ -114,7 +115,7 @@
     "vitepress": "2.0.0-alpha.19",
     "vitepress-plugin-llms": "^1.13.4"
   },
-  "packageManager": "pnpm@11.1.2",
+  "packageManager": "pnpm@11.29.0",
   "engines": {
     "node": "^24.22.1 || >=26.12.1"
   },

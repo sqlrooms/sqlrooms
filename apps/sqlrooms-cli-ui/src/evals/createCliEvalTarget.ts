@@ -174,7 +174,19 @@ function createModelUsageRecorder(model: LanguageModel): {
   model: LanguageModel;
   reset(): void;
   snapshot(): {inputTokens: number; outputTokens: number; totalTokens: number};
+  /** Resolves once every in-flight provider call has settled. */
+  whenIdle(): Promise<void>;
 } {
+  // The AI SDK may finish an aborted run before the provider call settles, so
+  // provider calls are tracked here to let cancellation wait for them.
+  const inFlight = new Set<Promise<unknown>>();
+  const track = <T>(pending: PromiseLike<T>): Promise<T> => {
+    const call = Promise.resolve(pending);
+    inFlight.add(call);
+    const untrack = () => inFlight.delete(call);
+    call.then(untrack, untrack);
+    return call;
+  };
   let inputTokens = 0;
   let outputTokens = 0;
   let totalTokens = 0;
@@ -201,12 +213,12 @@ function createModelUsageRecorder(model: LanguageModel): {
   const middleware: LanguageModelMiddleware = {
     specificationVersion: 'v3',
     wrapGenerate: async ({doGenerate}) => {
-      const result = await doGenerate();
+      const result = await track(doGenerate());
       record(result.usage);
       return result;
     },
     wrapStream: async ({doStream}) => {
-      const result = await doStream();
+      const result = await track(doStream());
       return {
         ...result,
         stream: result.stream.pipeThrough(
@@ -231,14 +243,14 @@ function createModelUsageRecorder(model: LanguageModel): {
       get(target, property) {
         if (property === 'doGenerate') {
           return async (options: Parameters<typeof v2Model.doGenerate>[0]) => {
-            const result = await v2Model.doGenerate(options);
+            const result = await track(v2Model.doGenerate(options));
             record(result.usage);
             return result;
           };
         }
         if (property === 'doStream') {
           return async (options: Parameters<typeof v2Model.doStream>[0]) => {
-            const result = await v2Model.doStream(options);
+            const result = await track(v2Model.doStream(options));
             return {
               ...result,
               stream: result.stream.pipeThrough(
@@ -266,6 +278,9 @@ function createModelUsageRecorder(model: LanguageModel): {
     },
     snapshot() {
       return {inputTokens, outputTokens, totalTokens};
+    },
+    async whenIdle() {
+      while (inFlight.size > 0) await Promise.allSettled([...inFlight]);
     },
   };
 }
@@ -373,6 +388,7 @@ function waitForSession(
 async function cancelSessionAndWait(
   store: StoreApi<RoomState>,
   sessionId: string,
+  whenModelIdle: () => Promise<void>,
 ): Promise<void> {
   const ai = store.getState().ai;
   const chat = ai.getSessionChat(sessionId);
@@ -393,10 +409,31 @@ async function cancelSessionAndWait(
     }
     await new Promise((resolve) => setTimeout(resolve, 1));
   }
+  // The session can finish before the aborted provider call settles.
+  let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      whenModelIdle(),
+      new Promise<never>((_, reject) => {
+        deadlineTimer = setTimeout(
+          () =>
+            reject(
+              new Error(
+                `CLI eval session ${sessionId} model call failed to stop.`,
+              ),
+            ),
+          Math.max(0, deadline - Date.now()),
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(deadlineTimer);
+  }
 }
 
 async function resetCliEvalWorkspace(
   store: StoreApi<RoomState>,
+  whenModelIdle: () => Promise<void>,
 ): Promise<void> {
   const sessionIds = store
     .getState()
@@ -405,7 +442,9 @@ async function resetCliEvalWorkspace(
     const session = store
       .getState()
       .ai.config.sessions.find((candidate) => candidate.id === sessionId);
-    if (session?.isRunning) await cancelSessionAndWait(store, sessionId);
+    if (session?.isRunning) {
+      await cancelSessionAndWait(store, sessionId, whenModelIdle);
+    }
     store.getState().artifactAi.removeAllLinksForSession(sessionId);
     store.getState().ai.deleteSession(sessionId);
   }
@@ -572,6 +611,9 @@ function createHeadlessStore(
   return {store: roomStore, connector};
 }
 
+/** Target type of in-process CLI runs, for `appliesTo` on behavioral checks. */
+export const CLI_IN_PROCESS_TARGET = 'cli-in-process';
+
 /** Creates an isolated, in-process CLI eval target using production wiring. */
 export function createCliEvalTarget(
   options: CliEvalTargetOptions,
@@ -616,7 +658,7 @@ export function createCliEvalTarget(
           );
         }
         await this.initialize();
-        await resetCliEvalWorkspace(store);
+        await resetCliEvalWorkspace(store, usageRecorder.whenIdle);
         usageRecorder.reset();
         const startedAt = now();
         const initialState = snapshotCliEvalState(store.getState());
@@ -683,7 +725,11 @@ export function createCliEvalTarget(
           }
         } catch (error) {
           if (error instanceof CliEvalTimeoutError && sessionId) {
-            await cancelSessionAndWait(store, sessionId);
+            await cancelSessionAndWait(
+              store,
+              sessionId,
+              usageRecorder.whenIdle,
+            );
           }
           errors.push(observedError(error, options.sensitiveValues ?? []));
         }
@@ -702,8 +748,28 @@ export function createCliEvalTarget(
           JSON.stringify(fixtureState) === JSON.stringify(finalState)
             ? []
             : [{kind: 'workspace-state', data: {finalState}}];
+        // Built before grading, mutation included, so trajectory checks see
+        // the run's events; error events are appended after.
+        const events = eventsFromMessages(
+          messages,
+          startedAt,
+          (session?.agentProgress ?? {}) as Parameters<
+            typeof eventsFromMessages
+          >[2],
+        );
+        if (mutations.length > 0) {
+          events.push({
+            sequence: events.length,
+            timestamp: endedAt.toISOString(),
+            type: 'mutation',
+            name: 'workspace-state',
+            data: {kind: mutations[0]!.kind},
+          });
+        }
         const checkResults = await evaluateBehavioralChecks(checks, {
           scenario,
+          target: CLI_IN_PROCESS_TARGET,
+          events: [...events],
           workspace: finalState,
           database: {tables: finalState.tables},
           finalAnswer,
@@ -714,13 +780,6 @@ export function createCliEvalTarget(
         const summary = summarizeBehavioralCheckResults(checkResults);
         const status =
           errors.length > 0 ? 'error' : summary.pass ? 'passed' : 'failed';
-        const events = eventsFromMessages(
-          messages,
-          startedAt,
-          (session?.agentProgress ?? {}) as Parameters<
-            typeof eventsFromMessages
-          >[2],
-        );
         for (const error of errors) {
           events.push({
             sequence: events.length,
@@ -730,21 +789,12 @@ export function createCliEvalTarget(
             data: {message: error.message, ...(error.metadata ?? {})},
           });
         }
-        if (mutations.length > 0) {
-          events.push({
-            sequence: events.length,
-            timestamp: endedAt.toISOString(),
-            type: 'mutation',
-            name: 'workspace-state',
-            data: {kind: mutations[0]!.kind},
-          });
-        }
         const evidence = RunEvidenceSchema.parse({
           schemaVersion: RUN_EVIDENCE_SCHEMA_VERSION,
           runId: `${scenario.id}-${repetition}-${startedAt.getTime()}`,
           scenario: {id: scenario.id, version: scenario.version, repetition},
           target: {
-            type: 'cli-in-process',
+            type: CLI_IN_PROCESS_TARGET,
             profileName: profile.name,
             profileVersion: profile.version,
           },

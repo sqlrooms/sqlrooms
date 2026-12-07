@@ -43,7 +43,9 @@ export function useMosaicChartRenderContext(
     if (!chartTypeDefinition) {
       return {
         type: 'error',
-        error: new Error(`Invalid chart type definition`),
+        error: new Error(
+          `Chart type "${config.chartType}" is not registered in this workspace.`,
+        ),
       };
     }
 
@@ -55,6 +57,10 @@ export function useMosaicChartRenderContext(
     }
 
     if (isSpecChartType(chartTypeDefinition)) {
+      const renderer = chartTypeDefinition.getRenderer?.(config);
+      if (renderer) {
+        return {type: 'component', renderer, dataTable};
+      }
       return createMosaicSpecChartRenderContext(
         chartTypeDefinition,
         dataTable,

@@ -87,7 +87,7 @@ Publishing.
 See [Publishing SQLRooms and Roomie](../PUBLISHING.md) for the release sequence,
 PyPI authentication, and installation checks against the published runtime.
 
-Development setup requires Node 24.22.1+ (24.x), pnpm 11 and uv. End users of the
+Development setup requires Node `^24.22.1 || >=26.12.1`, pnpm 11 and uv. End users of the
 wheel do not need Node. `pnpm --filter roomie-python dev:setup` installs the paired checkout
 runtime and Roomie into `python/.venv`, explicitly bypassing Roomie dependency
 resolution only while the upstream release is pending. Published metadata never
@@ -102,6 +102,8 @@ fails, retain the browser, resolve the database error, then retry Save or manage
 close. A failed checkpoint keeps admission stopped and can be retried. A manual
 terminal process is never closed by the managed connector.
 
-The initial test platform is macOS arm64, Python 3.12. Python >=3.10 and POSIX are
+The initial test platform is macOS arm64, Python 3.12. Python >=3.11 and POSIX are
 the declared support range; other Python/OS combinations still need release CI.
 The implementation and verification record is [VERIFICATION.md](VERIFICATION.md).
+The shared runtime uses DuckDB 2.0.x; see the
+[file compatibility, VARIANT display and rollback policy](../sqlrooms/DUCKDB_COMPATIBILITY.md).

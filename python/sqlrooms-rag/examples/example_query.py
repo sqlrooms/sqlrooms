@@ -8,6 +8,7 @@ similarity searches to retrieve relevant information.
 
 from llama_index.core import VectorStoreIndex, StorageContext, Settings
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+import sqlrooms_rag  # noqa: F401  (DuckDB 2.0 compatibility for the vector store)
 from llama_index.vector_stores.duckdb import DuckDBVectorStore
 
 
