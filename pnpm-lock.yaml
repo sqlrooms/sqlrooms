@@ -5,8 +5,8 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@ai-sdk/provider-utils@>=3.0.0 <4.0.0': 3.0.28
-  '@ai-sdk/provider-utils@>=4.0.0 <5.0.0': 4.0.33
+  '@ai-sdk/provider-utils@>=3.0.0 <4.0.0': 3.0.48
+  '@ai-sdk/provider-utils@>=4.0.0 <5.0.0': 4.0.69
   '@babel/core@<=7.29.0': 7.29.7
   '@duckdb/duckdb-wasm': 1.32.0
   '@deck.gl/core': 9.4.2
@@ -321,7 +321,7 @@ importers:
     dependencies:
       '@ai-sdk/openai-compatible':
         specifier: ^1.0.22
-        version: 1.0.47(zod@4.6.6)
+        version: 1.0.65(zod@4.6.6)
       '@sqlrooms/ai':
         specifier: workspace:*
         version: link:../../packages/ai
@@ -405,7 +405,7 @@ importers:
         version: 1.6.4
       ai:
         specifier: ^6.0.159
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       html-to-image:
         specifier: ^1.11.13
         version: 1.11.13
@@ -554,7 +554,7 @@ importers:
         version: link:../../packages/vega
       ai:
         specifier: ^6.0.154
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       lucide-react:
         specifier: ^0.555.0
         version: 0.555.0(react@19.2.1)
@@ -606,7 +606,7 @@ importers:
     dependencies:
       '@ai-sdk/openai-compatible':
         specifier: ^1.0.22
-        version: 1.0.47(zod@4.6.6)
+        version: 1.0.65(zod@4.6.6)
       '@sqlrooms/ai':
         specifier: workspace:*
         version: link:../../packages/ai
@@ -627,7 +627,7 @@ importers:
         version: link:../../packages/ui
       ai:
         specifier: ^6.0.154
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       lucide-react:
         specifier: ^0.555.0
         version: 0.555.0(react@19.2.1)
@@ -700,7 +700,7 @@ importers:
         version: link:../../packages/ui
       ai:
         specifier: ^6.0.154
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       lucide-react:
         specifier: ^0.555.0
         version: 0.555.0(react@19.2.1)
@@ -758,7 +758,7 @@ importers:
     dependencies:
       '@ai-sdk/openai-compatible':
         specifier: ^1.0.18
-        version: 1.0.47(zod@4.6.6)
+        version: 1.0.65(zod@4.6.6)
       '@sqlrooms/ai-core':
         specifier: workspace:*
         version: link:../../packages/ai-core
@@ -773,7 +773,7 @@ importers:
         version: link:../../packages/ui
       ai:
         specifier: ^6.0.154
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       lucide-react:
         specifier: ^0.555.0
         version: 0.555.0(react@19.2.1)
@@ -849,7 +849,7 @@ importers:
         version: link:../../packages/vega
       ai:
         specifier: ^6.0.154
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       lucide-react:
         specifier: ^0.544.0
         version: 0.544.0(react@19.2.1)
@@ -901,7 +901,7 @@ importers:
     dependencies:
       '@ai-sdk/openai-compatible':
         specifier: ^1.0.22
-        version: 1.0.47(zod@4.6.6)
+        version: 1.0.65(zod@4.6.6)
       '@sqlrooms/ai-config':
         specifier: workspace:*
         version: link:../../packages/ai-config
@@ -919,7 +919,7 @@ importers:
         version: link:../../packages/ui
       ai:
         specifier: ^6.0.154
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       lucide-react:
         specifier: ^0.555.0
         version: 0.555.0(react@19.2.1)
@@ -2766,7 +2766,7 @@ importers:
         version: link:../ui
       ai:
         specifier: ^6.0.177
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       apache-arrow:
         specifier: 17.0.0
         version: 17.0.0
@@ -2831,10 +2831,10 @@ importers:
     dependencies:
       '@ai-sdk/openai-compatible':
         specifier: ^1.0.18
-        version: 1.0.47(zod@4.6.6)
+        version: 1.0.65(zod@4.6.6)
       '@ai-sdk/react':
         specifier: ^3.0.118
-        version: 3.0.179(react@19.2.1)(zod@4.6.6)
+        version: 3.0.346(react@19.2.1)(zod@4.6.6)
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.2.1(react@19.2.1))(react@19.2.1)
@@ -2861,7 +2861,7 @@ importers:
         version: link:../utils
       ai:
         specifier: ^6.0.177
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       immer:
         specifier: ^11.0.1
         version: 11.1.8
@@ -2931,7 +2931,7 @@ importers:
         version: link:../ui
       ai:
         specifier: ^6.0.177
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       apache-arrow:
         specifier: 17.0.0
         version: 17.0.0
@@ -3037,7 +3037,7 @@ importers:
         version: link:../ui
       ai:
         specifier: ^6.0.177
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       immer:
         specifier: ^11.0.1
         version: 11.1.8
@@ -3541,7 +3541,7 @@ importers:
         version: link:../ui
       ai:
         specifier: ^6.0.177
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       apache-arrow:
         specifier: 17.0.0
         version: 17.0.0
@@ -3695,7 +3695,7 @@ importers:
         version: 3.35.1
       ai:
         specifier: ^6.0.177
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       immer:
         specifier: ^11.0.1
         version: 11.1.8
@@ -3840,7 +3840,7 @@ importers:
     dependencies:
       '@ai-sdk/provider':
         specifier: ^3.0.10
-        version: 3.0.10
+        version: 3.0.19
       zod:
         specifier: 4.6.6
         version: 4.6.6
@@ -3856,7 +3856,7 @@ importers:
         version: link:../preset-jest
       ai:
         specifier: ^6.0.177
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       jest:
         specifier: 30.4.2
         version: 30.4.2(@types/node@24.12.4)(supports-color@8.1.1)
@@ -4178,7 +4178,7 @@ importers:
         version: 0.21.1
       ai:
         specifier: ^6.0.177
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       apache-arrow:
         specifier: 17.0.0
         version: 17.0.0
@@ -5029,7 +5029,7 @@ importers:
         version: link:../utils
       ai:
         specifier: ^6.0.177
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       apache-arrow:
         specifier: 17.0.0
         version: 17.0.0
@@ -5093,7 +5093,7 @@ importers:
         version: 5.5.0
       ai:
         specifier: ^6.0.177
-        version: 6.0.177(zod@4.6.6)
+        version: 6.0.343(zod@4.6.6)
       immer:
         specifier: ^11.0.1
         version: 11.1.8
@@ -5133,14 +5133,14 @@ packages:
   '@adobe/css-tools@4.4.4':
     resolution: {integrity: sha512-Elp+iwUx5rN5+Y8xLt5/GRoG20WGoDCQ/1Fb+1LiGtvwbDavuSk0jhD/eZdckHAuzcDzccnkv+rEjyWfRx18gg==}
 
-  '@ai-sdk/gateway@3.0.112':
-    resolution: {integrity: sha512-jiBao9pR4owWyjo0BnuNc7WSQBGOD0thysE4AFgZXaG+zMFbISQXUkJr7ePw/phBvePy7jE5FSA2Lf7lwqUiiQ==}
+  '@ai-sdk/gateway@3.0.248':
+    resolution: {integrity: sha512-a+7moqMkRb18OVL7ZlF1YdoYgkWDWUAUYSFQjEBbWvMnRBSSfT7o/NBJr1f4abqnSn0NNnnPQNyOYVkDX2ThPg==}
     engines: {node: '>=18'}
     peerDependencies:
       zod: 4.6.6
 
-  '@ai-sdk/openai-compatible@1.0.47':
-    resolution: {integrity: sha512-6Esz5WZmm1YckHEHUtDurGEjoTbEI1CkcfUkL2Fu1rngWhrnW98hhaj3bnjuqwkG4U1SNwVEIfucMS3ZGADEiQ==}
+  '@ai-sdk/openai-compatible@1.0.65':
+    resolution: {integrity: sha512-O70hi3y1nRcNlAkpbfRatbXSdSUWUWJ2WBbNv66txUiPRyz/2YJvWi4e5wHu6uLngk5XJbDXQEyV1PAmvqBbLQ==}
     engines: {node: '>=18'}
     peerDependencies:
       zod: 4.6.6
@@ -5151,15 +5151,15 @@ packages:
     peerDependencies:
       zod: 4.6.6
 
-  '@ai-sdk/provider-utils@3.0.28':
-    resolution: {integrity: sha512-bXlX1WX7E50a2N+AJW+1a/x63m52aPhm+6xYe5THxWrx9vW9NR7E2Ay+1G1ndlCdMdYKo2Fnsd7kBhuyQPaphw==}
+  '@ai-sdk/provider-utils@3.0.48':
+    resolution: {integrity: sha512-pibs201e7/4fTHRUF/rUa5NKcbxbefRQl0Ujvd/EqLo6eA+IMzeBCrI2vVpusTcatSILKiZIjXX5gVXMPOoYUg==}
     engines: {node: '>=18'}
     peerDependencies:
       zod: 4.6.6
 
-  '@ai-sdk/provider-utils@4.0.33':
-    resolution: {integrity: sha512-nJ0bAfegMAIJtrzMJtbzer1cS3nb7c7DsyU1S4nrPm7ZU0Mn6SBBZv5IGZZGTbpWTJwqKTSPeZJTXalbAxt1BA==}
-    engines: {node: '>=18'}
+  '@ai-sdk/provider-utils@4.0.69':
+    resolution: {integrity: sha512-j4coUNodGSDug1pGqmBOdRJKSoJ+QwbVs+gsfufLUx6YPuO87b3Q5ryUfsk1G5xL7IvGLFH+SNih26Oh8Ucv2Q==}
+    engines: {node: '>=18.17'}
     peerDependencies:
       zod: 4.6.6
 
@@ -5167,16 +5167,16 @@ packages:
     resolution: {integrity: sha512-h88OPkavHTiN9tMn2l5awAznGB0lXzjcLhgR1/rvjB2zlLprsNxbM2tt6OJsHUxduLC3klq0/eqaSf6fX5XVww==}
     engines: {node: '>=18'}
 
-  '@ai-sdk/provider@3.0.10':
-    resolution: {integrity: sha512-Q3BZ27qfpYqnCYGvE3vt+Qi6LGOF9R5Nmzn+9JoM1lCRsD9mYaIhfJLkSunN48nfGXJ6n+XNV0J/XVpqGQl7Dw==}
+  '@ai-sdk/provider@2.0.5':
+    resolution: {integrity: sha512-cmG40u10QFEUrYXWYom6Lo6DLR+pND3wWABTTT9Nf7zg9F7BD46KNj+STekndp9Kg5ZAIPA0WxmTI0IwRvKvvQ==}
     engines: {node: '>=18'}
 
-  '@ai-sdk/provider@3.0.12':
-    resolution: {integrity: sha512-sj9DWTJ2Ze0WR9qsiOPqoqzNx3OxL6iMxHImbhvoe9qOspekbzxNDMiJ4TIGfYHYh9w4OmBjz3prvqhzTi96+Q==}
+  '@ai-sdk/provider@3.0.19':
+    resolution: {integrity: sha512-5lWq7zSfRaU5ylDESn3sDQjgGl2AI1vjZKO/6JY3aFW70ct4zcP1kN+ZUYOuTXr28fVsYbyu2YFhddLdIgQFZQ==}
     engines: {node: '>=18'}
 
-  '@ai-sdk/react@3.0.179':
-    resolution: {integrity: sha512-wq3gqDrwi6QvwHQuVrTpjeUQI/LHZ5ysokWTIS1hOFw0UIIX8eVpri5iVvqQuq5CeQw/6bYXSI15SfMtZJixpQ==}
+  '@ai-sdk/react@3.0.346':
+    resolution: {integrity: sha512-+Jm/+lyIZnhzUF98iGJ3UKs/bgyeY/yLn6senIdSP4NjcQWlka54vwnxt68wiB+yMr6vEoc7xmu/Fy4lvhJkGQ==}
     engines: {node: '>=18'}
     peerDependencies:
       react: 19.2.1
@@ -11500,8 +11500,8 @@ packages:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
 
-  ai@6.0.177:
-    resolution: {integrity: sha512-1xQtbeWwNcLyyM86ixZhkKvT+WRXc1lvarIKqPVtsyn8F9NDikwUMBqYu+aQKDgMht50SMXh4qboYuU8MeHZZA==}
+  ai@6.0.343:
+    resolution: {integrity: sha512-JRRgXD2qAkEdSNzRpbLaCdiJgTGhris+CKPq8AmAJzM9iHXyFXI2UkxrhiV7ASeBa4c3UpkcvhZHH9gAyBhvWA==}
     engines: {node: '>=18'}
     peerDependencies:
       zod: 4.6.6
@@ -13297,6 +13297,10 @@ packages:
 
   eventsource-parser@3.0.8:
     resolution: {integrity: sha512-70QWGkr4snxr0OXLRWsFLeRBIRPuQOvt4s8QYjmUlmlkyTZkRqS7EDVRZtzU3TiyDbXSzaOeF0XUKy8PchzukQ==}
+    engines: {node: '>=18.0.0'}
+
+  eventsource-parser@3.1.1:
+    resolution: {integrity: sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==}
     engines: {node: '>=18.0.0'}
 
   eventsource@3.0.7:
@@ -18914,55 +18918,57 @@ snapshots:
 
   '@adobe/css-tools@4.4.4': {}
 
-  '@ai-sdk/gateway@3.0.112(zod@4.6.6)':
+  '@ai-sdk/gateway@3.0.248(zod@4.6.6)':
     dependencies:
-      '@ai-sdk/provider': 3.0.10
-      '@ai-sdk/provider-utils': 4.0.33(zod@4.6.6)
+      '@ai-sdk/provider': 3.0.19
+      '@ai-sdk/provider-utils': 4.0.69(zod@4.6.6)
       '@vercel/oidc': 3.2.0
       zod: 4.6.6
 
-  '@ai-sdk/openai-compatible@1.0.47(zod@4.6.6)':
+  '@ai-sdk/openai-compatible@1.0.65(zod@4.6.6)':
     dependencies:
-      '@ai-sdk/provider': 2.0.3
-      '@ai-sdk/provider-utils': 3.0.28(zod@4.6.6)
+      '@ai-sdk/provider': 2.0.5
+      '@ai-sdk/provider-utils': 3.0.48(zod@4.6.6)
       zod: 4.6.6
 
   '@ai-sdk/openai@2.0.117(zod@4.6.6)':
     dependencies:
       '@ai-sdk/provider': 2.0.3
-      '@ai-sdk/provider-utils': 3.0.28(zod@4.6.6)
+      '@ai-sdk/provider-utils': 3.0.48(zod@4.6.6)
       zod: 4.6.6
 
-  '@ai-sdk/provider-utils@3.0.28(zod@4.6.6)':
+  '@ai-sdk/provider-utils@3.0.48(zod@4.6.6)':
     dependencies:
-      '@ai-sdk/provider': 2.0.3
+      '@ai-sdk/provider': 2.0.5
       '@standard-schema/spec': 1.1.0
-      eventsource-parser: 3.0.8
+      eventsource-parser: 3.1.1
+      undici: 6.29.1
       zod: 4.6.6
 
-  '@ai-sdk/provider-utils@4.0.33(zod@4.6.6)':
+  '@ai-sdk/provider-utils@4.0.69(zod@4.6.6)':
     dependencies:
-      '@ai-sdk/provider': 3.0.12
+      '@ai-sdk/provider': 3.0.19
       '@standard-schema/spec': 1.1.0
-      eventsource-parser: 3.0.8
+      eventsource-parser: 3.1.1
+      undici: 6.29.1
       zod: 4.6.6
 
   '@ai-sdk/provider@2.0.3':
     dependencies:
       json-schema: 0.4.0
 
-  '@ai-sdk/provider@3.0.10':
+  '@ai-sdk/provider@2.0.5':
     dependencies:
       json-schema: 0.4.0
 
-  '@ai-sdk/provider@3.0.12':
+  '@ai-sdk/provider@3.0.19':
     dependencies:
       json-schema: 0.4.0
 
-  '@ai-sdk/react@3.0.179(react@19.2.1)(zod@4.6.6)':
+  '@ai-sdk/react@3.0.346(react@19.2.1)(zod@4.6.6)':
     dependencies:
-      '@ai-sdk/provider-utils': 4.0.33(zod@4.6.6)
-      ai: 6.0.177(zod@4.6.6)
+      '@ai-sdk/provider-utils': 4.0.69(zod@4.6.6)
+      ai: 6.0.343(zod@4.6.6)
       react: 19.2.1
       swr: 2.4.1(react@19.2.1)
       throttleit: 2.1.0
@@ -29287,11 +29293,11 @@ snapshots:
 
   agent-base@7.1.4: {}
 
-  ai@6.0.177(zod@4.6.6):
+  ai@6.0.343(zod@4.6.6):
     dependencies:
-      '@ai-sdk/gateway': 3.0.112(zod@4.6.6)
-      '@ai-sdk/provider': 3.0.10
-      '@ai-sdk/provider-utils': 4.0.33(zod@4.6.6)
+      '@ai-sdk/gateway': 3.0.248(zod@4.6.6)
+      '@ai-sdk/provider': 3.0.19
+      '@ai-sdk/provider-utils': 4.0.69(zod@4.6.6)
       '@opentelemetry/api': 1.9.0
       zod: 4.6.6
 
@@ -31349,6 +31355,8 @@ snapshots:
   eventemitter3@5.0.4: {}
 
   eventsource-parser@3.0.8: {}
+
+  eventsource-parser@3.1.1: {}
 
   eventsource@3.0.7:
     dependencies:

@@ -7,8 +7,8 @@ packages:
   - 'python/*'
 engineStrict: true
 overrides:
-  '@ai-sdk/provider-utils@>=3.0.0 <4.0.0': 3.0.28
-  '@ai-sdk/provider-utils@>=4.0.0 <5.0.0': 4.0.33
+  '@ai-sdk/provider-utils@>=3.0.0 <4.0.0': 3.0.48
+  '@ai-sdk/provider-utils@>=4.0.0 <5.0.0': 4.0.69
   '@babel/core@<=7.29.0': 7.29.7
   '@duckdb/duckdb-wasm': 1.32.0
   # deck.gl throws when more than one @deck.gl/core is loaded; Kepler's
