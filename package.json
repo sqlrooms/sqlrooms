@@ -59,7 +59,7 @@
     "setup-trusted-publishing": "node scripts/setup-trusted-publishing.mjs",
     "sort-package-json": "sort-package-json package.json 'packages/*/package.json' 'examples/*/package.json' 'apps/*/package.json'",
     "sort-package-json:check": "sort-package-json --check package.json 'packages/*/package.json' 'examples/*/package.json' 'apps/*/package.json'",
-    "test": "turbo test",
+    "test": "turbo test --concurrency=50%",
     "test:watch": "turbo test:watch",
     "typecheck": "turbo typecheck",
     "typecheck:examples": "turbo typecheck --filter=./examples/*",
