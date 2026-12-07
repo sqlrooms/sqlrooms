@@ -25,6 +25,10 @@ export function resolveJestEnvironment(name) {
 /** @type {import('ts-jest').JestConfigWithTsJest} */
 export default {
   preset: 'ts-jest',
+  // `pnpm test` runs many packages' Jest processes in parallel through turbo.
+  // With Jest's default (cores - 1) workers each, the machine gets
+  // oversubscribed and tests hit the 5s timeout at random.
+  maxWorkers: '50%',
   extensionsToTreatAsEsm: ['.ts', '.tsx'],
   moduleNameMapper: {
     '^(\\.{1,2}/.*)\\.js$': '$1',
