@@ -66,6 +66,7 @@ def _verify_wheel(path: Path) -> None:
         "skills/sqlrooms/references/documents.md",
         "skills/sqlrooms/references/charts.md",
         "skills/sqlrooms/references/maps.md",
+        "skills/sqlrooms/references/analysis.md",
     ):
         if f"sqlrooms/claude_plugin/{plugin_file}" not in names:
             raise RuntimeError(f"{path} is missing Claude plugin file {plugin_file}")

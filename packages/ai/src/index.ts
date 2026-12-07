@@ -89,8 +89,11 @@ export {
   serializeSkillManifest,
   loadSkillFromFiles,
   CompositeSkillStorage,
+  BundledSkillStorage,
+  loadSkillDirectories,
+  parseSkillMarkdown,
 } from './skills';
-export type {SkillManifest} from './skills';
+export type {BundledSkillDefinition, SkillManifest} from './skills';
 export type {
   SkillStorage,
   SkillRoot,
