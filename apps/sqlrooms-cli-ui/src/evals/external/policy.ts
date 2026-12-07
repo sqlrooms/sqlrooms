@@ -79,10 +79,12 @@ export const isolatedEvalPolicy: RoomCapabilityPolicy = {
     )
       return deny('Capability is outside the evaluation policy.');
     if (capability.name !== 'execute_command') return {allowed: true};
-    const request = input as {
-      commandId: string;
-      input?: Record<string, unknown>;
-    };
+    const request = input as {commandId: string; input?: unknown};
+    // execute_command decodes JSON-text input for object-schema commands, so
+    // check the same decoded value it will run with.
+    const commandInput = decodeJsonText(request.input) as
+      | Record<string, unknown>
+      | undefined;
     if (
       !(EXTERNAL_EVAL_POLICY.commands as readonly string[]).includes(
         request.commandId,
@@ -98,9 +100,18 @@ export const isolatedEvalPolicy: RoomCapabilityPolicy = {
         request.commandId === 'block-document.add-map-block'
           ? 'blockDocumentId'
           : 'artifactId';
-      if (typeof request.input?.[idKey] !== 'string' || !request.input[idKey])
+      if (typeof commandInput?.[idKey] !== 'string' || !commandInput[idKey])
         return deny(`Explicit ${idKey} is required.`);
     }
     return {allowed: true};
   },
 };
+
+function decodeJsonText(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return value;
+  }
+}

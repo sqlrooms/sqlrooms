@@ -234,6 +234,26 @@ def test_failed_launch_remembers_selected_profile(tmp_path, monkeypatch):
     )
 
 
+def test_created_workspace_uses_portable_storage(tmp_path, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OSError("spawn failed")
+
+    monkeypatch.setattr(process, "spawn_pending", fail)
+    catalog = Catalog()
+    with pytest.raises(OSError, match="spawn failed"):
+        Manager(catalog).open(create={"name": "Portable"})
+    path = catalog.read()[0]["databasePath"]
+    import duckdb
+
+    with duckdb.connect(":memory:") as con:
+        con.execute(f"ATTACH '{path}' AS created (READ_ONLY)")
+        version = con.execute(
+            "SELECT tags['storage_version'] FROM duckdb_databases() "
+            "WHERE database_name = 'created'"
+        ).fetchone()[0]
+    assert version == "v1.4.0+"
+
+
 @pytest.mark.parametrize("publish_success", [True, False])
 @pytest.mark.parametrize("product", ["sqlrooms", "roomie"])
 def test_spawn_waits_for_pending_publication(

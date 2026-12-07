@@ -271,6 +271,7 @@ Using llama-index (see `examples/example_query.py`):
 ```python
 from llama_index.core import VectorStoreIndex, StorageContext, Settings
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+import sqlrooms_rag  # noqa: F401  (DuckDB 2.0 compatibility for the vector store)
 from llama_index.vector_stores.duckdb import DuckDBVectorStore
 
 # Load the embedding model
@@ -536,7 +537,7 @@ See `examples/prepare_with_openai.py` for detailed examples and cost estimates.
 
 ## Requirements
 
-- Python >=3.10
+- Python >=3.11 (DuckDB 2.0)
 - 2-4GB RAM (depending on model and document size)
 - ~500MB-2GB disk space for models and generated database
 

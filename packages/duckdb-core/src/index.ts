@@ -19,6 +19,12 @@ export {
 } from './load/load';
 
 export {
+  detectFileFormat,
+  type DetectedFileFormat,
+  type DetectFileFormatInput,
+} from './load/detectFileFormat';
+
+export {
   type QueryOptions,
   type QueryHandle,
   type DuckDbConnector,
@@ -92,6 +98,7 @@ export {
 export {type TableColumn, type DataTable} from './types';
 
 export {getFunctionSuggestions} from './get-function-suggestions';
+export {isReadOnlySqlSelect} from './sqlSelect';
 export {getFunctionDocumentation} from './get-function-documentation';
 export {
   type FunctionSuggestion,

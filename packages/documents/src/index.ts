@@ -117,6 +117,7 @@ export {
   BLOCK_DOCUMENT_COMMAND_SUFFIXES,
   createBlockDocumentCommandIds,
   createBlockDocumentCommands,
+  type BlockDocumentChartCommandOptions,
   type BlockDocumentStatefulBlockCommandContext,
   type BlockDocumentStatefulBlockCommandType,
   type BlockDocumentCommandSuffix,
@@ -165,8 +166,16 @@ export {
 } from './BlockDocumentEditor/BlockDocumentEditorContent';
 export {
   BlockDocumentToolbar,
+  BlockDocumentToolbarFormatting,
+  BlockDocumentToolbarInsertButton,
+  BlockDocumentToolbarSeparator,
+  type BlockDocumentToolbarInsertButtonProps,
   type BlockDocumentToolbarProps,
 } from './BlockDocumentEditor/BlockDocumentToolbar';
+export {
+  createDefaultBlockDocumentInsertItems,
+  type BlockDocumentInsertItem,
+} from './BlockDocumentEditor/BlockDocumentInsertItems';
 export {
   createDefaultBlockDocumentBlockId,
   normalizeBlockDocumentContent,
