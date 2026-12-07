@@ -11,7 +11,16 @@ overrides:
   '@ai-sdk/provider-utils@>=4.0.0 <5.0.0': 4.0.33
   '@babel/core@<=7.29.0': 7.29.7
   '@duckdb/duckdb-wasm': 1.32.0
+  # deck.gl throws when more than one @deck.gl/core is loaded; Kepler's
+  # prerelease ranges otherwise pull in older cores next to ours.
+  '@deck.gl/core': 9.4.2
   '@hono/node-server@>=2.0.0 <2.1.6': 2.1.11
+  # One jest for the whole workspace. Packages without their own jest dep run the
+  # hoisted bin, which otherwise resolves to a newer jest pulled in via ts-jest's
+  # peer range. jest-runtime 30.5 rejects the require(esm) cycle between
+  # vscode-json-languageservice's UMD build and vscode-languageserver-types' ESM
+  # build (used by @sqlrooms/codemirror).
+  jest: 30.4.2
   # @kepler.gl/sqlrooms pins published @sqlrooms/* versions; link the workspace
   # packages instead so the kepler example shares a single room store.
   '@kepler.gl/sqlrooms>@sqlrooms/duckdb-core': workspace:*
