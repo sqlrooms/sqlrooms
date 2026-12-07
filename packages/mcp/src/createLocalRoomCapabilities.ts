@@ -345,9 +345,11 @@ export function createLocalRoomCapabilities({
           commandId: string;
           input?: unknown;
         };
-        const command = listMcpCommands(context).find(
-          (descriptor) => descriptor.id === commandId,
-        );
+        // Input schemas are needed only to decide whether to decode JSON text.
+        const command = listMcpCommands(
+          context,
+          typeof rawCommandInput === 'string',
+        ).find((descriptor) => descriptor.id === commandId);
         if (!command) {
           return {
             ok: false,
