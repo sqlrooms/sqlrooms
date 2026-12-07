@@ -11,9 +11,9 @@
     "test": "jest"
   },
   "dependencies": {
-    "@deck.gl/core": "9.4.1",
-    "@deck.gl/geo-layers": "9.4.1",
-    "@deck.gl/layers": "9.4.1",
+    "@deck.gl/core": "9.4.2",
+    "@deck.gl/geo-layers": "9.4.2",
+    "@deck.gl/layers": "9.4.2",
     "@developmentseed/deck.gl-raster": "^0.7.0",
     "@developmentseed/deck.gl-zarr": "^0.7.0",
     "@developmentseed/proj": "^0.7.0",
