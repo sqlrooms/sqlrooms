@@ -120,10 +120,8 @@ def _resolve_config_path(explicit_path: str | None, no_config: bool) -> Path | N
 
 
 def _read_toml(path: Path) -> dict[str, Any]:
-    try:
-        import tomllib  # type: ignore[attr-defined]
-    except ModuleNotFoundError:
-        import tomli as tomllib  # type: ignore[no-redef]
+    import tomllib
+
     with path.open("rb") as fh:
         data = tomllib.load(fh)
     if not isinstance(data, dict):

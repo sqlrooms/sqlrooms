@@ -14,8 +14,35 @@ import {
   StandardLoadOptions,
   isSpatialLoadFileOptions,
 } from '@sqlrooms/room-config';
-import {safeJsonParse, splitFilePath} from '@sqlrooms/utils';
+import {safeJsonParse} from '@sqlrooms/utils';
 import * as arrow from 'apache-arrow';
+import {
+  getExtensionlessFileReader,
+  getRegisteredFileSuffix,
+} from './fileLoadFallback';
+
+/** How many leading bytes of a file to read to identify its format. */
+const FORMAT_SNIFF_BYTES = 4096;
+
+/**
+ * Builds the error the Wasm connector raises when asked to create a temporary
+ * table or view.
+ *
+ * DuckDB keeps a temp object only on the connection that created it, and the
+ * Wasm connector runs each `query`/`execute` call on its own connection (so
+ * queries can be cancelled), so `connector.query()` could never read the
+ * object.
+ *
+ * @param operation - The API that received `temp: true`, used in the message.
+ * @internal
+ */
+export function createWasmTempObjectError(operation: string): Error {
+  return new Error(
+    `${operation}: temp tables aren't supported by the DuckDB-Wasm connector ` +
+      `(each query runs on its own connection); create a regular table and ` +
+      `hide it with loadTableSchemasFilter/loadSchemaCatalogFilter.`,
+  );
+}
 
 export interface WasmDuckDbConnectorOptions extends duckdb.DuckDBConfig {
   /** @deprecated use `path` instead */
@@ -30,6 +57,14 @@ export interface WasmDuckDbConnectorOptions extends duckdb.DuckDBConfig {
   bundles?: duckdb.DuckDBBundles;
 }
 
+/**
+ * DuckDB connector that runs DuckDB-Wasm in a Web Worker.
+ *
+ * Each `query`/`execute` call runs on its own connection so it can be
+ * cancelled. Because DuckDB temp tables and views exist only on the connection
+ * that created them, `loadFile`, `loadObjects` and the DuckDB slice's
+ * `createTableFromQuery` reject `temp: true` with this connector.
+ */
 export interface WasmDuckDbConnector extends DuckDbConnector {
   getDb(): duckdb.AsyncDuckDB;
   getConnection(): duckdb.AsyncDuckDBConnection;
@@ -219,9 +254,28 @@ export function createWasmDuckDbConnector(
       tableName: string,
       opts?: LoadFileOptions,
     ) {
+      if (opts?.temp) {
+        throw createWasmTempObjectError('loadFile');
+      }
       if (!conn) {
         throw new Error('DuckDB connection not initialized');
       }
+      // DuckDB's 'auto' path identifies a file by its extension. A browser
+      // File without one (e.g. from a URL like https://host/export) gets a
+      // reader chosen from its type and first bytes instead. Files with an
+      // extension, string paths and explicit readers are unchanged.
+      const fallbackMethod =
+        (!opts?.method || opts.method === 'auto') &&
+        file instanceof File &&
+        !getRegisteredFileSuffix(file.name)
+          ? getExtensionlessFileReader({
+              contentType: file.type,
+              bytes: new Uint8Array(
+                await file.slice(0, FORMAT_SNIFF_BYTES).arrayBuffer(),
+              ),
+            })
+          : undefined;
+
       await withTempRegisteredFile(file, async (fileName) => {
         if (opts && isSpatialLoadFileOptions(opts)) {
           await conn!.query(loadSpatial(tableName, fileName, opts));
@@ -231,6 +285,8 @@ export function createWasmDuckDbConnector(
           } catch {
             await conn!.query(load('auto', tableName, fileName, opts));
           }
+        } else if (fallbackMethod) {
+          await conn!.query(load(fallbackMethod, tableName, fileName, opts));
         } else {
           await conn!.query(
             load(opts?.method ?? 'auto', tableName, fileName, opts),
@@ -260,6 +316,9 @@ export function createWasmDuckDbConnector(
       tableName: string,
       opts?: StandardLoadOptions,
     ) {
+      if (opts?.temp) {
+        throw createWasmTempObjectError('loadObjects');
+      }
       if (!conn) {
         throw new Error('DuckDB connection not initialized');
       }
@@ -279,8 +338,8 @@ export function createWasmDuckDbConnector(
     let fileName: string;
     let tempFileName: string | undefined = undefined;
     if (file instanceof File) {
-      const {ext} = splitFilePath(file.name);
-      tempFileName = `${Math.random().toString(36).substring(2, 15)}${ext ? `.${ext}` : ''}`;
+      const suffix = getRegisteredFileSuffix(file.name);
+      tempFileName = `${Math.random().toString(36).substring(2, 15)}${suffix ? `.${suffix}` : ''}`;
       fileName = tempFileName;
       await db.registerFileHandle(
         fileName,

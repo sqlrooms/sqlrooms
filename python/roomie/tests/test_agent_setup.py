@@ -92,6 +92,9 @@ def test_noninteractive_setup_prints_help_without_prompting(
     monkeypatch, capsys, stdin_tty, stdout_tty
 ):
     terminal(monkeypatch, [])  # Any unexpected input call fails the test.
+    # Python 3.14+ argparse colours help on a TTY; compare plain text.
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
     monkeypatch.setattr(sys.stdin, "isatty", lambda: stdin_tty)
     monkeypatch.setattr(sys.stdout, "isatty", lambda: stdout_tty)
     main(["setup"])

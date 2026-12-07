@@ -47,6 +47,25 @@ We actively welcome pull requests. If you want to submit one, please follow the 
 4. Make changes to the documentation if applicable
 5. Submit a PR on GitHub
 
+## Releases
+
+Releases and `rc` prereleases are cut manually via the
+[NPM Publish](.github/workflows/npm-publish.yml) workflow. In addition, a
+nightly job publishes a snapshot of all `@sqlrooms/*` packages under the
+`nightly` dist-tag whenever package code changed since the previous nightly or
+release: `src/` (excluding tests), `package.json`, `tsconfig.json` or
+`packages/ui/tailwind-preset.css`. Versions look like
+`0.29.1-nightly.52.d7f2dd6`. Nightlies create no commits, tags or GitHub
+releases. To try one:
+
+```bash
+pnpm add @sqlrooms/room-shell@nightly
+```
+
+Install all `@sqlrooms/*` packages from the same nightly to keep their versions
+in sync. The nightly can also be triggered manually by running the workflow
+with `version: nightly`.
+
 ## License
 
 By contributing to _SQLRooms_, you agree that your contributions will be licensed its MIT license.
