@@ -49,11 +49,18 @@
       "groupName": "GitHub Actions non-major dependencies"
     },
     {
+      "description": "torch has no Python 3.15 wheels yet; keep CI on 3.14 until it does.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["python"],
+      "allowedVersions": "<3.15"
+    },
+    {
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
     }
   ],
   "vulnerabilityAlerts": {
     "dependencyDashboardApproval": false
-  }
+  },
+  "ignorePaths": ["**/node_modules/**"]
 }

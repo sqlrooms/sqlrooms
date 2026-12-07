@@ -38,12 +38,12 @@
     "typedoc": "typedoc"
   },
   "dependencies": {
-    "@deck.gl/core": "9.4.1",
-    "@deck.gl/geo-layers": "9.4.1",
-    "@deck.gl/json": "9.4.1",
-    "@deck.gl/layers": "9.4.1",
-    "@deck.gl/maplibre": "9.4.1",
-    "@deck.gl/react": "9.4.1",
+    "@deck.gl/core": "9.4.2",
+    "@deck.gl/geo-layers": "9.4.2",
+    "@deck.gl/json": "9.4.2",
+    "@deck.gl/layers": "9.4.2",
+    "@deck.gl/maplibre": "9.4.2",
+    "@deck.gl/react": "9.4.2",
     "@geoarrow/deck.gl-geoarrow": "^0.4.1",
     "@loaders.gl/geoarrow": "^4.4.1",
     "@loaders.gl/gis": "^4.4.1",

@@ -10,14 +10,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@deck.gl/maplibre": "9.4.1",
+    "@deck.gl/maplibre": "9.4.2",
     "@sqlrooms/discuss": "workspace:*",
     "@sqlrooms/duckdb": "workspace:*",
     "@sqlrooms/room-shell": "workspace:*",
     "@sqlrooms/sql-editor": "workspace:*",
     "@sqlrooms/ui": "workspace:*",
     "@sqlrooms/utils": "workspace:*",
-    "deck.gl": "9.4.1",
+    "deck.gl": "9.4.2",
     "lucide-react": "^0.555.0",
     "maplibre-gl": "^6.17.0",
     "react-map-gl": "^8.1.1",
