@@ -446,9 +446,27 @@ export function createDbSlice(props?: CreateDbSliceProps) {
           },
           bridges: {},
           registerConnection: (connection: DbConnection) => {
+            const {config: dbConfig} = get().db;
+            const existing = dbConfig.connections[connection.id];
+            if (
+              !connection.isCore &&
+              (existing?.isCore || connection.id === dbConfig.coreConnectionId)
+            ) {
+              throw new Error(
+                `Cannot replace core connection ${connection.id} with a non-core definition`,
+              );
+            }
+            // A cached direct connector was built from the previous definition;
+            // drop it when the definition changes so it can't run stale config.
+            const definitionChanged =
+              existing !== undefined &&
+              JSON.stringify(existing) !== JSON.stringify(connection);
             set((state) =>
               produce(state, (draft) => {
                 draft.db.config.connections[connection.id] = connection;
+                if (definitionChanged) {
+                  delete draft.db.connectors.connectors[connection.id];
+                }
               }),
             );
           },

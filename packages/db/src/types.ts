@@ -354,6 +354,11 @@ export type DbSliceState = {
        * connection cannot be executed directly in the current environment.
        */
       bridges: Record<string, DbBridge>;
+      /**
+       * Add or replace a connection definition. Throws when replacing a core
+       * connection with a non-core definition. Drops the cached connector for
+       * this id when the definition changes.
+       */
       registerConnection: (connection: DbConnection) => void;
       removeConnection: (connectionId: string) => void;
       registerConnector: (connectionId: string, connector: DbConnector) => void;

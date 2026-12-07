@@ -43,14 +43,25 @@ export const SqlCellContent: React.FC<SqlCellContentProps> = ({
   const fetchCellResultPage = useCellsStore((s) => s.cells.fetchCellResultPage);
   const connectionDefinitions = useCellsStore((s) => s.db.config.connections);
   const diagnostics = useCellsStore((s) => s.db.connectors.diagnostics);
+  const selectedConnectorId =
+    cell.data.connectorId || getCoreDuckDbConnectionId();
+  // Offer only available connections, but keep the cell's current selection
+  // (marked unavailable) so the user can still switch away from it.
   const dbConnections = useMemo(
     () =>
       Object.fromEntries(
-        Object.entries(connectionDefinitions).filter(([, connection]) =>
-          isConnectionAvailable(connection, diagnostics),
-        ),
+        Object.entries(connectionDefinitions).flatMap(([id, connection]) => {
+          if (isConnectionAvailable(connection, diagnostics)) {
+            return [[id, connection] as const];
+          }
+          if (id === selectedConnectorId) {
+            const title = `${connection.title || id} (unavailable)`;
+            return [[id, {...connection, title}] as const];
+          }
+          return [];
+        }),
       ),
-    [connectionDefinitions, diagnostics],
+    [connectionDefinitions, diagnostics, selectedConnectorId],
   );
   const connector = useCellsStore((s) => s.db.connector);
   const tableSchemas = useCellsStore((s) => s.db.tables);
@@ -127,8 +138,6 @@ export const SqlCellContent: React.FC<SqlCellContentProps> = ({
   );
 
   const resultName = cell.data.resultName || '';
-  const selectedConnectorId =
-    cell.data.connectorId || getCoreDuckDbConnectionId();
 
   const status =
     cellStatus?.type === 'sql'

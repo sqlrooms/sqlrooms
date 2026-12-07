@@ -47,6 +47,7 @@ export function DbConnectionForm({editing, onDone}: DbConnectionFormProps) {
   const upsertConnection = useStoreWithDbSettings(
     (s) => s.db.connectors.registerConnection,
   );
+  const connections = useStoreWithDbSettings((s) => s.db.config.connections);
   const supportedEngines = useStoreWithDbSettings(
     (s) => s.dbSettings.config.supportedEngines,
   );
@@ -144,6 +145,7 @@ export function DbConnectionForm({editing, onDone}: DbConnectionFormProps) {
     'idle' | 'testing' | 'success' | 'error'
   >('idle');
   const [testError, setTestError] = React.useState('');
+  const [submitError, setSubmitError] = React.useState('');
 
   const handleTestConnection = async () => {
     if (!engineId) return;
@@ -173,7 +175,17 @@ export function DbConnectionForm({editing, onDone}: DbConnectionFormProps) {
       config,
     );
     if (!conn) return;
-    upsertConnection(conn);
+    if (!editing && connections[conn.id]) {
+      setSubmitError(`A connection with ID "${conn.id}" already exists`);
+      return;
+    }
+    try {
+      upsertConnection(conn);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : String(err));
+      return;
+    }
+    setSubmitError('');
 
     if (!editing) reset();
     onDone?.();
@@ -222,7 +234,10 @@ export function DbConnectionForm({editing, onDone}: DbConnectionFormProps) {
           <Input
             id="db-conn-id"
             value={connectionId}
-            onChange={(e) => setConnectionId(e.target.value)}
+            onChange={(e) => {
+              setConnectionId(e.target.value);
+              setSubmitError('');
+            }}
             placeholder="my-postgres"
             required
             disabled={!!editing}
@@ -305,6 +320,14 @@ export function DbConnectionForm({editing, onDone}: DbConnectionFormProps) {
             title={testError}
           >
             {testError}
+          </span>
+        )}
+        {submitError && (
+          <span
+            className="max-w-[200px] truncate text-xs text-red-600"
+            title={submitError}
+          >
+            {submitError}
           </span>
         )}
         {editing && onDone && (

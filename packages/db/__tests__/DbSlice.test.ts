@@ -151,6 +151,51 @@ describe('canonical connections and driver availability', () => {
   });
 });
 
+describe('registerConnection', () => {
+  it('refuses to replace a core connection with a non-core definition', () => {
+    const {store} = createTestStore();
+    const {db} = store.getState();
+    const coreId = db.config.coreConnectionId;
+    const core = db.config.connections[coreId];
+
+    expect(() =>
+      db.connectors.registerConnection(
+        DbConnection.parse({
+          id: coreId,
+          engineId: 'postgres',
+          title: 'Impostor',
+          isCore: false,
+        }),
+      ),
+    ).toThrow('Cannot replace core connection');
+    expect(store.getState().db.config.connections[coreId]).toEqual(core);
+  });
+
+  it('drops a cached connector only when the definition changes', () => {
+    const {store} = createTestStore();
+    const {db} = store.getState();
+    const connection = DbConnection.parse({
+      id: 'direct',
+      engineId: 'duckdb',
+      title: 'Direct',
+      requiresBridge: false,
+      runtimeSupport: 'both',
+      config: {path: 'a.db'},
+    });
+    const connector = createMockCoreConnector() as unknown as Parameters<
+      typeof db.connectors.registerConnector
+    >[1];
+    db.connectors.registerConnection(connection);
+    db.connectors.registerConnector('direct', connector);
+
+    db.connectors.registerConnection({...connection});
+    expect(store.getState().db.connectors.connectors.direct).toBe(connector);
+
+    db.connectors.registerConnection({...connection, config: {path: 'b.db'}});
+    expect(store.getState().db.connectors.connectors.direct).toBeUndefined();
+  });
+});
+
 describe('DbSlice runQuery bridge routing', () => {
   it('attaches ephemeral database only once for concurrent materialization', async () => {
     const {store, connector} = createTestStore();

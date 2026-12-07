@@ -69,7 +69,10 @@ execution graph. Set `materialize: false` when the caller will consume the
 returned Arrow table directly.
 
 Use `registerConnector(connectionId, connector)` instead of a bridge when the
-connector implements `DbConnector` in the current runtime.
+connector implements `DbConnector` in the current runtime. A registered
+connector is bound to the definition it was built from: when
+`registerConnection()` changes that definition, the cached connector is dropped
+and the host must register a new one before direct queries run again.
 
 ## Connection ownership and availability
 
@@ -77,7 +80,8 @@ connector implements `DbConnector` in the current runtime.
 including connections with unavailable drivers. Initialize it through
 `createDbSlice({config: {connections}})` and edit it with
 `db.connectors.registerConnection()` / `removeConnection()`.
-`listConnections()` returns all definitions, including core DuckDB. Settings UI
+`registerConnection()` throws when asked to replace a core connection with a
+non-core definition. `listConnections()` returns all definitions, including core DuckDB. Settings UI
 and persistence consume this same registry; there is no separate settings copy.
 
 Pass runtime driver diagnostics to `createDbSlice({diagnostics})`, or update them
