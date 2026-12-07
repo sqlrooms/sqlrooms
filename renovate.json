@@ -7,6 +7,8 @@
   "prConcurrentLimit": 5,
   "prHourlyLimit": 0,
   "dependencyDashboard": true,
+  "minimumReleaseAge": "1 day",
+  "internalChecksFilter": "strict",
   "packageRules": [
     {
       "description": "Group npm patch bumps; minor bumps get their own PRs (or their monorepo group from config:recommended).",
