@@ -539,6 +539,42 @@ const unsubscribe = storage.subscribe(() => {
 // later: unsubscribe();
 ```
 
+### Bundled skills
+
+`BundledSkillStorage` is a read-only `SkillStorage` for skills shipped with a
+package or app. `loadSkillDirectories(files)` reads standard Agent Skills
+folders: `SKILL.md` with YAML frontmatter plus files such as `references/*.md`.
+That is the same format Claude Code, Codex, and other external harnesses install,
+so one skill folder can serve both external agents and in-app agents.
+
+```tsx
+import {
+  BundledSkillStorage,
+  CompositeSkillStorage,
+  loadSkillDirectories,
+} from '@sqlrooms/ai';
+
+const appSkills = new BundledSkillStorage(
+  {id: 'app:my-app', label: 'My app skills'},
+  loadSkillDirectories(
+    import.meta.glob('../skills/**/*.md', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }),
+  ),
+);
+
+const storage = new CompositeSkillStorage([userStorage, appSkills]);
+```
+
+Frontmatter `name` becomes the skill id and name, `description` is required, and
+`metadata.version` is used when it is semver (otherwise `0.0.0`). Files under a
+skill directory become `extraFiles` with paths relative to that directory.
+`parseSkillMarkdown(markdown)` parses a single `SKILL.md`. Bundled roots reject
+`writeSkill` and `deleteSkill`, and `SkillRef.rootId` shows which root a resolved
+skill came from.
+
 ### Manifest utilities
 
 - `parseSkillManifest(raw)` — parse and validate a skill manifest (Zod-backed, throws `SkillManifestError` on failure)
