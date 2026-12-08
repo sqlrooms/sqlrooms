@@ -174,12 +174,13 @@ yarn add -D tailwindcss@4
 
 SQLRooms provides a theme preset and per-package Tailwind source entries. Import
 the preset once, then the source entry for each public UI package your app uses
-directly (for example, `room-shell` and `sql-editor`):
+directly (for example, `room-shell`):
 
 ```css
 @import '@sqlrooms/ui/tailwind-preset.css';
 @import '@sqlrooms/room-shell/tailwind.css';
-@import '@sqlrooms/sql-editor/tailwind.css';
+/* Only if you also install and use @sqlrooms/sql-editor: */
+/* @import '@sqlrooms/sql-editor/tailwind.css'; */
 ```
 
 Keep these imports together before other CSS rules. Each package entry registers
