@@ -4,17 +4,18 @@
   "constraints": {
     "node": "^24.9.0"
   },
-  "prConcurrentLimit": 5,
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 8,
   "prHourlyLimit": 0,
   "dependencyDashboard": true,
-  "minimumReleaseAge": "1 day",
+  "minimumReleaseAge": "5 days",
   "internalChecksFilter": "strict",
   "packageRules": [
     {
-      "description": "Group npm patch bumps; minor bumps get their own PRs (or their monorepo group from config:recommended).",
+      "description": "One weekly PR for npm minor and patch bumps. Coupled families below override this with their own groups.",
       "matchManagers": ["npm"],
-      "matchUpdateTypes": ["patch"],
-      "groupName": "JavaScript patch updates"
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "JavaScript non-major dependencies"
     },
     {
       "description": "kepler.gl prereleases move together and separately from other updates.",
@@ -62,7 +63,7 @@
     }
   ],
   "vulnerabilityAlerts": {
-    "dependencyDashboardApproval": false
+    "enabled": false
   },
   "ignorePaths": ["**/node_modules/**"]
 }
