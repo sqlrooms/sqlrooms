@@ -27,8 +27,10 @@ export type BundledSkillDefinition = {
   extraFiles?: SkillFile[];
 };
 
+/** Files represented by `manifest`/`instructions`, never by `extraFiles`. */
+const RESERVED_SKILL_FILES = new Set(['SKILL.md', 'skill.yaml']);
+
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
-const SEMVER = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 
 /**
  * Parse a standard Agent Skills `SKILL.md` (YAML frontmatter plus a markdown
@@ -62,12 +64,19 @@ export function parseSkillMarkdown(markdown: string): {
     description?: unknown;
     metadata?: {version?: unknown};
   };
-  const version = String(fields.metadata?.version ?? '');
+  // Only accept primitives: YAML can produce objects whose `toString` throws.
+  const rawVersion = fields.metadata?.version;
+  const version =
+    typeof rawVersion === 'string' || typeof rawVersion === 'number'
+      ? String(rawVersion)
+      : '';
   const result = SkillManifestSchema.safeParse({
     id: fields.name,
     name: fields.name,
     description: fields.description,
-    version: SEMVER.test(version) ? version : '0.0.0',
+    version: SkillManifestSchema.shape.version.safeParse(version).success
+      ? version
+      : '0.0.0',
   });
   if (!result.success) {
     throw new SkillManifestError('SKILL.md frontmatter failed validation', {
@@ -123,7 +132,7 @@ export function loadSkillDirectories(
     if (relativePath === 'SKILL.md') skill.markdown = content;
     // The manifest comes from SKILL.md frontmatter; `SkillRecord.extraFiles`
     // must never carry a second, possibly conflicting `skill.yaml`.
-    else if (relativePath !== 'skill.yaml') {
+    else if (!RESERVED_SKILL_FILES.has(relativePath)) {
       skill.extraFiles.push({relativePath, content});
     }
   }
@@ -145,6 +154,8 @@ export class BundledSkillStorage implements SkillStorage {
 
   /**
    * @throws {SkillConflictError} if two definitions share a manifest id.
+   * @throws {SkillManifestError} if `extraFiles` lists `SKILL.md` or
+   * `skill.yaml`.
    */
   constructor(
     root: Omit<SkillRoot, 'writable'>,
@@ -153,6 +164,15 @@ export class BundledSkillStorage implements SkillStorage {
     this.root = {...root, writable: false};
     const byId = new Map<string, BundledSkillDefinition>();
     for (const skill of skills) {
+      const reserved = skill.extraFiles?.find((file) =>
+        RESERVED_SKILL_FILES.has(file.relativePath),
+      );
+      if (reserved) {
+        throw new SkillManifestError(
+          `Bundled skill "${skill.manifest.id}" must not list ${reserved.relativePath} in extraFiles`,
+          {rootId: root.id, extras: {id: skill.manifest.id}},
+        );
+      }
       if (byId.has(skill.manifest.id)) {
         throw new SkillConflictError(
           `Duplicate bundled skill "${skill.manifest.id}"`,

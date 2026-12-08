@@ -41,6 +41,21 @@ describe('parseSkillMarkdown', () => {
     expect(parseSkillMarkdown(markdown).manifest.version).toBe('0.0.0');
   });
 
+  it('keeps versions with both pre-release and build metadata', () => {
+    const markdown = SKILL_MD.replace("'1.2.0'", "'1.2.3-beta.1+build.5'");
+    expect(parseSkillMarkdown(markdown).manifest.version).toBe(
+      '1.2.3-beta.1+build.5',
+    );
+  });
+
+  it('defaults non-primitive versions to 0.0.0 instead of throwing', () => {
+    const markdown = SKILL_MD.replace(
+      "version: '1.2.0'",
+      'version: {toString: invalid}',
+    );
+    expect(parseSkillMarkdown(markdown).manifest.version).toBe('0.0.0');
+  });
+
   it('rejects missing frontmatter, invalid names, and empty bodies', () => {
     expect(() => parseSkillMarkdown('# No frontmatter')).toThrow(
       SkillManifestError,
@@ -144,6 +159,14 @@ describe('BundledSkillStorage', () => {
     expect(() => new BundledSkillStorage(root, [...skills, ...skills])).toThrow(
       SkillConflictError,
     );
+    for (const relativePath of ['skill.yaml', 'SKILL.md']) {
+      expect(
+        () =>
+          new BundledSkillStorage(root, [
+            {...skills[0]!, extraFiles: [{relativePath, content: 'stale'}]},
+          ]),
+      ).toThrow(SkillManifestError);
+    }
   });
 
   it('lets higher-priority roots shadow bundled skills in a composite', async () => {
