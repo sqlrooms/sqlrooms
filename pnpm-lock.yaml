@@ -3519,7 +3519,7 @@ importers:
         version: 4.5.5(@loaders.gl/core@4.5.4)
       '@loaders.gl/gis':
         specifier: ^4.4.1
-        version: 4.4.1(@loaders.gl/core@4.5.4)
+        version: 4.5.5(@loaders.gl/core@4.5.4)
       '@loaders.gl/wkt':
         specifier: ^4.4.1
         version: 4.5.5(@loaders.gl/core@4.5.4)
@@ -22840,7 +22840,7 @@ snapshots:
       '@loaders.gl/3d-tiles': 4.3.4(@loaders.gl/core@4.4.1)
       '@loaders.gl/arrow': 4.4.1(@loaders.gl/core@4.4.1)
       '@loaders.gl/core': 4.4.1
-      '@loaders.gl/gis': 4.4.1(@loaders.gl/core@4.4.1)
+      '@loaders.gl/gis': 4.5.5(@loaders.gl/core@4.4.1)
       '@loaders.gl/gltf': 4.4.1(@loaders.gl/core@4.4.1)
       '@loaders.gl/i3s': 4.3.4(@loaders.gl/core@4.4.1)
       '@loaders.gl/images': 4.4.1(@loaders.gl/core@4.4.1)
@@ -22926,7 +22926,7 @@ snapshots:
       '@loaders.gl/arrow': 4.4.1(@loaders.gl/core@4.5.4)
       '@loaders.gl/core': 4.5.4
       '@loaders.gl/geoarrow': 4.5.5(@loaders.gl/core@4.5.4)
-      '@loaders.gl/gis': 4.5.4(@loaders.gl/core@4.5.4)
+      '@loaders.gl/gis': 4.5.5(@loaders.gl/core@4.5.4)
       '@loaders.gl/gltf': 4.5.4(@loaders.gl/core@4.5.4)(texture-compressor@1.0.2)
       '@loaders.gl/i3s': 4.4.1(@loaders.gl/core@4.5.4)
       '@loaders.gl/mvt': 4.5.4(@loaders.gl/core@4.5.4)
@@ -23012,7 +23012,7 @@ snapshots:
       '@loaders.gl/arrow': 4.4.1(@loaders.gl/core@4.4.1)
       '@loaders.gl/core': 4.4.1
       '@loaders.gl/csv': 4.4.1(@loaders.gl/core@4.4.1)
-      '@loaders.gl/gis': 4.4.1(@loaders.gl/core@4.4.1)
+      '@loaders.gl/gis': 4.5.5(@loaders.gl/core@4.4.1)
       '@loaders.gl/json': 4.4.1(@loaders.gl/core@4.4.1)
       '@loaders.gl/loader-utils': 4.4.1(@loaders.gl/core@4.4.1)
       '@loaders.gl/parquet': 4.4.1(@loaders.gl/core@4.4.1)(apache-arrow@17.0.0)(ws@5.2.8)
@@ -23066,7 +23066,7 @@ snapshots:
       '@loaders.gl/csv': 4.4.1(@loaders.gl/core@4.5.4)
       '@loaders.gl/excel': 4.5.5(@loaders.gl/core@4.5.4)
       '@loaders.gl/flatgeobuf': 4.5.5(@loaders.gl/core@4.5.4)(ol@8.2.0)
-      '@loaders.gl/gis': 4.5.4(@loaders.gl/core@4.5.4)
+      '@loaders.gl/gis': 4.5.5(@loaders.gl/core@4.5.4)
       '@loaders.gl/json': 4.4.1(@loaders.gl/core@4.5.4)
       '@loaders.gl/kml': 4.5.5(@loaders.gl/core@4.5.4)
       '@loaders.gl/loader-utils': 4.5.4(@loaders.gl/core@4.5.4)
@@ -23556,7 +23556,7 @@ snapshots:
       '@kepler.gl/common-utils': 3.3.0-alpha.19
       '@kepler.gl/constants': 3.3.0-alpha.19
       '@kepler.gl/types': 3.3.0-alpha.19
-      '@loaders.gl/gis': 4.5.4(@loaders.gl/core@4.5.4)
+      '@loaders.gl/gis': 4.5.5(@loaders.gl/core@4.5.4)
       '@luma.gl/constants': 9.4.2
       '@luma.gl/core': 9.4.2
       '@mapbox/geo-viewport': 0.4.1
