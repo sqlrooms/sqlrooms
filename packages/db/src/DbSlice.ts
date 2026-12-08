@@ -7,11 +7,14 @@ import {decodeArrowIpcChunk} from './arrow-streaming';
 import {
   createDefaultDbConfig,
   hasLoadArrow,
+  isConnectionAvailable,
   isDuplicateAttachError,
   isRuntimeCompatible,
+  isSameJsonValue,
 } from './helpers';
 import type {
   CatalogEntry,
+  ConnectorDriverDiagnostic,
   DbBridge,
   DbConnection,
   DbConnector,
@@ -22,11 +25,15 @@ import type {
   QueryExecutionResult,
 } from './types';
 
+/** Initial database definitions, runtime diagnostics, and core DuckDB options. */
 export type CreateDbSliceProps = {
   duckDb?: CreateDuckDbSliceProps;
   config?: Partial<DbSliceConfig>;
+  /** Initial runtime driver diagnostics, separate from persisted definitions. */
+  diagnostics?: ConnectorDriverDiagnostic[];
 };
 
+/** Create the canonical connection registry and database execution actions. */
 export function createDbSlice(props?: CreateDbSliceProps) {
   const initialConfig = createDefaultDbConfig(props?.config);
   return createSlice<DbSliceState, DbRootState>((set, get, store) => {
@@ -233,6 +240,46 @@ export function createDbSlice(props?: CreateDbSliceProps) {
       return qualified;
     };
 
+    // Connectors evicted from the registry are destroyed, but only after the
+    // queries and catalog calls already running on them have finished.
+    const connectorUsage = new WeakMap<DbConnector, number>();
+    const retiredConnectors = new WeakSet<DbConnector>();
+    const destroyConnector = (connector: DbConnector) => {
+      connector.destroy().catch((error: unknown) => {
+        console.warn('Failed to destroy evicted connector', error);
+      });
+    };
+    const retireConnector = (connector: DbConnector | undefined) => {
+      if (!connector) return;
+      // Never destroy an instance that is still owned elsewhere: registered
+      // under another ID, or the core DuckDB connector (db.connector).
+      const stillOwned =
+        connector === get().db.connector ||
+        Object.values(get().db.connectors.connectors).includes(connector);
+      if (stillOwned) return;
+      if ((connectorUsage.get(connector) ?? 0) > 0) {
+        retiredConnectors.add(connector);
+      } else {
+        destroyConnector(connector);
+      }
+    };
+    const withConnector = async <T>(
+      connector: DbConnector,
+      fn: () => Promise<T>,
+    ): Promise<T> => {
+      connectorUsage.set(connector, (connectorUsage.get(connector) ?? 0) + 1);
+      try {
+        return await fn();
+      } finally {
+        const remaining = (connectorUsage.get(connector) ?? 1) - 1;
+        connectorUsage.set(connector, remaining);
+        if (remaining === 0 && retiredConnectors.delete(connector)) {
+          // Recheck: it may have been registered again while busy.
+          retireConnector(connector);
+        }
+      }
+    };
+
     const runQuery = async (
       request: QueryExecutionRequest,
     ): Promise<QueryExecutionResult> => {
@@ -242,6 +289,9 @@ export function createDbSlice(props?: CreateDbSliceProps) {
       const connection = config.connections[connectionId];
       if (!connection) {
         throw new Error(`Unknown connection: ${connectionId}`);
+      }
+      if (!isConnectionAvailable(connection, get().db.connectors.diagnostics)) {
+        throw new Error(`Connection ${connectionId} is unavailable`);
       }
 
       const engineId = connection.engineId;
@@ -372,46 +422,48 @@ export function createDbSlice(props?: CreateDbSliceProps) {
           `No connector registered for connection ${connectionId}`,
         );
       }
-      if (queryType === 'exec') {
-        const execHandle = connector.execute(request.sql, {
+      return withConnector(connector, async () => {
+        if (queryType === 'exec') {
+          const execHandle = connector.execute(request.sql, {
+            signal: request.signal,
+          });
+          await execHandle;
+          return {connectionId, engineId, materialized: false, execHandle};
+        }
+        if (queryType === 'json') {
+          const jsonHandle = connector.queryJson<Record<string, unknown>>(
+            request.sql,
+            {
+              signal: request.signal,
+            },
+          );
+          const jsonData = await jsonHandle;
+          return {connectionId, engineId, materialized: false, jsonData};
+        }
+        const arrowHandle = connector.query(request.sql, {
           signal: request.signal,
         });
-        await execHandle;
-        return {connectionId, engineId, materialized: false, execHandle};
-      }
-      if (queryType === 'json') {
-        const jsonHandle = connector.queryJson<Record<string, unknown>>(
-          request.sql,
-          {
-            signal: request.signal,
-          },
-        );
-        const jsonData = await jsonHandle;
-        return {connectionId, engineId, materialized: false, jsonData};
-      }
-      const arrowHandle = connector.query(request.sql, {
-        signal: request.signal,
+        const arrowTable = await arrowHandle;
+        const shouldMaterialize = request.materialize !== false;
+        if (!shouldMaterialize) {
+          return {connectionId, engineId, materialized: false, arrowTable};
+        }
+        const relationName =
+          request.materializedName || `ext_${Date.now().toString(36)}`;
+        const qualifiedRelation = await materializeArrowResult({
+          table: arrowTable,
+          relationName,
+          schema: request.materializedSchema,
+          database: request.materializedDatabase,
+        });
+        return {
+          connectionId,
+          engineId,
+          materialized: true,
+          relationName: qualifiedRelation,
+          arrowTable,
+        };
       });
-      const arrowTable = await arrowHandle;
-      const shouldMaterialize = request.materialize !== false;
-      if (!shouldMaterialize) {
-        return {connectionId, engineId, materialized: false, arrowTable};
-      }
-      const relationName =
-        request.materializedName || `ext_${Date.now().toString(36)}`;
-      const qualifiedRelation = await materializeArrowResult({
-        table: arrowTable,
-        relationName,
-        schema: request.materializedSchema,
-        database: request.materializedDatabase,
-      });
-      return {
-        connectionId,
-        engineId,
-        materialized: true,
-        relationName: qualifiedRelation,
-        arrowTable,
-      };
     };
 
     return {
@@ -427,28 +479,61 @@ export function createDbSlice(props?: CreateDbSliceProps) {
         },
         connectors: {
           connectors: {},
-          bridges: {},
-          registerConnection: (connection: DbConnection) => {
+          diagnostics: props?.diagnostics ?? [],
+          setDiagnostics: (diagnostics) => {
             set((state) =>
               produce(state, (draft) => {
-                draft.db.config.connections[connection.id] = connection;
+                draft.db.connectors.diagnostics = diagnostics;
               }),
             );
           },
+          bridges: {},
+          registerConnection: (connection: DbConnection) => {
+            const {config: dbConfig} = get().db;
+            const existing = dbConfig.connections[connection.id];
+            if (
+              !connection.isCore &&
+              (existing?.isCore || connection.id === dbConfig.coreConnectionId)
+            ) {
+              throw new Error(
+                `Cannot replace core connection ${connection.id} with a non-core definition`,
+              );
+            }
+            // A cached direct connector was built from the previous definition;
+            // drop it when the definition changes so it can't run stale config.
+            const definitionChanged =
+              existing !== undefined && !isSameJsonValue(existing, connection);
+            const evicted = definitionChanged
+              ? get().db.connectors.connectors[connection.id]
+              : undefined;
+            set((state) =>
+              produce(state, (draft) => {
+                draft.db.config.connections[connection.id] = connection;
+                if (definitionChanged) {
+                  delete draft.db.connectors.connectors[connection.id];
+                }
+              }),
+            );
+            retireConnector(evicted);
+          },
           removeConnection: (connectionId: string) => {
+            const evicted = get().db.connectors.connectors[connectionId];
             set((state) =>
               produce(state, (draft) => {
                 delete draft.db.config.connections[connectionId];
                 delete draft.db.connectors.connectors[connectionId];
               }),
             );
+            retireConnector(evicted);
           },
           registerConnector: (connectionId: string, connector: DbConnector) => {
+            const previous = get().db.connectors.connectors[connectionId];
             set((state) =>
               produce(state, (draft) => {
                 draft.db.connectors.connectors[connectionId] = connector;
               }),
             );
+            if (previous !== connector) retireConnector(previous);
           },
           registerBridge: (bridge: DbBridge) => {
             set((state) =>
@@ -461,11 +546,18 @@ export function createDbSlice(props?: CreateDbSliceProps) {
           testConnection: async (connectionId: string) => {
             const connection = get().db.config.connections[connectionId];
             if (!connection) return false;
+            if (
+              !isConnectionAvailable(
+                connection,
+                get().db.connectors.diagnostics,
+              )
+            )
+              return false;
             if (connection.id === get().db.config.coreConnectionId) return true;
             const connector = get().db.connectors.connectors[connectionId];
             if (connector) {
               try {
-                await connector.initialize();
+                await withConnector(connector, () => connector.initialize());
                 return true;
               } catch {
                 return false;
@@ -489,6 +581,13 @@ export function createDbSlice(props?: CreateDbSliceProps) {
             for (const id of ids) {
               const connection = get().db.config.connections[id];
               if (!connection) continue;
+              if (
+                !isConnectionAvailable(
+                  connection,
+                  get().db.connectors.diagnostics,
+                )
+              )
+                continue;
               if (id === get().db.config.coreConnectionId) {
                 const tables = await get().db.loadTableSchemas();
                 entries.push({
@@ -511,10 +610,21 @@ export function createDbSlice(props?: CreateDbSliceProps) {
                 connector?.listSchemas ||
                 connector?.listTables
               ) {
+                // Track each call separately so one rejection doesn't release
+                // the connector while the others are still running.
                 const [databases, schemas, tables] = await Promise.all([
-                  connector.listDatabases?.() ?? Promise.resolve([]),
-                  connector.listSchemas?.() ?? Promise.resolve([]),
-                  connector.listTables?.() ?? Promise.resolve([]),
+                  withConnector(
+                    connector,
+                    async () => (await connector.listDatabases?.()) ?? [],
+                  ),
+                  withConnector(
+                    connector,
+                    async () => (await connector.listSchemas?.()) ?? [],
+                  ),
+                  withConnector(
+                    connector,
+                    async () => (await connector.listTables?.()) ?? [],
+                  ),
                 ]);
                 entries.push({
                   connectionId: id,

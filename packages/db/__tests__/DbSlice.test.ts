@@ -6,6 +6,8 @@ import {
   type BaseRoomStoreState,
 } from '@sqlrooms/room-store';
 import {createDbSlice} from '../src/DbSlice';
+import {createDefaultDbConfig, isConnectionAvailable} from '../src/helpers';
+import {DbConnection} from '../src/types';
 import type {DbBridge, DbSliceState} from '../src/types';
 
 type TestState = BaseRoomStoreState & DbSliceState;
@@ -50,6 +52,268 @@ function ipcChunk(rows: Array<Record<string, unknown>>): Uint8Array {
   const table = arrow.tableFromJSON(rows);
   return arrow.tableToIPC(table, 'stream');
 }
+
+describe('canonical connections and driver availability', () => {
+  it('retains unavailable definitions while blocking execution and catalog access', async () => {
+    const {store} = createTestStore();
+    const connection = DbConnection.parse({
+      id: 'pg',
+      engineId: 'postgres',
+      title: 'Postgres',
+      requiresBridge: true,
+      bridgeId: 'server',
+    });
+    const executeQuery = jest.fn<DbBridge['executeQuery']>(async () => ({
+      jsonData: [],
+    }));
+    const listCatalog = jest.fn<DbBridge['listCatalog']>(async () => ({
+      databases: [],
+      schemas: [],
+      tables: [],
+    }));
+    const testConnection = jest.fn<DbBridge['testConnection']>(
+      async () => true,
+    );
+    const {db} = store.getState();
+    db.connectors.registerConnection(connection);
+    db.connectors.registerBridge({
+      id: 'server',
+      runtimeSupport: 'server',
+      executeQuery,
+      listCatalog,
+      testConnection,
+      fetchArrow: async () => arrow.tableFromArrays({}),
+      cancelQuery: async () => true,
+    });
+    db.connectors.setDiagnostics([{...connection, available: false}]);
+
+    expect(db.connectors.listConnections()).toContainEqual(connection);
+    expect(store.getState().db.config.connections.pg).toEqual(connection);
+    expect(
+      isConnectionAvailable(
+        connection,
+        store.getState().db.connectors.diagnostics,
+      ),
+    ).toBe(false);
+    await expect(
+      db.connectors.runQuery({
+        connectionId: 'pg',
+        sql: 'select 1',
+        queryType: 'json',
+      }),
+    ).rejects.toThrow('Connection pg is unavailable');
+    expect(await db.connectors.testConnection('pg')).toBe(false);
+    expect(await db.connectors.listCatalog('pg')).toEqual([]);
+    expect(executeQuery).not.toHaveBeenCalled();
+    expect(testConnection).not.toHaveBeenCalled();
+    expect(listCatalog).not.toHaveBeenCalled();
+
+    // Updating diagnostics immediately permits execution without re-registering.
+    db.connectors.setDiagnostics([{...connection, available: true}]);
+    await db.connectors.runQuery({
+      connectionId: 'pg',
+      sql: 'select 1',
+      queryType: 'json',
+    });
+    expect(executeQuery).toHaveBeenCalledTimes(1);
+    expect(await db.connectors.testConnection('pg')).toBe(true);
+    expect(await db.connectors.listCatalog('pg')).toHaveLength(1);
+
+    db.connectors.removeConnection('pg');
+    await expect(
+      db.connectors.runQuery({connectionId: 'pg', sql: 'select 1'}),
+    ).rejects.toThrow('Unknown connection: pg');
+  });
+
+  it('matches diagnostics by ID and engine, and leaves core DuckDB available', () => {
+    const {store} = createTestStore();
+    const {db} = store.getState();
+    const core = db.config.connections[db.config.coreConnectionId]!;
+    const connection = DbConnection.parse({
+      id: 'pg',
+      engineId: 'postgres',
+      title: 'Postgres',
+    });
+    expect(isConnectionAvailable(connection, [])).toBe(true);
+    expect(
+      isConnectionAvailable(connection, [
+        {...connection, id: 'other', available: false},
+      ]),
+    ).toBe(true);
+    expect(
+      isConnectionAvailable(connection, [
+        {...connection, engineId: 'snowflake', available: false},
+      ]),
+    ).toBe(true);
+    expect(isConnectionAvailable(core, [{...core, available: false}])).toBe(
+      true,
+    );
+  });
+});
+
+describe('registerConnection', () => {
+  it('refuses to replace a core connection with a non-core definition', () => {
+    const {store} = createTestStore();
+    const {db} = store.getState();
+    const coreId = db.config.coreConnectionId;
+    const core = db.config.connections[coreId];
+
+    expect(() =>
+      db.connectors.registerConnection(
+        DbConnection.parse({
+          id: coreId,
+          engineId: 'postgres',
+          title: 'Impostor',
+          isCore: false,
+        }),
+      ),
+    ).toThrow('Cannot replace core connection');
+    expect(store.getState().db.config.connections[coreId]).toEqual(core);
+  });
+
+  it('keeps the core entry when initial config reuses the core ID', () => {
+    const config = createDefaultDbConfig({
+      connections: {
+        'duckdb-core': DbConnection.parse({
+          id: 'duckdb-core',
+          engineId: 'postgres',
+          title: 'Impostor',
+          isCore: false,
+        }),
+      },
+    });
+    expect(config.connections['duckdb-core']).toMatchObject({
+      engineId: 'duckdb',
+      isCore: true,
+    });
+  });
+
+  it('drops a cached connector only when the definition changes', () => {
+    const {store} = createTestStore();
+    const {db} = store.getState();
+    const connection = DbConnection.parse({
+      id: 'direct',
+      engineId: 'duckdb',
+      title: 'Direct',
+      requiresBridge: false,
+      runtimeSupport: 'both',
+      config: {path: 'a.db', mode: 'ro'},
+    });
+    const mock = createMockCoreConnector();
+    const connector = mock as unknown as Parameters<
+      typeof db.connectors.registerConnector
+    >[1];
+    db.connectors.registerConnection(connection);
+    db.connectors.registerConnector('direct', connector);
+
+    db.connectors.registerConnection({...connection});
+    expect(store.getState().db.connectors.connectors.direct).toBe(connector);
+
+    // Same definition, different key order: still unchanged.
+    const {config, ...rest} = connection;
+    db.connectors.registerConnection({config: {...config}, ...rest});
+    expect(store.getState().db.connectors.connectors.direct).toBe(connector);
+
+    expect(mock.destroy).not.toHaveBeenCalled();
+
+    db.connectors.registerConnection({...connection, config: {path: 'b.db'}});
+    expect(store.getState().db.connectors.connectors.direct).toBeUndefined();
+    expect(mock.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('destroys an evicted connector only after in-flight queries finish', async () => {
+    const {store} = createTestStore();
+    const {db} = store.getState();
+    const connection = DbConnection.parse({
+      id: 'direct',
+      engineId: 'duckdb',
+      title: 'Direct',
+      requiresBridge: false,
+      runtimeSupport: 'both',
+    });
+    const mock = createMockCoreConnector();
+    let finishQuery: (rows: Array<Record<string, unknown>>) => void = () => {};
+    mock.queryJson.mockImplementation(
+      () => new Promise((resolve) => (finishQuery = resolve)),
+    );
+    const connector = mock as unknown as Parameters<
+      typeof db.connectors.registerConnector
+    >[1];
+    db.connectors.registerConnection(connection);
+    db.connectors.registerConnector('direct', connector);
+
+    const pending = db.connectors.runQuery({
+      connectionId: 'direct',
+      sql: 'select 1',
+      queryType: 'json',
+    });
+    await Promise.resolve();
+    db.connectors.removeConnection('direct');
+    expect(mock.destroy).not.toHaveBeenCalled();
+
+    finishQuery([{x: 1}]);
+    await expect(pending).resolves.toMatchObject({jsonData: [{x: 1}]});
+    expect(mock.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('never destroys the core connector registered under an alias', () => {
+    const {store, connector} = createTestStore();
+    const {db} = store.getState();
+    db.connectors.registerConnection(
+      DbConnection.parse({
+        id: 'alias',
+        engineId: 'duckdb',
+        title: 'Alias',
+        requiresBridge: false,
+        runtimeSupport: 'both',
+      }),
+    );
+    db.connectors.registerConnector(
+      'alias',
+      db.connector as unknown as Parameters<
+        typeof db.connectors.registerConnector
+      >[1],
+    );
+    db.connectors.removeConnection('alias');
+    expect(connector.destroy).not.toHaveBeenCalled();
+  });
+
+  it('does not destroy a retired connector that was registered again', async () => {
+    const {store} = createTestStore();
+    const {db} = store.getState();
+    db.connectors.registerConnection(
+      DbConnection.parse({
+        id: 'direct',
+        engineId: 'duckdb',
+        title: 'Direct',
+        requiresBridge: false,
+        runtimeSupport: 'both',
+      }),
+    );
+    const mock = createMockCoreConnector();
+    let finishQuery: (rows: Array<Record<string, unknown>>) => void = () => {};
+    mock.queryJson.mockImplementation(
+      () => new Promise((resolve) => (finishQuery = resolve)),
+    );
+    type Connector = Parameters<typeof db.connectors.registerConnector>[1];
+    const connector = mock as unknown as Connector;
+    const replacement = createMockCoreConnector() as unknown as Connector;
+    db.connectors.registerConnector('direct', connector);
+
+    const pending = db.connectors.runQuery({
+      connectionId: 'direct',
+      sql: 'select 1',
+      queryType: 'json',
+    });
+    await Promise.resolve();
+    db.connectors.registerConnector('direct', replacement);
+    db.connectors.registerConnector('direct', connector);
+
+    finishQuery([]);
+    await pending;
+    expect(mock.destroy).not.toHaveBeenCalled();
+  });
+});
 
 describe('DbSlice runQuery bridge routing', () => {
   it('attaches ephemeral database only once for concurrent materialization', async () => {
