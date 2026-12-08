@@ -3522,7 +3522,7 @@ importers:
         version: 4.4.1(@loaders.gl/core@4.5.4)
       '@loaders.gl/wkt':
         specifier: ^4.4.1
-        version: 4.4.1(@loaders.gl/core@4.5.4)
+        version: 4.5.5(@loaders.gl/core@4.5.4)
       '@paralleldrive/cuid2':
         specifier: ^3.0.0
         version: 3.3.0
@@ -4628,7 +4628,7 @@ importers:
     dependencies:
       '@hookform/resolvers':
         specifier: ^5.0.0
-        version: 5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.6)
+        version: 5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.7)
       '@sqlrooms/room-shell':
         specifier: workspace:*
         version: link:../room-shell
@@ -4728,7 +4728,7 @@ importers:
         version: 6.44.2
       '@hookform/resolvers':
         specifier: ^5.0.0
-        version: 5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.6)
+        version: 5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.7)
       '@lezer/highlight':
         specifier: ^1.2.0
         version: 1.2.5
@@ -8133,6 +8133,11 @@ packages:
     resolution: {integrity: sha512-bigrHhzHyE+ZDEzMaKBQh47le1LfFoE5VmKYNg9tDvnrYUI7rPAUK+igwXkZgQleAVR5mfGUjW6pCdQIkHuweg==}
     peerDependencies:
       '@loaders.gl/core': ~4.4.0
+
+  '@loaders.gl/wkt@4.5.5':
+    resolution: {integrity: sha512-zdSC7VJPGRTxnfQ/SK8vdDQcLC+cJ/v2yyoRx4KhOAK8KWBKO2V1WVQrzNKFPKWBFLJh9rtou3ux/d8a+6jJwg==}
+    peerDependencies:
+      '@loaders.gl/core': ~4.5.0
 
   '@loaders.gl/wms@4.4.2':
     resolution: {integrity: sha512-7uhis6fOTHeqRLIU1EPoC1oqeXVk5p1pM136fSqMw0CbVSNj87b0FFMwlJwzwTfL8Vte8GyKrNcDa47PjaT19Q==}
@@ -21646,7 +21651,7 @@ snapshots:
     dependencies:
       hono: 4.13.23
 
-  '@hookform/resolvers@5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.6)':
+  '@hookform/resolvers@5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.7)':
     dependencies:
       '@standard-schema/utils': 0.3.0
       react-hook-form: 7.75.0(react@19.2.1)
@@ -21654,7 +21659,7 @@ snapshots:
       '@sinclair/typebox': 0.34.49
       '@standard-schema/spec': 1.1.0
       ajv: 8.20.0
-      zod: 4.6.6
+      zod: 4.6.7
 
   '@hubble.gl/core@2.0.0-alpha.4(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))':
     dependencies:
@@ -22871,7 +22876,7 @@ snapshots:
       '@loaders.gl/terrain': 4.4.1(@loaders.gl/core@4.4.1)
       '@loaders.gl/textures': 4.4.1(@loaders.gl/core@4.4.1)
       '@loaders.gl/tiles': 4.4.1(@loaders.gl/core@4.4.1)
-      '@loaders.gl/wkt': 4.4.1(@loaders.gl/core@4.4.1)
+      '@loaders.gl/wkt': 4.5.5(@loaders.gl/core@4.4.1)
       '@luma.gl/constants': 9.4.2
       '@luma.gl/core': 9.4.2
       '@mapbox/geojson-normalize': 0.0.1
@@ -22953,7 +22958,7 @@ snapshots:
       '@loaders.gl/parquet': 4.4.1(@loaders.gl/core@4.5.4)(apache-arrow@17.0.0)(ws@5.2.8)
       '@loaders.gl/pmtiles': 4.4.1(@loaders.gl/core@4.5.4)
       '@loaders.gl/schema': 4.5.4
-      '@loaders.gl/wkt': 4.4.1(@loaders.gl/core@4.5.4)
+      '@loaders.gl/wkt': 4.5.5(@loaders.gl/core@4.5.4)
       '@luma.gl/constants': 9.4.2
       '@luma.gl/core': 9.4.2
       '@mapbox/geojson-normalize': 0.0.1
@@ -23037,7 +23042,7 @@ snapshots:
       '@loaders.gl/loader-utils': 4.4.1(@loaders.gl/core@4.4.1)
       '@loaders.gl/parquet': 4.4.1(@loaders.gl/core@4.4.1)(apache-arrow@17.0.0)(ws@5.2.8)
       '@loaders.gl/schema': 4.4.1
-      '@loaders.gl/wkt': 4.4.1(@loaders.gl/core@4.4.1)
+      '@loaders.gl/wkt': 4.5.5(@loaders.gl/core@4.4.1)
       '@mapbox/geojson-normalize': 0.0.1
       '@turf/helpers': 6.5.0
       apache-arrow: 17.0.0
@@ -23093,7 +23098,7 @@ snapshots:
       '@loaders.gl/parquet': 4.4.1(@loaders.gl/core@4.5.4)(apache-arrow@17.0.0)(ws@5.2.8)
       '@loaders.gl/schema': 4.5.4
       '@loaders.gl/shapefile': 4.5.5(@loaders.gl/core@4.5.4)
-      '@loaders.gl/wkt': 4.4.1(@loaders.gl/core@4.5.4)
+      '@loaders.gl/wkt': 4.5.5(@loaders.gl/core@4.5.4)
       '@loaders.gl/zip': 4.5.4(@loaders.gl/core@4.5.4)
       '@mapbox/geojson-normalize': 0.0.1
       '@turf/helpers': 7.3.5
@@ -23443,7 +23448,7 @@ snapshots:
       '@loaders.gl/core': 4.5.4
       '@loaders.gl/mvt': 4.5.4(@loaders.gl/core@4.5.4)
       '@loaders.gl/pmtiles': 4.4.1(@loaders.gl/core@4.5.4)
-      '@loaders.gl/wkt': 4.4.1(@loaders.gl/core@4.5.4)
+      '@loaders.gl/wkt': 4.5.5(@loaders.gl/core@4.5.4)
       '@turf/boolean-crosses': 7.5.1
       '@turf/boolean-equal': 7.5.1
       '@turf/boolean-intersects': 7.5.1
@@ -25281,6 +25286,20 @@ snapshots:
       '@loaders.gl/gis': 4.4.1(@loaders.gl/core@4.5.4)
       '@loaders.gl/loader-utils': 4.4.1(@loaders.gl/core@4.5.4)
       '@loaders.gl/schema': 4.4.1
+
+  '@loaders.gl/wkt@4.5.5(@loaders.gl/core@4.4.1)':
+    dependencies:
+      '@loaders.gl/core': 4.4.1
+      '@loaders.gl/gis': 4.5.5(@loaders.gl/core@4.4.1)
+      '@loaders.gl/loader-utils': 4.5.5(@loaders.gl/core@4.4.1)
+      '@loaders.gl/schema': 4.5.5
+
+  '@loaders.gl/wkt@4.5.5(@loaders.gl/core@4.5.4)':
+    dependencies:
+      '@loaders.gl/core': 4.5.4
+      '@loaders.gl/gis': 4.5.5(@loaders.gl/core@4.5.4)
+      '@loaders.gl/loader-utils': 4.5.5(@loaders.gl/core@4.5.4)
+      '@loaders.gl/schema': 4.5.5
 
   '@loaders.gl/wms@4.4.2(@loaders.gl/core@4.4.1)':
     dependencies:
