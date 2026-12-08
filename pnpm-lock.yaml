@@ -16,7 +16,7 @@ overrides:
   '@kepler.gl/sqlrooms>@sqlrooms/room-shell': workspace:*
   '@kepler.gl/sqlrooms>@sqlrooms/s3-browser': workspace:*
   '@kepler.gl/sqlrooms>@sqlrooms/ui': workspace:*
-  '@loaders.gl/wms': 4.4.2
+  '@loaders.gl/wms': 4.5.5
   '@loaders.gl/xml': 4.4.2
   '@luma.gl/constants': 9.4.2
   '@luma.gl/core': 9.4.2
@@ -4628,7 +4628,7 @@ importers:
     dependencies:
       '@hookform/resolvers':
         specifier: ^5.0.0
-        version: 5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.6)
+        version: 5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.7)
       '@sqlrooms/room-shell':
         specifier: workspace:*
         version: link:../room-shell
@@ -4728,7 +4728,7 @@ importers:
         version: 6.44.2
       '@hookform/resolvers':
         specifier: ^5.0.0
-        version: 5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.6)
+        version: 5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.7)
       '@lezer/highlight':
         specifier: ^1.2.0
         version: 1.2.5
@@ -6924,7 +6924,7 @@ packages:
       valibot: '>=0.31.0 || ^1.0.0-beta.4 || ^1.0.0-rc'
       vest: '>=6.0.0'
       yup: ^1.0.0
-      zod: 4.6.6
+      zod: 4.6.7
     peerDependenciesMeta:
       '@sinclair/typebox':
         optional: true
@@ -7939,11 +7939,6 @@ packages:
     peerDependencies:
       '@loaders.gl/core': ~4.4.0
 
-  '@loaders.gl/images@4.4.2':
-    resolution: {integrity: sha512-b+1keNvPlyLniWtX4ZaThz2dF2aohi8Q+OEsDF2hJNZYyZJOqP9b/72UhlVk+inxTJfTLRBNARs2TJ2ssBlelg==}
-    peerDependencies:
-      '@loaders.gl/core': ~4.4.0
-
   '@loaders.gl/images@4.4.5':
     resolution: {integrity: sha512-7/odHt5n67OVLHelTm1euNNw5gCwycezQI7Wg3NBUg7q3bHWmTPY++Z4uz2egiuzJNY3GLegfg8AI1c3fD64Jw==}
     peerDependencies:
@@ -7951,6 +7946,11 @@ packages:
 
   '@loaders.gl/images@4.5.4':
     resolution: {integrity: sha512-Z/7SSC9v+iQdcpwkr7nSloCpgAREuO2/3yD4niAhk+ar7nrgRByaiBH16L51M5Juse8MG3oC67gaO85VuUb3jA==}
+    peerDependencies:
+      '@loaders.gl/core': ~4.5.0
+
+  '@loaders.gl/images@4.5.5':
+    resolution: {integrity: sha512-j5vIuhVTCbXWdwixEfFp51tIZkVLNmhMDpgqkT9hap+7lKrDXZnwwuoluJORABODIblLpNoQcdHhJzN+amu6pw==}
     peerDependencies:
       '@loaders.gl/core': ~4.5.0
 
@@ -8134,10 +8134,10 @@ packages:
     peerDependencies:
       '@loaders.gl/core': ~4.4.0
 
-  '@loaders.gl/wms@4.4.2':
-    resolution: {integrity: sha512-7uhis6fOTHeqRLIU1EPoC1oqeXVk5p1pM136fSqMw0CbVSNj87b0FFMwlJwzwTfL8Vte8GyKrNcDa47PjaT19Q==}
+  '@loaders.gl/wms@4.5.5':
+    resolution: {integrity: sha512-4elYmVdbYKMEs/P9St1SuebFDnLtmonZVoXb+osYCwjxMfHKXtXnLkWGHqZ483c9nYunlgs72wcqUYF6DVMW+Q==}
     peerDependencies:
-      '@loaders.gl/core': ~4.4.0
+      '@loaders.gl/core': ~4.5.0
 
   '@loaders.gl/worker-utils@4.3.4':
     resolution: {integrity: sha512-EbsszrASgT85GH3B7jkx7YXfQyIYo/rlobwMx6V3ewETapPUwdSAInv+89flnk5n2eu2Lpdeh+2zS6PvqbL2RA==}
@@ -20631,7 +20631,7 @@ snapshots:
       '@loaders.gl/schema': 4.3.4(@loaders.gl/core@4.4.1)
       '@loaders.gl/terrain': 4.3.4(@loaders.gl/core@4.4.1)
       '@loaders.gl/tiles': 4.3.4(@loaders.gl/core@4.4.1)
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.4.1)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.4.1)
       '@luma.gl/core': 9.4.2
       '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
       '@luma.gl/gltf': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
@@ -20658,7 +20658,7 @@ snapshots:
       '@loaders.gl/schema': 4.5.5
       '@loaders.gl/terrain': 4.5.4(@loaders.gl/core@4.5.4)
       '@loaders.gl/tiles': 4.5.4(@loaders.gl/core@4.5.4)
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.5.4)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.5.4)
       '@luma.gl/core': 9.4.2
       '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
       '@luma.gl/gltf': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
@@ -20687,7 +20687,7 @@ snapshots:
       '@loaders.gl/schema': 4.5.5
       '@loaders.gl/terrain': 4.5.4(@loaders.gl/core@4.5.4)
       '@loaders.gl/tiles': 4.5.4(@loaders.gl/core@4.5.4)
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.5.4)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.5.4)
       '@luma.gl/core': 9.4.2
       '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
       '@luma.gl/gltf': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
@@ -20716,7 +20716,7 @@ snapshots:
       '@loaders.gl/schema': 4.5.5
       '@loaders.gl/terrain': 4.5.4(@loaders.gl/core@4.4.1)
       '@loaders.gl/tiles': 4.5.4(@loaders.gl/core@4.4.1)
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.4.1)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.4.1)
       '@luma.gl/core': 9.4.2
       '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
       '@luma.gl/gltf': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
@@ -20745,7 +20745,7 @@ snapshots:
       '@loaders.gl/schema': 4.5.5
       '@loaders.gl/terrain': 4.5.4(@loaders.gl/core@4.4.5)
       '@loaders.gl/tiles': 4.5.4(@loaders.gl/core@4.4.5)
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.4.5)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.4.5)
       '@luma.gl/core': 9.4.2
       '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
       '@luma.gl/gltf': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
@@ -20774,7 +20774,7 @@ snapshots:
       '@loaders.gl/schema': 4.5.5
       '@loaders.gl/terrain': 4.5.4(@loaders.gl/core@4.5.4)
       '@loaders.gl/tiles': 4.5.4(@loaders.gl/core@4.5.4)
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.5.4)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.5.4)
       '@luma.gl/core': 9.4.2
       '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
       '@luma.gl/gltf': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
@@ -20803,7 +20803,7 @@ snapshots:
       '@loaders.gl/schema': 4.5.5
       '@loaders.gl/terrain': 4.5.4(@loaders.gl/core@4.4.1)
       '@loaders.gl/tiles': 4.5.4(@loaders.gl/core@4.4.1)
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.4.1)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.4.1)
       '@luma.gl/core': 9.4.2
       '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
       '@luma.gl/gltf': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
@@ -21646,7 +21646,7 @@ snapshots:
     dependencies:
       hono: 4.13.23
 
-  '@hookform/resolvers@5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.6)':
+  '@hookform/resolvers@5.9.2(@sinclair/typebox@0.34.49)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.75.0(react@19.2.1))(zod@4.6.7)':
     dependencies:
       '@standard-schema/utils': 0.3.0
       react-hook-form: 7.75.0(react@19.2.1)
@@ -21654,7 +21654,7 @@ snapshots:
       '@sinclair/typebox': 0.34.49
       '@standard-schema/spec': 1.1.0
       ajv: 8.20.0
-      zod: 4.6.6
+      zod: 4.6.7
 
   '@hubble.gl/core@2.0.0-alpha.4(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))':
     dependencies:
@@ -22304,7 +22304,7 @@ snapshots:
       '@kepler.gl/utils': 3.3.0-alpha.0(@loaders.gl/core@4.4.1)(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(react-dom@19.2.1(react@19.2.1))
       '@loaders.gl/mvt': 4.4.1(@loaders.gl/core@4.4.1)
       '@loaders.gl/pmtiles': 4.4.1(@loaders.gl/core@4.4.1)
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.4.1)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.4.1)
       '@mapbox/mapbox-sdk': 0.15.6
       '@tippyjs/react': 4.2.6(react-dom@19.2.1(react@19.2.1))(react@19.2.1)
       '@types/classnames': 2.3.4
@@ -22428,7 +22428,7 @@ snapshots:
       '@lexical/utils': 0.9.2(lexical@0.9.2)
       '@loaders.gl/mvt': 4.5.4(@loaders.gl/core@4.5.4)
       '@loaders.gl/pmtiles': 4.4.1(@loaders.gl/core@4.5.4)
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.5.4)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.5.4)
       '@mapbox/mapbox-sdk': 0.15.6
       '@math.gl/web-mercator': 4.1.1
       '@tippyjs/react': 4.2.6(react-dom@19.2.1(react@19.2.1))(react@19.2.1)
@@ -22653,7 +22653,7 @@ snapshots:
       '@kepler.gl/constants': 3.3.0-alpha.0
       '@kepler.gl/types': 3.3.0-alpha.0
       '@kepler.gl/utils': 3.3.0-alpha.0(@loaders.gl/core@4.4.1)(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(react-dom@19.2.1(react@19.2.1))
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.4.1)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.4.1)
       '@luma.gl/constants': 9.4.2
       '@luma.gl/core': 9.4.2
       '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
@@ -22690,7 +22690,7 @@ snapshots:
       '@kepler.gl/constants': 3.3.0-alpha.19
       '@kepler.gl/types': 3.3.0-alpha.19
       '@kepler.gl/utils': 3.3.0-alpha.19(@loaders.gl/core@4.5.4)(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(react-dom@19.2.1(react@19.2.1))
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.5.4)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.5.4)
       '@luma.gl/constants': 9.4.2
       '@luma.gl/core': 9.4.2
       '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
@@ -23414,7 +23414,7 @@ snapshots:
       '@loaders.gl/core': 4.4.1
       '@loaders.gl/mvt': 4.4.1(@loaders.gl/core@4.4.1)
       '@loaders.gl/pmtiles': 4.4.1(@loaders.gl/core@4.4.1)
-      '@loaders.gl/wms': 4.4.2(@loaders.gl/core@4.4.1)
+      '@loaders.gl/wms': 4.5.5(@loaders.gl/core@4.4.1)
       '@types/d3-array': 2.12.8
       '@types/lodash': 4.17.5
       d3-array: 2.12.1
@@ -24597,21 +24597,6 @@ snapshots:
       '@loaders.gl/core': 4.5.4
       '@loaders.gl/loader-utils': 4.4.1(@loaders.gl/core@4.5.4)
 
-  '@loaders.gl/images@4.4.2(@loaders.gl/core@4.4.1)':
-    dependencies:
-      '@loaders.gl/core': 4.4.1
-      '@loaders.gl/loader-utils': 4.4.2(@loaders.gl/core@4.4.1)
-
-  '@loaders.gl/images@4.4.2(@loaders.gl/core@4.4.5)':
-    dependencies:
-      '@loaders.gl/core': 4.4.5
-      '@loaders.gl/loader-utils': 4.4.2(@loaders.gl/core@4.4.5)
-
-  '@loaders.gl/images@4.4.2(@loaders.gl/core@4.5.4)':
-    dependencies:
-      '@loaders.gl/core': 4.5.4
-      '@loaders.gl/loader-utils': 4.4.2(@loaders.gl/core@4.5.4)
-
   '@loaders.gl/images@4.4.5(@loaders.gl/core@4.4.5)':
     dependencies:
       '@loaders.gl/core': 4.4.5
@@ -24631,6 +24616,21 @@ snapshots:
     dependencies:
       '@loaders.gl/core': 4.5.4
       '@loaders.gl/loader-utils': 4.5.4(@loaders.gl/core@4.5.4)
+
+  '@loaders.gl/images@4.5.5(@loaders.gl/core@4.4.1)':
+    dependencies:
+      '@loaders.gl/core': 4.4.1
+      '@loaders.gl/loader-utils': 4.5.5(@loaders.gl/core@4.4.1)
+
+  '@loaders.gl/images@4.5.5(@loaders.gl/core@4.4.5)':
+    dependencies:
+      '@loaders.gl/core': 4.4.5
+      '@loaders.gl/loader-utils': 4.5.5(@loaders.gl/core@4.4.5)
+
+  '@loaders.gl/images@4.5.5(@loaders.gl/core@4.5.4)':
+    dependencies:
+      '@loaders.gl/core': 4.5.4
+      '@loaders.gl/loader-utils': 4.5.5(@loaders.gl/core@4.5.4)
 
   '@loaders.gl/json@4.4.1(@loaders.gl/core@4.4.1)':
     dependencies:
@@ -25282,32 +25282,32 @@ snapshots:
       '@loaders.gl/loader-utils': 4.4.1(@loaders.gl/core@4.5.4)
       '@loaders.gl/schema': 4.4.1
 
-  '@loaders.gl/wms@4.4.2(@loaders.gl/core@4.4.1)':
+  '@loaders.gl/wms@4.5.5(@loaders.gl/core@4.4.1)':
     dependencies:
       '@loaders.gl/core': 4.4.1
-      '@loaders.gl/images': 4.4.2(@loaders.gl/core@4.4.1)
-      '@loaders.gl/loader-utils': 4.4.2(@loaders.gl/core@4.4.1)
-      '@loaders.gl/schema': 4.4.2
+      '@loaders.gl/images': 4.5.5(@loaders.gl/core@4.4.1)
+      '@loaders.gl/loader-utils': 4.5.5(@loaders.gl/core@4.4.1)
+      '@loaders.gl/schema': 4.5.5
       '@loaders.gl/xml': 4.4.2(@loaders.gl/core@4.4.1)
       '@turf/rewind': 5.1.5
       deep-strict-equal: 0.2.0
 
-  '@loaders.gl/wms@4.4.2(@loaders.gl/core@4.4.5)':
+  '@loaders.gl/wms@4.5.5(@loaders.gl/core@4.4.5)':
     dependencies:
       '@loaders.gl/core': 4.4.5
-      '@loaders.gl/images': 4.4.2(@loaders.gl/core@4.4.5)
-      '@loaders.gl/loader-utils': 4.4.2(@loaders.gl/core@4.4.5)
-      '@loaders.gl/schema': 4.4.2
+      '@loaders.gl/images': 4.5.5(@loaders.gl/core@4.4.5)
+      '@loaders.gl/loader-utils': 4.5.5(@loaders.gl/core@4.4.5)
+      '@loaders.gl/schema': 4.5.5
       '@loaders.gl/xml': 4.4.2(@loaders.gl/core@4.4.5)
       '@turf/rewind': 5.1.5
       deep-strict-equal: 0.2.0
 
-  '@loaders.gl/wms@4.4.2(@loaders.gl/core@4.5.4)':
+  '@loaders.gl/wms@4.5.5(@loaders.gl/core@4.5.4)':
     dependencies:
       '@loaders.gl/core': 4.5.4
-      '@loaders.gl/images': 4.4.2(@loaders.gl/core@4.5.4)
-      '@loaders.gl/loader-utils': 4.4.2(@loaders.gl/core@4.5.4)
-      '@loaders.gl/schema': 4.4.2
+      '@loaders.gl/images': 4.5.5(@loaders.gl/core@4.5.4)
+      '@loaders.gl/loader-utils': 4.5.5(@loaders.gl/core@4.5.4)
+      '@loaders.gl/schema': 4.5.5
       '@loaders.gl/xml': 4.4.2(@loaders.gl/core@4.5.4)
       '@turf/rewind': 5.1.5
       deep-strict-equal: 0.2.0

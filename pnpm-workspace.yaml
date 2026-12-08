@@ -27,7 +27,7 @@ overrides:
   '@kepler.gl/sqlrooms>@sqlrooms/room-shell': workspace:*
   '@kepler.gl/sqlrooms>@sqlrooms/s3-browser': workspace:*
   '@kepler.gl/sqlrooms>@sqlrooms/ui': workspace:*
-  '@loaders.gl/wms': 4.4.2
+  '@loaders.gl/wms': 4.5.5
   '@loaders.gl/xml': 4.4.2
   # Keep the complete luma.gl rendering stack aligned with Kepler and Deck.
   '@luma.gl/constants': 9.4.2
