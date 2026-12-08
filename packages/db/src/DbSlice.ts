@@ -251,10 +251,12 @@ export function createDbSlice(props?: CreateDbSliceProps) {
     };
     const retireConnector = (connector: DbConnector | undefined) => {
       if (!connector) return;
-      const stillRegistered = Object.values(
-        get().db.connectors.connectors,
-      ).includes(connector);
-      if (stillRegistered) return;
+      // Never destroy an instance that is still owned elsewhere: registered
+      // under another ID, or the core DuckDB connector (db.connector).
+      const stillOwned =
+        connector === get().db.connector ||
+        Object.values(get().db.connectors.connectors).includes(connector);
+      if (stillOwned) return;
       if ((connectorUsage.get(connector) ?? 0) > 0) {
         retiredConnectors.add(connector);
       } else {

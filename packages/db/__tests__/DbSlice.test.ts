@@ -256,6 +256,28 @@ describe('registerConnection', () => {
     expect(mock.destroy).toHaveBeenCalledTimes(1);
   });
 
+  it('never destroys the core connector registered under an alias', () => {
+    const {store, connector} = createTestStore();
+    const {db} = store.getState();
+    db.connectors.registerConnection(
+      DbConnection.parse({
+        id: 'alias',
+        engineId: 'duckdb',
+        title: 'Alias',
+        requiresBridge: false,
+        runtimeSupport: 'both',
+      }),
+    );
+    db.connectors.registerConnector(
+      'alias',
+      db.connector as unknown as Parameters<
+        typeof db.connectors.registerConnector
+      >[1],
+    );
+    db.connectors.removeConnection('alias');
+    expect(connector.destroy).not.toHaveBeenCalled();
+  });
+
   it('does not destroy a retired connector that was registered again', async () => {
     const {store} = createTestStore();
     const {db} = store.getState();
