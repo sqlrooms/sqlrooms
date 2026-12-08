@@ -3297,7 +3297,7 @@ importers:
     dependencies:
       '@cosmos.gl/graph':
         specifier: ^3.4.1
-        version: 3.4.1
+        version: 3.6.1(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))(@luma.gl/webgl@9.4.2(@luma.gl/core@9.4.2))
       '@sqlrooms/room-shell':
         specifier: workspace:*
         version: link:../room-shell
@@ -6078,9 +6078,14 @@ packages:
       conventional-commits-parser:
         optional: true
 
-  '@cosmos.gl/graph@3.4.1':
-    resolution: {integrity: sha512-dPbc2g+Hbu2djVjd7fkMqth8lvcjzFM1/byCbzF45kqkRAx7snMm0zifPR3xFL+THVHfy3x4Ep9uuQgPaxrQDg==}
-    engines: {node: '>=22.0.0', npm: '>=10.0.0'}
+  '@cosmos.gl/graph@3.6.1':
+    resolution: {integrity: sha512-ZjjcAi8L4IWSwAWplEYLlINo8viRk4u6lkkRSfE7jGxsXj1kN6uWNzSuNFd1cl+bvKyTNVQiaLZCW0zEd8kyRg==}
+    engines: {node: '>=22.0.0'}
+    peerDependencies:
+      '@luma.gl/core': 9.4.2
+      '@luma.gl/engine': 9.4.2
+      '@luma.gl/shadertools': 9.4.2
+      '@luma.gl/webgl': 9.4.2
 
   '@csstools/color-helpers@5.1.0':
     resolution: {integrity: sha512-S11EXWJyy0Mz5SYvRmY8nJYTFFd1LCNV+7cXyAgQtOOuzb4EsgfqDufL+9esx72/eLhsRdGZwaldu/h+E4t4BA==}
@@ -20246,20 +20251,20 @@ snapshots:
       conventional-commits-filter: 5.0.0
       conventional-commits-parser: 6.4.0
 
-  '@cosmos.gl/graph@3.4.1':
+  '@cosmos.gl/graph@3.6.1(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))(@luma.gl/webgl@9.4.2(@luma.gl/core@9.4.2))':
     dependencies:
       '@luma.gl/core': 9.4.2
       '@luma.gl/engine': 9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))
       '@luma.gl/shadertools': 9.4.2(@luma.gl/core@9.4.2)
       '@luma.gl/webgl': 9.4.2(@luma.gl/core@9.4.2)
-      d3-array: 3.2.4
+      d3-array: 3.2.5
       d3-color: 3.1.0
-      d3-drag: 3.0.0
-      d3-ease: 3.0.1
-      d3-scale: 4.0.2
-      d3-selection: 3.0.0
-      d3-transition: 3.0.1(d3-selection@3.0.0)
-      d3-zoom: 3.0.0
+      d3-drag: 3.0.1
+      d3-ease: 3.0.2
+      d3-scale: 4.0.3
+      d3-selection: 3.0.1
+      d3-transition: 3.0.2(d3-selection@3.0.1)
+      d3-zoom: 3.0.1
       dompurify: 3.5.1
       gl-bench: 1.0.42
       gl-matrix: 3.4.4
