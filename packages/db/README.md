@@ -72,7 +72,9 @@ Use `registerConnector(connectionId, connector)` instead of a bridge when the
 connector implements `DbConnector` in the current runtime. A registered
 connector is bound to the definition it was built from: when
 `registerConnection()` changes that definition, the cached connector is dropped
-and the host must register a new one before direct queries run again.
+and the host must register a new one before direct queries run again. Connectors
+dropped by `registerConnection()`, `removeConnection()` or a replacing
+`registerConnector()` are destroyed once their in-flight queries finish.
 
 ## Connection ownership and availability
 

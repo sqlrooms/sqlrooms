@@ -199,7 +199,8 @@ describe('registerConnection', () => {
       runtimeSupport: 'both',
       config: {path: 'a.db', mode: 'ro'},
     });
-    const connector = createMockCoreConnector() as unknown as Parameters<
+    const mock = createMockCoreConnector();
+    const connector = mock as unknown as Parameters<
       typeof db.connectors.registerConnector
     >[1];
     db.connectors.registerConnection(connection);
@@ -213,8 +214,46 @@ describe('registerConnection', () => {
     db.connectors.registerConnection({config: {...config}, ...rest});
     expect(store.getState().db.connectors.connectors.direct).toBe(connector);
 
+    expect(mock.destroy).not.toHaveBeenCalled();
+
     db.connectors.registerConnection({...connection, config: {path: 'b.db'}});
     expect(store.getState().db.connectors.connectors.direct).toBeUndefined();
+    expect(mock.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('destroys an evicted connector only after in-flight queries finish', async () => {
+    const {store} = createTestStore();
+    const {db} = store.getState();
+    const connection = DbConnection.parse({
+      id: 'direct',
+      engineId: 'duckdb',
+      title: 'Direct',
+      requiresBridge: false,
+      runtimeSupport: 'both',
+    });
+    const mock = createMockCoreConnector();
+    let finishQuery: (rows: Array<Record<string, unknown>>) => void = () => {};
+    mock.queryJson.mockImplementation(
+      () => new Promise((resolve) => (finishQuery = resolve)),
+    );
+    const connector = mock as unknown as Parameters<
+      typeof db.connectors.registerConnector
+    >[1];
+    db.connectors.registerConnection(connection);
+    db.connectors.registerConnector('direct', connector);
+
+    const pending = db.connectors.runQuery({
+      connectionId: 'direct',
+      sql: 'select 1',
+      queryType: 'json',
+    });
+    await Promise.resolve();
+    db.connectors.removeConnection('direct');
+    expect(mock.destroy).not.toHaveBeenCalled();
+
+    finishQuery([{x: 1}]);
+    await expect(pending).resolves.toMatchObject({jsonData: [{x: 1}]});
+    expect(mock.destroy).toHaveBeenCalledTimes(1);
   });
 });
 
