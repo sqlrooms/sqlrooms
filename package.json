@@ -117,7 +117,7 @@
   },
   "packageManager": "pnpm@11.29.0",
   "engines": {
-    "node": ">=24.9"
+    "node": "^24.22.1 || >=26.12.1"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
