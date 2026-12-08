@@ -255,6 +255,42 @@ describe('registerConnection', () => {
     await expect(pending).resolves.toMatchObject({jsonData: [{x: 1}]});
     expect(mock.destroy).toHaveBeenCalledTimes(1);
   });
+
+  it('does not destroy a retired connector that was registered again', async () => {
+    const {store} = createTestStore();
+    const {db} = store.getState();
+    db.connectors.registerConnection(
+      DbConnection.parse({
+        id: 'direct',
+        engineId: 'duckdb',
+        title: 'Direct',
+        requiresBridge: false,
+        runtimeSupport: 'both',
+      }),
+    );
+    const mock = createMockCoreConnector();
+    let finishQuery: (rows: Array<Record<string, unknown>>) => void = () => {};
+    mock.queryJson.mockImplementation(
+      () => new Promise((resolve) => (finishQuery = resolve)),
+    );
+    type Connector = Parameters<typeof db.connectors.registerConnector>[1];
+    const connector = mock as unknown as Connector;
+    const replacement = createMockCoreConnector() as unknown as Connector;
+    db.connectors.registerConnector('direct', connector);
+
+    const pending = db.connectors.runQuery({
+      connectionId: 'direct',
+      sql: 'select 1',
+      queryType: 'json',
+    });
+    await Promise.resolve();
+    db.connectors.registerConnector('direct', replacement);
+    db.connectors.registerConnector('direct', connector);
+
+    finishQuery([]);
+    await pending;
+    expect(mock.destroy).not.toHaveBeenCalled();
+  });
 });
 
 describe('DbSlice runQuery bridge routing', () => {

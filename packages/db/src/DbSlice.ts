@@ -272,7 +272,8 @@ export function createDbSlice(props?: CreateDbSliceProps) {
         const remaining = (connectorUsage.get(connector) ?? 1) - 1;
         connectorUsage.set(connector, remaining);
         if (remaining === 0 && retiredConnectors.delete(connector)) {
-          destroyConnector(connector);
+          // Recheck: it may have been registered again while busy.
+          retireConnector(connector);
         }
       }
     };
@@ -607,15 +608,22 @@ export function createDbSlice(props?: CreateDbSliceProps) {
                 connector?.listSchemas ||
                 connector?.listTables
               ) {
-                const [databases, schemas, tables] = await withConnector(
-                  connector,
-                  () =>
-                    Promise.all([
-                      connector.listDatabases?.() ?? Promise.resolve([]),
-                      connector.listSchemas?.() ?? Promise.resolve([]),
-                      connector.listTables?.() ?? Promise.resolve([]),
-                    ]),
-                );
+                // Track each call separately so one rejection doesn't release
+                // the connector while the others are still running.
+                const [databases, schemas, tables] = await Promise.all([
+                  withConnector(
+                    connector,
+                    async () => (await connector.listDatabases?.()) ?? [],
+                  ),
+                  withConnector(
+                    connector,
+                    async () => (await connector.listSchemas?.()) ?? [],
+                  ),
+                  withConnector(
+                    connector,
+                    async () => (await connector.listTables?.()) ?? [],
+                  ),
+                ]);
                 entries.push({
                   connectionId: id,
                   engineId: connection.engineId,
