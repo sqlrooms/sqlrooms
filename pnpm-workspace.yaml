@@ -73,7 +73,7 @@ overrides:
   markdown-it@<=14.1.1: 14.3.3
   # typedoc 0.28 calls Minimatch.matchOne, which minimatch 11 made private;
   # see patches/typedoc@0.28.20.patch.
-  minimatch@>=7.0.0 <11.0.8: 11.0.10
+  minimatch@>=7.0.0 <11.0.8: 11.0.11
   moment@<2.31.0: 2.31.0
   monaco-editor: 0.55.1
   next@>=16.0.0 <16.4.5: 16.5.1
@@ -85,7 +85,7 @@ overrides:
   # with @tiptap/pm (prosemirror-view <1.42.3 has a security advisory).
   prosemirror-model@<1.25.13: 1.25.13
   prosemirror-transform@<1.12.8: 1.12.8
-  prosemirror-view@<1.44.1: 1.44.1
+  prosemirror-view@<1.44.1: 1.44.2
   qs@<6.16.1: 6.17.1
   react-dom: 19.2.1
   react: 19.2.1
