@@ -10,7 +10,7 @@ what actions will and will not be tolerated.
 
 ## Our Development Process
 
-Repository development and testing require Node.js `>=24.9` and the pnpm
+Repository development and testing require Node.js `^24.22.1 || >=26.12.1` and the pnpm
 version declared in `package.json`. Published packages may support older Node.js
 versions independently of this repository tooling requirement.
 
@@ -46,6 +46,25 @@ We actively welcome pull requests. If you want to submit one, please follow the 
 3. Make sure the project builds after your changes
 4. Make changes to the documentation if applicable
 5. Submit a PR on GitHub
+
+## Releases
+
+Releases and `rc` prereleases are cut manually via the
+[NPM Publish](.github/workflows/npm-publish.yml) workflow. In addition, a
+nightly job publishes a snapshot of all `@sqlrooms/*` packages under the
+`nightly` dist-tag whenever package code changed since the previous nightly or
+release: `src/` (excluding tests), `package.json`, `tsconfig.json` or
+`packages/ui/tailwind-preset.css`. Versions look like
+`0.29.1-nightly.52.d7f2dd6`. Nightlies create no commits, tags or GitHub
+releases. To try one:
+
+```bash
+pnpm add @sqlrooms/room-shell@nightly
+```
+
+Install all `@sqlrooms/*` packages from the same nightly to keep their versions
+in sync. The nightly can also be triggered manually by running the workflow
+with `version: nightly`.
 
 ## License
 

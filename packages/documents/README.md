@@ -581,6 +581,115 @@ Standalone chart blocks are best for one chart with local context. Dashboard
 stateful blocks are best for coordinated multi-panel views, richer dashboard
 layout, or when dashboard AI tools are the natural authoring path.
 
+### Insert Items
+
+The block menu, slash search and `BlockDocumentEditor.Toolbar` all offer blocks
+from one list, the editor's `insertItems`. It defaults to
+`createDefaultBlockDocumentInsertItems()`, which returns plain data in its
+default order. Each item has a stable `id` (`'paragraph'`, `'heading-1'`,
+`'heading-2'`, `'heading-3'`, `'bulleted-list'`, `'numbered-list'`, `'todo'`,
+`'quote'`, `'code'`, `'divider'`, `'chart'`) and a `group` (`'text'` or
+`'insert'`) that picks its menu section. Items for registered
+`statefulBlockTypes` are appended automatically.
+
+Filter, reorder or replace items by id, and memoize the array:
+
+```tsx
+const insertItems = useMemo(
+  () =>
+    createDefaultBlockDocumentInsertItems().filter(
+      (item) => item.id !== 'chart',
+    ),
+  [],
+);
+
+<BlockDocumentEditor insertItems={insertItems} {...props}>
+  <BlockDocumentEditor.Toolbar />
+  <BlockDocumentEditor.Content />
+</BlockDocumentEditor>;
+```
+
+The defaults have no **Image** item, because the package has no upload flow.
+Saved `blockDocumentImage` blocks still render from `assets`. A host with an
+upload flow adds its own `'image'` item. `createNode` may return a promise, and
+resolving to `null` cancels:
+
+```tsx
+import {
+  createDefaultBlockDocumentInsertItems,
+  type BlockDocumentInsertItem,
+} from '@sqlrooms/documents';
+
+const insertItems = useMemo<BlockDocumentInsertItem[]>(
+  () => [
+    ...createDefaultBlockDocumentInsertItems(),
+    {
+      id: 'image',
+      group: 'insert',
+      label: 'Image',
+      description: 'Upload an image',
+      icon: ImageIcon,
+      createNode: async (id) => {
+        const file = await pickImageFile(); // host UI
+        if (!file) return null;
+        const assetId = await addDocumentAsset(documentId, file); // host storage
+        return {type: 'blockDocumentImage', attrs: {id, assetId, caption: ''}};
+      },
+    },
+  ],
+  [documentId],
+);
+```
+
+While an async `createNode` is pending, the menu or slash search closes and
+further selections are ignored. When it resolves, the editor finds the target
+block again by its block id and does nothing if that block is gone or has
+changed type. A rejected promise is logged and leaves the document unchanged.
+
+`BlockDocumentArtifact` forwards `insertItems` to the editor. Pass it children
+to choose the editor surfaces it renders (it defaults to just
+`<BlockDocumentEditor.Content />`):
+
+```tsx
+<BlockDocumentArtifact artifactId={artifactId}>
+  <BlockDocumentEditor.Toolbar />
+  <BlockDocumentEditor.Content />
+</BlockDocumentArtifact>
+```
+
+### Toolbar
+
+`BlockDocumentEditor.Toolbar` is a compound component. With no children it
+renders the default layout: formatting controls, a separator, and insert
+buttons for the `'paragraph'`, `'image'` and `'chart'` items. A button is left
+out when its item is missing from `insertItems`, so Image only appears when the
+host adds an `'image'` item.
+
+Pass children to compose your own bar:
+
+```tsx
+<BlockDocumentEditor {...props}>
+  <BlockDocumentEditor.Toolbar>
+    <BlockDocumentEditor.Toolbar.Formatting />
+    <BlockDocumentEditor.Toolbar.Separator />
+    <BlockDocumentEditor.Toolbar.InsertButton itemId="chart" />
+    <BlockDocumentEditor.Toolbar.InsertButton itemId="image" />
+    <MyHostButton />
+  </BlockDocumentEditor.Toolbar>
+  <BlockDocumentEditor.Content />
+</BlockDocumentEditor>
+```
+
+- `Toolbar.Formatting` renders the text formatting controls.
+- `Toolbar.Separator` renders a vertical divider.
+- `Toolbar.InsertButton itemId` renders the icon and label of the insert item
+  with that id and inserts it at the selection through the same path as the
+  block menu, so async `createNode` and `null` cancels behave the same. It
+  renders nothing for an unknown id and is disabled while read-only or while
+  its insert is pending.
+- Host buttons can read `editor`, `readOnly` and the rest of the editor state
+  with `useBlockDocumentEditorContext()`.
+
 ## Block headers
 
 `BlockHeader` is the shared chrome for a block's title bar. Chart, map, table
@@ -654,6 +763,23 @@ focused mutation payloads such as `blockId`, `blockIds`, `blockType`,
 `blockTypes`, and `affectedBlocks`. Chart and stateful block creation also
 return follow-up IDs such as `tableName`, `blockInstanceId`,
 `statefulBlockType`, the seed `instanceTitle`, and chosen `caption` values.
+
+A chart block's `config` is host-defined. Pass `chartBlock: {configSchema,
+description}` to `createBlockDocumentCommands` to advertise the shape that host
+actually renders: the schema becomes the `config` JSON Schema that command
+discovery hands agents, and it validates the config in
+`block-document.create-chart-block` and the generic `create`, `append-blocks`,
+`insert-blocks`, and `update-block` commands. A wrong config fails before any
+mutation instead of saving a block that cannot render. Configs passed as JSON
+strings are parsed before validation, and schema defaults and transforms are
+saved in the block. Its `.describe()` supplies the config description. Without
+the option the command keeps a loose `unknown` config with the Mosaic example
+used by the reference renderers.
+
+`tableName` is optional on chart blocks and on the chart command: omit it when
+the config carries its own SQL (the desktop's Vega-Lite
+`{vegaLiteSpec, sqlQuery}`, for example) rather than storing an empty string.
+Existing documents that carry a table name still load.
 
 Structured block payloads may include an optional `intent` string. Use it for
 the durable natural-language purpose of an agent- or command-created block,

@@ -42,6 +42,70 @@ height. At the default font size they remain 22px and grow with larger text.
 still set a fixed height. For heights below the default minimum, also override
 the minimum (for example, `min-h-0 h-4`).
 
+### `@sqlrooms/duckdb`: Wasm connector rejects `temp: true` (breaking)
+
+With the Wasm connector, `loadFile`, `loadObjects` and `db.createTableFromQuery`
+now throw on `temp: true`, because each query runs on its own connection and
+DuckDB temp tables are per-connection. Create a regular table instead and hide
+it with `loadTableSchemasFilter`/`loadSchemaCatalogFilter`. If you read a temp
+table only through Mosaic, create it with
+`connector.getConnection().query('CREATE TEMP TABLE ...')`.
+
+### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (deprecated)
+
+The Kepler.gl integration now lives in the
+[kepler.gl repository](https://github.com/keplergl/kepler.gl/tree/master/src/sqlrooms)
+and is published as `@kepler.gl/sqlrooms`. `@sqlrooms/kepler` and
+`@sqlrooms/kepler-config` are deprecated and will not receive further updates.
+
+Swap the dependency and update imports:
+
+```bash
+npm uninstall @sqlrooms/kepler @sqlrooms/kepler-config
+npm install @kepler.gl/sqlrooms
+```
+
+```ts
+// Before
+import {createKeplerSlice, KeplerMapContainer} from '@sqlrooms/kepler';
+import {KeplerSliceConfig} from '@sqlrooms/kepler-config';
+
+// After
+import {createKeplerSlice, KeplerMapContainer} from '@kepler.gl/sqlrooms';
+import {KeplerSliceConfig} from '@kepler.gl/sqlrooms/config';
+```
+
+The exported API is the same, with one type fix: `kepler.addConfigToMap(mapId,
+config)` now takes the saved Kepler config, `NonNullable<KeplerMapSchema['config']>`,
+instead of a whole `KeplerMapSchema` map entry. The function always parsed its
+argument as a saved config, so pass `map.config` rather than `map`, and skip maps
+whose `config` is undefined:
+
+```ts
+if (map.config) {
+  kepler.addConfigToMap(map.id, map.config);
+}
+```
+
+`@kepler.gl/sqlrooms` pins exact versions of `@sqlrooms/room-shell`,
+`@sqlrooms/ui`, `@sqlrooms/duckdb-core`, and `@sqlrooms/s3-browser`. For example,
+3.3.0-alpha.19 pins all four to `0.29.0`. Install every `@sqlrooms/*` package at
+that same version. Otherwise npm installs a second copy inside
+`@kepler.gl/sqlrooms`, and the app and Kepler end up with separate room stores.
+Check the pins for the version you install, for example
+`npm view @kepler.gl/sqlrooms@3.3.0-alpha.19 dependencies`.
+
+If your Tailwind CSS scans `@sqlrooms/*/dist/` for classes, add the new package.
+Otherwise Kepler-specific utilities are not generated:
+
+```css
+@source '../node_modules/@sqlrooms/*/dist/';
+@source '../node_modules/@kepler.gl/sqlrooms/dist/';
+```
+
+`@source` paths are relative to the stylesheet. The example assumes it is at
+`src/index.css`; adjust the `../` prefix if yours lives elsewhere.
+
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
 The prerelease document APIs now distinguish structured block documents from

@@ -1,7 +1,69 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "group:allNonMajor"],
-  "prConcurrentLimit": 5,
+  "extends": ["config:recommended"],
+  "constraints": {
+    "node": "^24.9.0"
+  },
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 8,
   "prHourlyLimit": 0,
-  "dependencyDashboard": true
+  "dependencyDashboard": true,
+  "minimumReleaseAge": "5 days",
+  "internalChecksFilter": "strict",
+  "packageRules": [
+    {
+      "description": "One weekly PR for npm minor and patch bumps. Coupled families below override this with their own groups.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "JavaScript non-major dependencies"
+    },
+    {
+      "description": "kepler.gl prereleases move together and separately from other updates.",
+      "matchPackageNames": ["@kepler.gl/**"],
+      "groupName": "kepler.gl"
+    },
+    {
+      "description": "Coupled families with independently versioned packages: keep minor and patch bumps in one PR. Must come after the patch group, which would otherwise split them.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["ai", "@ai-sdk/**"],
+      "groupName": "AI SDK"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["@codemirror/**", "@lezer/**"],
+      "groupName": "CodeMirror"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["deck.gl", "@deck.gl/**", "@luma.gl/**"],
+      "groupName": "deck.gl"
+    },
+    {
+      "matchManagers": ["pep621", "pyenv"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Python non-major dependencies"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "GitHub Actions non-major dependencies"
+    },
+    {
+      "description": "torch has no Python 3.15 wheels yet; keep CI on 3.14 until it does.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["python"],
+      "allowedVersions": "<3.15"
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": false
+  },
+  "ignorePaths": ["**/node_modules/**"]
 }

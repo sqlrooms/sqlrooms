@@ -9,6 +9,11 @@ This package combines:
 
 Use this package when you want AI chat + tool execution in a SQLRooms app without wiring low-level pieces manually.
 
+`createQueryTool` defaults to `readOnly: true` and validates the entire serialized
+query tree, including DuckDB 2.0 data-modifying CTEs. Set `readOnly: false` only
+when the tool should have write authority. Structural SELECT validation does not
+restrict side effects or external access through functions, macros, or views.
+
 `createDefaultAiInstructions` includes a hybrid DuckDB table context: small
 current-database `main` catalogs include full schemas for every table, while
 larger catalogs include a few full schemas, additional table names with row
@@ -44,11 +49,12 @@ command validation.
 
 Search requires text relevance before applying resource/action hints or
 availability bonuses. It ignores common filler words and matches query tokens
-as words or command-ID segments. Read requests (`get`, `read`, `list`, `show`,
-`inspect`) favor relevant read-only commands; exact command IDs retain priority.
-Resource and action parameters remain ranking hints, while `riskLevel` is a
-filter. Unmatched queries return zero commands; an empty query can still browse
-the catalog. The reported match count is computed before the result limit.
+as words or command-ID segments. The model sets `readOnly: true` to favor
+relevant read-only commands; search never infers this from verbs in the query,
+and exact command IDs retain priority. Resource and action parameters remain
+ranking hints, while `riskLevel` is a filter. Unmatched queries return zero
+commands; an empty query can still browse the catalog. The reported match
+count is computed before the result limit.
 
 `execute_command` refuses high-risk or
 confirmation-required commands until the caller sets `confirmed: true` after an

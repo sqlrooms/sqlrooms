@@ -30,7 +30,7 @@ jobs:
       PROMPTFOO_DISABLE_TELEMETRY: '1'
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Validate model and credentials
         run: |
@@ -45,7 +45,8 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: '24'
+          check-latest: true
           cache: pnpm
 
       - name: Install dependencies
@@ -97,7 +98,7 @@ jobs:
       SQLROOMS_EVAL_PROVIDER: openrouter
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -114,7 +115,8 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: '24'
+          check-latest: true
           cache: pnpm
 
       - name: Install dependencies

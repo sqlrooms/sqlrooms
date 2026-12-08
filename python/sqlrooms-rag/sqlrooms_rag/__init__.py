@@ -6,6 +6,8 @@ Tools for preparing and querying vector embeddings stored in DuckDB.
 
 __version__ = "0.1.0"
 
+# Applies the DuckDB 2.0 alias for llama-index-vector-stores-duckdb on import.
+from . import _duckdb_compat  # noqa: F401
 from .prepare import prepare_embeddings
 from .query import (
     hybrid_query,

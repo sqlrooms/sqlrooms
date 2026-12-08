@@ -6,7 +6,7 @@ import TableRow from '@tiptap/extension-table-row';
 import TaskItem from '@tiptap/extension-task-item';
 import TaskList from '@tiptap/extension-task-list';
 import {Editor, useEditor} from '@tiptap/react';
-import {NodeSelection, TextSelection} from '@tiptap/pm/state';
+import {NodeSelection} from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import {
   type FC,
@@ -19,6 +19,7 @@ import type {BlockDocumentContent} from '../BlockDocumentSliceConfig';
 import type {DocumentAsset} from '../DocumentAsset';
 import {useBlockSettingsStore} from '../block-settings/useBlockSettingsStore';
 import {BLOCK_DOCUMENT_CONTENT_CLASS_NAME} from './blockDocumentLayout';
+import {restoreTextSelection} from './restoreTextSelection';
 import {
   BlockDocumentBlockIdExtension,
   getBlockNodeExtensionNames,
@@ -39,6 +40,12 @@ import {
   normalizeBlockDocumentContent,
   type BlockDocumentEditorContextValue,
 } from './BlockDocumentEditorContext';
+import {
+  createDefaultBlockDocumentInsertItems,
+  type BlockDocumentInsertItem,
+} from './BlockDocumentInsertItems';
+
+const DEFAULT_INSERT_ITEMS = createDefaultBlockDocumentInsertItems();
 
 export type BlockDocumentEditorRootProps = PropsWithChildren<{
   documentId: string;
@@ -52,6 +59,13 @@ export type BlockDocumentEditorRootProps = PropsWithChildren<{
   title?: string;
   onTitleChange?: (title: string) => void;
   onEditorReady?: (editor: Editor) => void;
+  /**
+   * Blocks offered by the block menu, slash search and toolbar. Defaults to
+   * `createDefaultBlockDocumentInsertItems()`. Items for registered
+   * `statefulBlockTypes` are appended automatically. Memoize the array to
+   * avoid re-rendering the editor controls.
+   */
+  insertItems?: readonly BlockDocumentInsertItem[];
 }>;
 
 function stableStringify(value: unknown) {
@@ -147,6 +161,7 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
   title = 'Untitled',
   onTitleChange,
   onEditorReady,
+  insertItems = DEFAULT_INSERT_ITEMS,
   children,
 }) => {
   const onChangeRef = useRef(onChange);
@@ -311,9 +326,7 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
         tr.setSelection(NodeSelection.create(tr.doc, nodePos));
       }
     } else if (editor.isFocused) {
-      const from = Math.min(selection.from, tr.doc.content.size);
-      const to = Math.min(selection.to, tr.doc.content.size);
-      tr.setSelection(TextSelection.create(tr.doc, from, to));
+      tr.setSelection(restoreTextSelection(selection, tr.doc));
     }
 
     editor.view.dispatch(tr);
@@ -356,8 +369,17 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
       onChange,
       readOnly,
       generateBlockId: () => generateBlockIdRef.current(),
+      insertItems,
     }),
-    [assets, documentId, editor, normalizedValue, onChange, readOnly],
+    [
+      assets,
+      documentId,
+      editor,
+      insertItems,
+      normalizedValue,
+      onChange,
+      readOnly,
+    ],
   );
 
   useEffect(() => {

@@ -34,6 +34,7 @@ import {
   createDefaultLoadTableSchemasFilter,
   defaultLoadSchemaCatalogFilter,
   escapeVal,
+  isReadOnlySqlSelect,
   makeQualifiedTableName,
   QualifiedTableName,
   quoteParsedRawSqlTableReference,
@@ -82,11 +83,8 @@ import {
 } from '@sqlrooms/webcontainer';
 import {produce} from 'immer';
 
-import {createHttpDbBridge} from '@sqlrooms/db';
-import {
-  createDbSettingsSlice,
-  syncConnectionsToDb,
-} from '@sqlrooms/db-settings';
+import {createHttpDbBridge, DbConnection} from '@sqlrooms/db';
+import {createDbSettingsSlice} from '@sqlrooms/db-settings';
 import {
   BlockDocumentsSliceConfig,
   createMarkdownDocumentsSlice,
@@ -282,18 +280,7 @@ async function assertSingleReadonlyPythonSql(query: string) {
     );
   }
 
-  const statements =
-    parsedQuery &&
-    typeof parsedQuery === 'object' &&
-    'statements' in parsedQuery &&
-    Array.isArray(parsedQuery.statements)
-      ? parsedQuery.statements
-      : [];
-  const nodeType = String(
-    (statements[0] as {node?: {type?: unknown}} | undefined)?.node?.type ?? '',
-  ).toLowerCase();
-
-  if (statements.length !== 1 || !nodeType.includes('select')) {
+  if (!isReadOnlySqlSelect(parsedQuery)) {
     throw new Error(
       'Python SQL bridge only allows a single readonly SELECT query.',
     );
@@ -815,19 +802,6 @@ export const {roomStore, useRoomStore} = createRoomStore<RoomState>(
         ...createDbSettingsSlice({
           fetch: (url, init) => authorizedFetch(instancePath(url), init),
           config: {
-            connections: (runtimeConfig.dbBridge?.connections ?? []).map(
-              (c) => ({
-                id: c.id,
-                engineId: c.engineId,
-                title: c.title || c.id,
-                runtimeSupport: c.runtimeSupport || 'server',
-                requiresBridge: c.requiresBridge ?? true,
-                bridgeId: c.bridgeId,
-                isCore: c.isCore ?? false,
-                config: c.config,
-              }),
-            ),
-            diagnostics: runtimeConfig.dbBridge?.diagnostics ?? [],
             supportedEngines: runtimeConfig.dbBridge?.supportedEngines ?? [],
             engineConfigFields:
               runtimeConfig.dbBridge?.engineConfigFields ?? {},
@@ -852,6 +826,22 @@ export const {roomStore, useRoomStore} = createRoomStore<RoomState>(
                 : [],
             },
             createDbProps: {
+              config: {
+                connections: Object.fromEntries(
+                  (runtimeConfig.dbBridge?.connections ?? []).map(
+                    (connection) => [
+                      connection.id,
+                      DbConnection.parse({
+                        ...connection,
+                        title: connection.title || connection.id,
+                        runtimeSupport: connection.runtimeSupport || 'server',
+                        requiresBridge: connection.requiresBridge ?? true,
+                      }),
+                    ],
+                  ),
+                ),
+              },
+              diagnostics: runtimeConfig.dbBridge?.diagnostics ?? [],
               duckDb: {
                 loadTableSchemasFilter: (() => {
                   const filter = createDefaultLoadTableSchemasFilter();
@@ -1034,7 +1024,6 @@ if (bridgeConfig) {
   });
   roomStore.getState().db.connectors.registerBridge(bridge);
 }
-syncConnectionsToDb(roomStore);
 
 function getAiSettingsTomlPayload(state: RoomState) {
   const currentSession = state.ai.getCurrentSession();
