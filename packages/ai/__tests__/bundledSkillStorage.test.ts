@@ -64,6 +64,7 @@ describe('loadSkillDirectories', () => {
         'nested-guide',
       ),
       './skills/chart-guide/nested/notes.md': '# Notes',
+      './skills/chart-guide/nested/skill.yaml': 'id: stale-manifest',
       './skills/README.md': 'not part of any skill',
     });
 
@@ -102,6 +103,27 @@ describe('BundledSkillStorage', () => {
       ref,
       manifest: skills[0]!.manifest,
       instructions: skills[0]!.instructions,
+      extraFiles: [{relativePath: 'references/charts.md', content: '# Charts'}],
+    });
+  });
+
+  it('isolates stored skills from caller mutations', async () => {
+    const input = structuredClone(skills);
+    const storage = new BundledSkillStorage(root, input);
+    const ref = {rootId: 'app:test', id: 'chart-guide'};
+
+    input[0]!.manifest.id = 'renamed';
+    input[0]!.extraFiles![0]!.content = 'changed input';
+    const read = await storage.readSkill(ref);
+    read.manifest.description = 'changed output';
+    read.extraFiles[0]!.content = 'changed output';
+    (await storage.listSkills())[0]!.manifest.name = 'changed listing';
+
+    await expect(storage.listSkills()).resolves.toEqual([
+      {ref, manifest: skills[0]!.manifest},
+    ]);
+    await expect(storage.readSkill(ref)).resolves.toMatchObject({
+      manifest: skills[0]!.manifest,
       extraFiles: [{relativePath: 'references/charts.md', content: '# Charts'}],
     });
   });

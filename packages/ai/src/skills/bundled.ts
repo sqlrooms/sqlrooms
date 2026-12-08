@@ -121,7 +121,11 @@ export function loadSkillDirectories(
     if (dir === undefined || !skill) continue;
     const relativePath = path.slice(dir.length);
     if (relativePath === 'SKILL.md') skill.markdown = content;
-    else skill.extraFiles.push({relativePath, content});
+    // The manifest comes from SKILL.md frontmatter; `SkillRecord.extraFiles`
+    // must never carry a second, possibly conflicting `skill.yaml`.
+    else if (relativePath !== 'skill.yaml') {
+      skill.extraFiles.push({relativePath, content});
+    }
   }
 
   return [...skills.values()].map(({markdown, extraFiles}) => ({
@@ -155,7 +159,8 @@ export class BundledSkillStorage implements SkillStorage {
           {rootId: root.id, extras: {id: skill.manifest.id}},
         );
       }
-      byId.set(skill.manifest.id, skill);
+      // Copy so callers cannot change a read-only skill (or its id key) later.
+      byId.set(skill.manifest.id, structuredClone(skill));
     }
     this.skills = byId;
   }
@@ -168,7 +173,7 @@ export class BundledSkillStorage implements SkillStorage {
     if (rootId !== undefined && rootId !== this.root.id) return [];
     return [...this.skills.values()].map((skill) => ({
       ref: {rootId: this.root.id, id: skill.manifest.id},
-      manifest: skill.manifest,
+      manifest: {...skill.manifest},
     }));
   }
 
@@ -183,9 +188,9 @@ export class BundledSkillStorage implements SkillStorage {
     }
     return {
       ref: {rootId: this.root.id, id: ref.id},
-      manifest: skill.manifest,
+      manifest: {...skill.manifest},
       instructions: skill.instructions,
-      extraFiles: skill.extraFiles ?? [],
+      extraFiles: (skill.extraFiles ?? []).map((file) => ({...file})),
     };
   }
 
