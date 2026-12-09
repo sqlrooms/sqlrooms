@@ -12,6 +12,8 @@ npm install @sqlrooms/room-store
 ## What this package provides
 
 - `createRoomStore()` and `createRoomStoreCreator()`
+- a store without React: `createVanillaRoomStore()`, from the React-free
+  `@sqlrooms/room-store/core` entry (see [Without React](#without-react))
 - base lifecycle slice: `createBaseRoomSlice()`
 - generic slice helper: `createSlice()`
 - React context/hooks: `RoomStateProvider`, `useBaseRoomStore`, `useRoomStoreApi`
@@ -102,6 +104,57 @@ export function incrementLater() {
   }, 500);
 }
 ```
+
+## Without React
+
+The package has two entry points:
+
+| Import                      | Contains                                                                                                                                         | Pulls React |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| `@sqlrooms/room-store`      | Everything in `/core`, plus `createRoomStore()`, `createRoomStoreCreator()` and the React context/hooks                                          | Yes         |
+| `@sqlrooms/room-store/core` | The base and generic slices, `createVanillaRoomStore()`, the command slice and adapters, persistence, and the `@sqlrooms/room-config` re-exports | No          |
+
+Use `@sqlrooms/room-store/core` in hosts that do not render React, such as a
+Vue app, a worker or a Node tool. `createRoomStore()` returns a `useRoomStore`
+hook, so it stays in the root; create the store with `createVanillaRoomStore()`
+instead. It returns the same store `createRoomStore()` returns as `roomStore`
+(DevTools opt-in, dev HMR reuse, room initialization on the client), without
+the hook:
+
+```ts
+import {
+  BaseRoomStoreState,
+  createBaseRoomSlice,
+  createVanillaRoomStore,
+} from '@sqlrooms/room-store/core';
+
+type RoomState = BaseRoomStoreState & CounterSliceState;
+
+const roomStore = createVanillaRoomStore<RoomState>((set, get, store) => ({
+  ...createBaseRoomSlice()(set, get, store),
+  ...createCounterSlice()(set, get, store),
+}));
+
+const unsubscribe = roomStore.subscribe((state) => {
+  render(state.counter.value);
+});
+roomStore.getState().counter.increment();
+```
+
+Notes:
+
+- `react` is an optional peer dependency, so it is not installed for apps that
+  only import `/core`. Install it when you use the root entry.
+- Some command types, such as `RoomCommandInputComponent`, are typed with
+  React's `ComponentType`. TypeScript users without `@types/react` may need
+  `skipLibCheck: true`.
+- Like the root, `/core` targets bundlers and transpilers
+  (`moduleResolution: "bundler"`): its re-exports are extensionless, so native
+  Node ESM cannot load it directly yet.
+- Import from the root or from `/core`, not from files under `dist/`. Those
+  deep imports still resolve, through a `./dist/*` passthrough in the package's
+  `exports` map, but they are not public API and the passthrough will be
+  removed in a future major release.
 
 ## Guarded command invocation
 

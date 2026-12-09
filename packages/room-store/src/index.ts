@@ -28,6 +28,8 @@ export type {
   SliceFunctions,
   UseRoomStore,
 } from './BaseRoomStore';
+export {createVanillaRoomStore} from './RoomStoreCore';
+export type {CreateRoomStoreOptions} from './RoomStoreCore';
 
 export type {StateCreator, StoreApi} from 'zustand';
 export {
