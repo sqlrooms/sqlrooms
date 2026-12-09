@@ -1,5 +1,5 @@
 import {BaseRoomStoreState, useBaseRoomStore} from '@sqlrooms/room-store';
-import type {DuckDbSliceState} from './DuckDbSlice';
+import type {DuckDbSliceState} from './DuckDbSliceCore';
 
 /**
  * @internal

@@ -51,7 +51,7 @@ export {
   defaultLoadTableSchemasFilter,
   type CreateDuckDbSliceProps,
   type DuckDbSliceState,
-} from './DuckDbSlice';
+} from './DuckDbSliceCore';
 
 export {
   loadSchemaCatalog,
