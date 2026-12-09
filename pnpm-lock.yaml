@@ -149,6 +149,9 @@ importers:
       concurrently:
         specifier: ^9.2.1
         version: 9.2.5
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       eslint:
         specifier: ^9.36.0
         version: 9.39.5(jiti@2.7.0)(supports-color@8.1.1)
