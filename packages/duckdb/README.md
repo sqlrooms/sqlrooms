@@ -605,7 +605,9 @@ separate `@sqlrooms/duckdb-core` package, which holds the connector interface
 and the SQL helpers; both entries of `@sqlrooms/duckdb` re-export it.
 
 Use `@sqlrooms/duckdb/core` in hosts that do not render React, such as a Vue
-app, a worker or a Node tool, together with `@sqlrooms/room-store/core`:
+app, a worker or a Node tool, together with `@sqlrooms/room-store/core`. This
+example runs on a browser page: the Wasm connector starts its own Web Worker,
+which needs `window`:
 
 ```ts
 import {
@@ -633,6 +635,16 @@ const roomStore = createVanillaRoomStore<RoomState>((set, get, store) => ({
 const connector = await roomStore.getState().db.getConnector();
 const result = await connector.query('SELECT 42 AS answer');
 ```
+
+Other hosts need another connector, and bundling does not change that:
+
+- In Node, pass `createNodeDuckDbConnector()` from `@sqlrooms/duckdb-node`.
+- In a Web Worker, use a connector that does not start a worker of its own,
+  such as `createWebSocketDuckDbConnector()`.
+
+There is no `window` in either, so the room is not initialized automatically:
+run `await roomStore.getState().room.initialize()` before relying on the DuckDB
+commands (see `createVanillaRoomStore()` in `@sqlrooms/room-store`).
 
 `react` is an optional peer dependency, so it is not installed for apps that
 only import `/core`. Like the root, `/core` targets bundlers and transpilers:

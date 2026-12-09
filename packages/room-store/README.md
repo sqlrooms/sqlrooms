@@ -141,6 +141,16 @@ const unsubscribe = roomStore.subscribe((state) => {
 roomStore.getState().counter.increment();
 ```
 
+Like `createRoomStore()`, `createVanillaRoomStore()` initializes the room only
+where `window` exists. In a Web Worker or a Node tool it skips that and logs a
+warning, so run the slices' `initialize` yourself:
+
+```ts
+await roomStore.getState().room.initialize();
+```
+
+`room.initialized` is set only by the automatic path, so it stays `false` there.
+
 Notes:
 
 - `react` is an optional peer dependency, so it is not installed for apps that

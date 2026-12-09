@@ -116,6 +116,12 @@ export const createBaseSlice = createSlice;
  * initialization on the client), without the `useRoomStore` hook. Read and
  * update it with `getState`, `setState` and `subscribe`.
  *
+ * Like `createRoomStore`, it initializes the room only where `window` exists.
+ * In a Web Worker or a Node tool it skips that and logs a warning: run
+ * `await roomStore.getState().room.initialize()` yourself to run the slices'
+ * `initialize` (the DuckDB slice, for example, registers its commands there).
+ * `room.initialized` is set only by the automatic path.
+ *
  * @param stateCreator - The room's state creator, typically the base slice
  *   combined with feature slices
  * @param options - Dev HMR store key and DevTools opt-in

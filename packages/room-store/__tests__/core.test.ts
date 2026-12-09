@@ -1,4 +1,4 @@
-import {describe, expect, it} from '@jest/globals';
+import {describe, expect, it, jest} from '@jest/globals';
 import * as core from '../src/core';
 import * as root from '../src/index';
 
@@ -45,6 +45,29 @@ describe('@sqlrooms/room-store/core', () => {
       expect(roomStore.getState().room.initialized).toBe(true);
     } finally {
       delete (globalThis as any).window;
+    }
+  });
+
+  it('leaves initialization to the caller in hosts without window', async () => {
+    // Workers and Node tools have no `window`: the store is created, but the
+    // slices' `initialize` only runs when the caller runs `room.initialize()`.
+    const initialize = jest.fn(async () => {});
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const roomStore = core.createVanillaRoomStore<
+        core.BaseRoomStoreState & {feature: {initialize: () => Promise<void>}}
+      >((set, get, store) => ({
+        ...core.createBaseRoomSlice()(set, get, store),
+        feature: {initialize},
+      }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(initialize).not.toHaveBeenCalled();
+
+      await roomStore.getState().room.initialize();
+      expect(initialize).toHaveBeenCalledTimes(1);
+      expect(roomStore.getState().room.initialized).toBe(false);
+    } finally {
+      warn.mockRestore();
     }
   });
 });
