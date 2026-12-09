@@ -99,6 +99,30 @@ try {
   - `toDecimalNumber`
   - `fromDecimalString`
 
+## Without React
+
+The package has two entry points:
+
+| Import                 | Contains                                                                                    | Pulls React |
+| ---------------------- | ------------------------------------------------------------------------------------------- | ----------- |
+| `@sqlrooms/utils`      | Everything in `/core`, plus `renderComponentToString()` and `renderComponentToDomElement()` | Yes         |
+| `@sqlrooms/utils/core` | Every other helper                                                                          | No          |
+
+Use `@sqlrooms/utils/core` in hosts that do not render React, such as a Vue
+app, a worker or a Node tool:
+
+```ts
+import {formatBytes, safeJsonParse} from '@sqlrooms/utils/core';
+```
+
+`react` and `react-dom` are optional peer dependencies, so they are not
+installed for apps that only import `/core`. Like the root, `/core` targets
+bundlers and transpilers: its re-exports are extensionless, so native Node ESM
+cannot load it directly yet. Import from the root or from `/core`, not from
+files under `dist/`: those deep imports still resolve through a `./dist/*`
+passthrough in the package's `exports` map, but they are not public API and the
+passthrough will be removed in a future major release.
+
 ## Tailwind CSS
 
 Import this package’s source entry in your app’s main CSS, alongside the SQLRooms
