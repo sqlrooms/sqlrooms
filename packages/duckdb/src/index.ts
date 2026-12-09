@@ -7,7 +7,7 @@
 // unless they need React.
 export * from './core';
 
-export {useStoreWithDuckDb} from './useStoreWithDuckDb';
+export {useStoreWithDuckDb} from './DuckDbSlice';
 
 export {useExportToCsv, type UseExportToCsvReturn} from './use-export-to-csv';
 

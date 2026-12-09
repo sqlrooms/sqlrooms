@@ -5,7 +5,7 @@ import {
   defaultLoadSchemaCatalogFilter,
   DuckDbSliceState,
   type CreateDuckDbSliceProps,
-} from '../src/DuckDbSliceCore';
+} from '../src/DuckDbSlice';
 import {createBaseRoomSlice, BaseRoomStoreState} from '@sqlrooms/room-store';
 import * as arrow from 'apache-arrow';
 import {

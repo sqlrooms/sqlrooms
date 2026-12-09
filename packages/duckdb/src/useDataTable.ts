@@ -1,5 +1,5 @@
 import type {DataTable, QualifiedTableName} from '@sqlrooms/duckdb-core';
-import {useStoreWithDuckDb} from './useStoreWithDuckDb';
+import {useStoreWithDuckDb} from './DuckDbSlice';
 
 /**
  * Resolves a table reference against the DuckDB table schema cache.

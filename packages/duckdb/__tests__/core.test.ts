@@ -1,4 +1,5 @@
 import * as core from '../src/core';
+import * as duckDbSlice from '../src/DuckDbSlice';
 import * as root from '../src/index';
 
 /**
@@ -27,5 +28,18 @@ describe('@sqlrooms/duckdb/core', () => {
     for (const name of Object.keys(core) as (keyof typeof core)[]) {
       expect(core[name]).toBe(root[name]);
     }
+  });
+
+  it('keeps DuckDbSlice exporting what it exported before', () => {
+    // Deep imports of `@sqlrooms/duckdb/dist/DuckDbSlice.js` go through the
+    // `./dist/*` passthrough, so the module must keep its exports, hook included.
+    expect(Object.keys(duckDbSlice).sort()).toEqual([
+      'createDefaultLoadTableSchemasFilter',
+      'createDuckDbSlice',
+      'defaultLoadSchemaCatalogFilter',
+      'defaultLoadTableSchemasFilter',
+      'useStoreWithDuckDb',
+    ]);
+    expect(duckDbSlice.useStoreWithDuckDb).toBe(root.useStoreWithDuckDb);
   });
 });

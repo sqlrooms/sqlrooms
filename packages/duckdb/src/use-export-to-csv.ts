@@ -1,5 +1,5 @@
 import * as arrow from 'apache-arrow';
-import {useStoreWithDuckDb} from './useStoreWithDuckDb';
+import {useStoreWithDuckDb} from './DuckDbSlice';
 
 export interface UseExportToCsvReturn {
   exportToCsv: (
