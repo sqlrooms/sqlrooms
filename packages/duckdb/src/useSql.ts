@@ -2,7 +2,7 @@ import {createTypedRowAccessor, TypedRowAccessor} from '@sqlrooms/duckdb-core';
 import * as arrow from 'apache-arrow';
 import {useEffect, useState} from 'react';
 import {z} from 'zod';
-import {useStoreWithDuckDb} from './DuckDbSlice';
+import {useStoreWithDuckDb} from './useStoreWithDuckDb';
 
 /**
  * A wrapper interface that exposes the underlying Arrow table,

@@ -5,6 +5,7 @@ A powerful wrapper around DuckDB-WASM that provides React hooks and utilities fo
 ### React Integration & Type Safety
 
 - **React Hooks**: Seamless integration with React applications via `useSql` and `useDataTable`
+- **React-free entry**: The slice, connectors and helpers without React, from `@sqlrooms/duckdb/core` ([learn more](#without-react))
 - **Runtime Validation**: Optional Zod schema validation for query results with type transformations
 - **Typed Row Accessors**: Type-safe row access with validation and multiple iteration methods
 
@@ -589,6 +590,57 @@ function AdvancedOperations() {
 ```
 
 For more information, visit the SQLRooms documentation.
+
+## Without React
+
+The package has two entry points:
+
+| Import                  | Contains                                                                                                                                                      | Pulls React |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `@sqlrooms/duckdb`      | Everything in `/core`, plus the React hooks (`useSql`, `useDuckDbQuery`, `useDuckDb`, `useDataTable`, `useExportToCsv`, `useCopyAsTsv`, `useStoreWithDuckDb`) | Yes         |
+| `@sqlrooms/duckdb/core` | `createDuckDbSlice()`, the connectors, `loadSchemaCatalog()`, and the `@sqlrooms/duckdb-core` re-exports                                                      | No          |
+
+`@sqlrooms/duckdb/core` is this package's React-free entry point. It is not the
+separate `@sqlrooms/duckdb-core` package, which holds the connector interface
+and the SQL helpers; both entries of `@sqlrooms/duckdb` re-export it.
+
+Use `@sqlrooms/duckdb/core` in hosts that do not render React, such as a Vue
+app, a worker or a Node tool, together with `@sqlrooms/room-store/core`:
+
+```ts
+import {
+  BaseRoomStoreState,
+  createBaseRoomSlice,
+  createVanillaRoomStore,
+} from '@sqlrooms/room-store/core';
+import {
+  createDuckDbSlice,
+  createWasmDuckDbConnector,
+  DuckDbSliceState,
+} from '@sqlrooms/duckdb/core';
+
+type RoomState = BaseRoomStoreState & DuckDbSliceState;
+
+const roomStore = createVanillaRoomStore<RoomState>((set, get, store) => ({
+  ...createBaseRoomSlice()(set, get, store),
+  ...createDuckDbSlice({connector: createWasmDuckDbConnector()})(
+    set,
+    get,
+    store,
+  ),
+}));
+
+const connector = await roomStore.getState().db.getConnector();
+const result = await connector.query('SELECT 42 AS answer');
+```
+
+`react` is an optional peer dependency, so it is not installed for apps that
+only import `/core`. Like the root, `/core` targets bundlers and transpilers:
+its re-exports are extensionless, so native Node ESM cannot load it directly
+yet. Import from the root or from `/core`, not from files under `dist/`: those
+deep imports still resolve through a `./dist/*` passthrough in the package's
+`exports` map, but they are not public API and the passthrough will be removed
+in a future major release.
 
 ## Tailwind CSS
 

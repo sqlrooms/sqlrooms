@@ -31,13 +31,13 @@ export {
 
 export {
   createDuckDbSlice,
-  useStoreWithDuckDb,
   createDefaultLoadTableSchemasFilter,
   defaultLoadSchemaCatalogFilter,
   defaultLoadTableSchemasFilter,
   type CreateDuckDbSliceProps,
   type DuckDbSliceState,
 } from './DuckDbSlice';
+export {useStoreWithDuckDb} from './useStoreWithDuckDb';
 
 export {
   loadSchemaCatalog,
