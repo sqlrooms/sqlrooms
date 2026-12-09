@@ -24,7 +24,11 @@
     },
     "./package.json": "./package.json",
     "./tailwind.css": "./tailwind.css",
-    "./dist/*": "./dist/*"
+    "./dist": "./dist/index.js",
+    "./dist/*.js": "./dist/*.js",
+    "./dist/*.d.ts": "./dist/*.d.ts",
+    "./dist/*.map": "./dist/*.map",
+    "./dist/*": "./dist/*.js"
   },
   "main": "dist/index.js",
   "module": "dist/index.js",

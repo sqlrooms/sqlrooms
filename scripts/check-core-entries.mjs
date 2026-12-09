@@ -109,13 +109,31 @@ for (const directory of PACKAGES) {
         path.join(base, file),
       );
     }
+    // Before the exports map, bundlers and CommonJS also resolved these
+    // without the `.js` extension, and `dist` as a directory.
     const dist = path.join(base, 'dist');
+    const deepImports = [[`${name}/dist`, path.join(dist, 'index.js')]];
     for (const file of await listBuiltFiles(dist)) {
-      assert.equal(
-        resolveFromPackage(base, `${name}/dist/${file}`),
-        path.join(dist, file),
-        `${name}/dist/${file} must keep resolving`,
-      );
+      deepImports.push([`${name}/dist/${file}`, path.join(dist, file)]);
+      if (file.endsWith('.js')) {
+        deepImports.push([
+          `${name}/dist/${file.slice(0, -'.js'.length)}`,
+          path.join(dist, file),
+        ]);
+      }
+    }
+    for (const [specifier, file] of deepImports) {
+      let resolved;
+      try {
+        resolved = resolveFromPackage(base, specifier);
+      } catch {
+        // Reported below.
+      }
+      if (resolved !== file) {
+        throw new Error(
+          `${specifier} must keep resolving to ${path.relative(base, file)}`,
+        );
+      }
     }
 
     const core = resolveFromPackage(base, `${name}/core`);
