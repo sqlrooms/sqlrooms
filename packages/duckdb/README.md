@@ -649,7 +649,8 @@ commands (see `createVanillaRoomStore()` in `@sqlrooms/room-store`).
 `react` is an optional peer dependency, so it is not installed for apps that
 only import `/core`. Like the root, `/core` targets bundlers and transpilers:
 its re-exports are extensionless, so native Node ESM cannot load it directly
-yet. Import from the root or from `/core`, not from files under `dist/`: those
+yet. TypeScript projects on `moduleResolution: "node"`, which ignores `exports`
+maps, find its types through a `typesVersions` entry. Import from the root or from `/core`, not from files under `dist/`: those
 deep imports still resolve through a `./dist/*` passthrough in the package's
 `exports` map, but they are not public API and the passthrough will be removed
 in a future major release.

@@ -15,16 +15,21 @@
  * 3. resolves the root, `/core`, `/package.json`, `/tailwind.css` and every
  *    built `dist/` file through the package's own `exports` map, so the
  *    `./dist/*` passthrough that keeps today's deep imports working cannot be
- *    dropped by accident.
+ *    dropped by accident;
+ * 4. resolves the types of the root, `/core` and every built `dist/` module the
+ *    way TypeScript does with `moduleResolution: "node"` (node10), which
+ *    ignores `exports` maps, from a consumer that installed the package.
  *
  * Run after `pnpm build`.
  */
 import assert from 'node:assert/strict';
-import {readdir} from 'node:fs/promises';
+import {mkdir, mkdtemp, readdir, rm, symlink} from 'node:fs/promises';
 import {createRequire} from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
+import ts from 'typescript';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const PACKAGES = ['room-store', 'duckdb', 'utils'];
@@ -79,6 +84,40 @@ async function findReactChain(entry) {
   return undefined;
 }
 
+/**
+ * Creates a consumer directory whose `node_modules/@sqlrooms` links each
+ * package, as an install would. Returns a file inside it to resolve from.
+ */
+async function createConsumer() {
+  const consumer = await mkdtemp(path.join(os.tmpdir(), 'sqlrooms-core-'));
+  const scope = path.join(consumer, 'node_modules', '@sqlrooms');
+  await mkdir(scope, {recursive: true});
+  for (const directory of PACKAGES) {
+    await symlink(
+      path.join(root, 'packages', directory),
+      path.join(scope, directory),
+      'dir',
+    );
+  }
+  return {
+    from: path.join(consumer, 'index.ts'),
+    dispose: () => rm(consumer, {recursive: true}),
+  };
+}
+
+/**
+ * Resolves the types of `specifier` from `from` the way TypeScript does with
+ * `moduleResolution: "node"` (node10).
+ */
+function resolveTypesNode10(specifier, from) {
+  return ts.resolveModuleName(
+    specifier,
+    from,
+    {moduleResolution: ts.ModuleResolutionKind.Node10},
+    ts.sys,
+  ).resolvedModule?.resolvedFileName;
+}
+
 async function listBuiltFiles(dist) {
   const files = await readdir(dist, {recursive: true, withFileTypes: true});
   return files
@@ -91,6 +130,7 @@ async function listBuiltFiles(dist) {
     );
 }
 
+const consumer = await createConsumer();
 const failures = [];
 for (const directory of PACKAGES) {
   const base = path.join(root, 'packages', directory);
@@ -136,6 +176,28 @@ for (const directory of PACKAGES) {
       }
     }
 
+    // TypeScript with `moduleResolution: "node"` reads `types` and
+    // `typesVersions`, not `exports`.
+    const typeImports = [
+      [name, path.join(dist, 'index.d.ts')],
+      [`${name}/core`, path.join(dist, 'core.d.ts')],
+    ];
+    for (const file of await listBuiltFiles(dist)) {
+      if (file.endsWith('.d.ts')) {
+        typeImports.push([
+          `${name}/dist/${file.slice(0, -'.d.ts'.length)}`,
+          path.join(dist, file),
+        ]);
+      }
+    }
+    for (const [specifier, file] of typeImports) {
+      if (resolveTypesNode10(specifier, consumer.from) !== file) {
+        throw new Error(
+          `${specifier} must resolve to ${path.relative(base, file)} with moduleResolution "node"`,
+        );
+      }
+    }
+
     const core = resolveFromPackage(base, `${name}/core`);
     const coreChain = await findReactChain(core);
     if (coreChain) {
@@ -158,6 +220,8 @@ for (const directory of PACKAGES) {
     console.error(`✗ ${error.message}`);
   }
 }
+
+await consumer.dispose();
 
 if (failures.length > 0) {
   process.exitCode = 1;
