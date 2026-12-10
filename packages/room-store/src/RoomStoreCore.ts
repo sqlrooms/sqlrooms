@@ -121,7 +121,7 @@ export const createBaseSlice = createSlice;
  * Without one, nothing keeps it, so dropping it releases it.
  *
  * Like `createRoomStore`, it initializes the room only where `window` exists.
- * In a Web Worker or a Node tool it skips that and logs a warning: run
+ * In a Web Worker or a Node tool it skips that: run
  * `await roomStore.getState().room.initialize()` yourself to run the slices'
  * `initialize` (the DuckDB slice, for example, registers its commands there).
  * `room.initialized` is set only by the automatic path.
@@ -165,7 +165,8 @@ export function createRoomStoreFactory<
      * Set by {@link createVanillaRoomStore}, which builds a new factory on
      * every call. Its stores get no automatic dev HMR key: no later call could
      * reuse one, so registering it would keep the store alive for the life of
-     * the page. Only an explicit `storeKey` registers it.
+     * the page. Only an explicit `storeKey` registers it. Its documented hosts
+     * include workers and Node, so it also skips the client-only warning.
      */
     vanilla?: boolean;
   } = {},
@@ -261,7 +262,7 @@ export function createRoomStoreFactory<
           store.getState().room.captureException(error);
         }
       })();
-    } else {
+    } else if (!vanilla) {
       console.warn(
         'Skipping room store initialization. The room store should only be used on the client.',
       );

@@ -66,6 +66,24 @@ describe('@sqlrooms/room-store/core', () => {
       await roomStore.getState().room.initialize();
       expect(initialize).toHaveBeenCalledTimes(1);
       expect(roomStore.getState().room.initialized).toBe(false);
+      // That is the documented use here, not a mistake to warn about.
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('still warns when the React store is created without window', () => {
+    // `createRoomStore` feeds React components, so running it on a server
+    // (during SSR, say) is more likely a mistake.
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      root
+        .createRoomStoreCreator<core.BaseRoomStoreState>()(
+          core.createBaseRoomSlice,
+        )
+        .createRoomStore();
+      expect(warn).toHaveBeenCalledTimes(1);
     } finally {
       warn.mockRestore();
     }
