@@ -56,6 +56,9 @@ jobs:
       - name: Build packages
         run: pnpm build
 
+      - name: Check React-free /core entry points
+        run: pnpm check:core-entries
+
       - name: Verify Tailwind sources in a pnpm consumer
         run: |
           pnpm dlx playwright@1.62.1 install --with-deps chromium

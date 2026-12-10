@@ -14,7 +14,7 @@ import {
   StandardLoadOptions,
   isSpatialLoadFileOptions,
 } from '@sqlrooms/room-config';
-import {safeJsonParse} from '@sqlrooms/utils';
+import {safeJsonParse} from '@sqlrooms/utils/core';
 import * as arrow from 'apache-arrow';
 import {
   getExtensionlessFileReader,
