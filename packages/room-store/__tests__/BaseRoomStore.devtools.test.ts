@@ -3,6 +3,8 @@ import type {StoreApi} from 'zustand';
 import type {BaseRoomStoreState} from '../src/BaseRoomStore';
 
 type DevHmr = {
+  /** The registry, so tests can see what development keeps alive. */
+  stores: Map<string, StoreApi<any>>;
   nextId: () => string;
   get: (id: string) => StoreApi<any> | undefined;
   set: (id: string, store: StoreApi<any>) => Map<string, StoreApi<any>>;
@@ -13,6 +15,7 @@ function createDevHmr(): DevHmr {
   const stores = new Map<string, StoreApi<any>>();
   let nextId = 0;
   return {
+    stores,
     nextId: () => `store_${nextId++}`,
     get: (id) => stores.get(id),
     set: (id, store) => stores.set(id, store),
@@ -20,19 +23,22 @@ function createDevHmr(): DevHmr {
   };
 }
 
-async function loadBaseRoomStore({
-  isDev,
-  devHmr,
-}: {
-  isDev: boolean;
-  devHmr: DevHmr | null;
-}) {
+function mockHmr({isDev, devHmr}: {isDev: boolean; devHmr: DevHmr | null}) {
   jest.resetModules();
   jest.unstable_mockModule('../src/hmr', () => ({
     IS_DEV: isDev,
     DEV_HMR: devHmr,
   }));
+}
+
+async function loadBaseRoomStore(hmr: {isDev: boolean; devHmr: DevHmr | null}) {
+  mockHmr(hmr);
   return import('../src/BaseRoomStore');
+}
+
+async function loadRoomStoreCore(hmr: {isDev: boolean; devHmr: DevHmr | null}) {
+  mockHmr(hmr);
+  return import('../src/RoomStoreCore');
 }
 
 function installDevtoolsExtension() {
@@ -127,5 +133,58 @@ describe('createRoomStoreCreator DevTools integration', () => {
     creator.createRoomStore({storeKey: 'project-a'});
 
     expect(connect).not.toHaveBeenCalled();
+  });
+});
+
+describe('dev HMR registry', () => {
+  it('registers a creator store under an automatic key', async () => {
+    (globalThis as any).window = {};
+    const devHmr = createDevHmr();
+    const {createBaseRoomSlice, createRoomStoreCreator} =
+      await loadBaseRoomStore({isDev: true, devHmr});
+    const creator =
+      createRoomStoreCreator<BaseRoomStoreState>()(createBaseRoomSlice);
+
+    const store = creator.createRoomStore();
+
+    expect([...devHmr.stores.values()]).toEqual([store]);
+  });
+
+  it('does not keep vanilla stores created without a storeKey', async () => {
+    // Each call is its own store, and no later call can reuse it, so keeping
+    // it would hold its connector and data for the life of the page.
+    (globalThis as any).window = {};
+    const devHmr = createDevHmr();
+    const {createBaseRoomSlice, createVanillaRoomStore} =
+      await loadRoomStoreCore({isDev: true, devHmr});
+
+    const first = createVanillaRoomStore<BaseRoomStoreState>(
+      createBaseRoomSlice(),
+    );
+    const second = createVanillaRoomStore<BaseRoomStoreState>(
+      createBaseRoomSlice(),
+    );
+
+    expect(second).not.toBe(first);
+    expect(devHmr.stores.size).toBe(0);
+  });
+
+  it('reuses a vanilla store by its storeKey', async () => {
+    (globalThis as any).window = {};
+    const devHmr = createDevHmr();
+    const {createBaseRoomSlice, createVanillaRoomStore} =
+      await loadRoomStoreCore({isDev: true, devHmr});
+
+    const first = createVanillaRoomStore<BaseRoomStoreState>(
+      createBaseRoomSlice(),
+      {storeKey: 'project-a'},
+    );
+    const reused = createVanillaRoomStore<BaseRoomStoreState>(
+      createBaseRoomSlice(),
+      {storeKey: 'project-a'},
+    );
+
+    expect(reused).toBe(first);
+    expect([...devHmr.stores.keys()]).toEqual(['project-a']);
   });
 });

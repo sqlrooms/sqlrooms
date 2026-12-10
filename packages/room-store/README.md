@@ -118,8 +118,10 @@ Use `@sqlrooms/room-store/core` in hosts that do not render React, such as a
 Vue app, a worker or a Node tool. `createRoomStore()` returns a `useRoomStore`
 hook, so it stays in the root; create the store with `createVanillaRoomStore()`
 instead. It returns the same store `createRoomStore()` returns as `roomStore`
-(DevTools opt-in, dev HMR reuse, room initialization on the client), without
-the hook:
+(DevTools opt-in, room initialization on the client), without the hook. Each
+call builds a new store; in development it is kept for HMR reuse only when you
+pass a `storeKey`, so a store created per component mount is released when
+you drop it:
 
 ```ts
 import {

@@ -112,9 +112,13 @@ export const createBaseSlice = createSlice;
 
 /**
  * Create a room store without React: the same store `createRoomStore` returns
- * as `roomStore` (Redux DevTools opt-in, dev HMR reuse, and room
- * initialization on the client), without the `useRoomStore` hook. Read and
- * update it with `getState`, `setState` and `subscribe`.
+ * as `roomStore` (Redux DevTools opt-in and room initialization on the
+ * client), without the `useRoomStore` hook. Read and update it with
+ * `getState`, `setState` and `subscribe`.
+ *
+ * Each call builds a new store. In development it is kept for HMR reuse only
+ * when you pass a `storeKey`: a later call with the same key returns it.
+ * Without one, nothing keeps it, so dropping it releases it.
  *
  * Like `createRoomStore`, it initializes the room only where `window` exists.
  * In a Web Worker or a Node tool it skips that and logs a warning: run
@@ -124,7 +128,7 @@ export const createBaseSlice = createSlice;
  *
  * @param stateCreator - The room's state creator, typically the base slice
  *   combined with feature slices
- * @param options - Dev HMR store key and DevTools opt-in
+ * @param options - DevTools opt-in, and a `storeKey` for dev HMR reuse
  * @returns The room store
  *
  * @example
@@ -140,6 +144,7 @@ export function createVanillaRoomStore<RS extends BaseRoomStoreState>(
 ): StoreApi<RS> {
   const {createRoomStore} = createRoomStoreFactory<RS, () => StateCreator<RS>>(
     () => stateCreator,
+    {vanilla: true},
   );
   return createRoomStore(options);
 }
@@ -153,11 +158,22 @@ export function createRoomStoreFactory<
   TFactory extends (...args: any[]) => StateCreator<RS>,
 >(
   stateCreatorFactory: TFactory,
+  {
+    vanilla = false,
+  }: {
+    /**
+     * Set by {@link createVanillaRoomStore}, which builds a new factory on
+     * every call. Its stores get no automatic dev HMR key: no later call could
+     * reuse one, so registering it would keep the store alive for the life of
+     * the page. Only an explicit `storeKey` registers it.
+     */
+    vanilla?: boolean;
+  } = {},
 ): {
   createRoomStore: (...args: CreateRoomStoreArgs<TFactory>) => StoreApi<RS>;
   getRoomStore: () => StoreApi<RS> | undefined;
 } {
-  const defaultStoreKey = DEV_HMR?.nextId();
+  const defaultStoreKey = vanilla ? undefined : DEV_HMR?.nextId();
   let store: StoreApi<RS> | undefined;
   let currentStoreKey: string | undefined = defaultStoreKey;
 
