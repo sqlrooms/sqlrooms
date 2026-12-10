@@ -28,7 +28,7 @@ import * as arrow from 'apache-arrow';
 import deepEquals from 'fast-deep-equal';
 import {produce} from 'immer';
 import {z} from 'zod';
-import {StateCreator} from 'zustand';
+import type {StateCreator} from 'zustand/vanilla';
 import {
   createWasmDuckDbConnector,
   isWasmDuckDbConnector,

@@ -1,4 +1,4 @@
-import {StoreApi} from 'zustand';
+import type {StoreApi} from 'zustand/vanilla';
 
 /**
  * Store API retained by the development HMR registry.

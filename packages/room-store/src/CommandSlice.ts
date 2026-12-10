@@ -1,7 +1,7 @@
 import {produce} from 'immer';
 import type {ComponentType} from 'react';
 import {z, ZodType} from 'zod';
-import {StoreApi} from 'zustand';
+import type {StoreApi} from 'zustand/vanilla';
 import {BaseRoomStoreState, createSlice, StateCreator} from './RoomStoreCore';
 import type {RoomCommandPortableSchema} from './RoomCommandPortableSchema';
 import {toPortableSchema} from './toPortableSchema';

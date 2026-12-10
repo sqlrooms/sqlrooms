@@ -1,4 +1,4 @@
-import {StoreApi} from 'zustand';
+import type {StoreApi} from 'zustand/vanilla';
 import {BaseRoomStoreState} from './RoomStoreCore';
 import {
   hasCommandSliceState,
