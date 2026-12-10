@@ -119,9 +119,10 @@ Vue app, a worker or a Node tool. `createRoomStore()` returns a `useRoomStore`
 hook, so it stays in the root; create the store with `createVanillaRoomStore()`
 instead. It returns the same store `createRoomStore()` returns as `roomStore`
 (DevTools opt-in, room initialization on the client), without the hook. Each
-call builds a new store; in development it is kept for HMR reuse only when you
-pass a `storeKey`, so a store created per component mount is released when
-you drop it:
+call builds a new store. In development it is kept for HMR reuse only when you
+pass a `storeKey`, and a later call with the same key returns it, so do not
+pass a new key on every mount. DevTools shows a store without a key as
+`RoomStore`:
 
 ```ts
 import {
@@ -152,6 +153,15 @@ await roomStore.getState().room.initialize();
 ```
 
 `room.initialized` is set only by the automatic path, so it stays `false` there.
+
+When you are done with a store, for example when a component unmounts, run
+`room.destroy()` before dropping it. The slices release what they hold there:
+the DuckDB slice, for instance, shuts down its connector and the Wasm worker
+it started.
+
+```ts
+await roomStore.getState().room.destroy();
+```
 
 Notes:
 

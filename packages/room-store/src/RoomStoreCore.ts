@@ -117,8 +117,11 @@ export const createBaseSlice = createSlice;
  * `getState`, `setState` and `subscribe`.
  *
  * Each call builds a new store. In development it is kept for HMR reuse only
- * when you pass a `storeKey`: a later call with the same key returns it.
- * Without one, nothing keeps it, so dropping it releases it.
+ * when you pass a `storeKey`: a later call with the same key returns it, and
+ * DevTools names it `RoomStore:<storeKey>` (just `RoomStore` without a key).
+ * Run `await roomStore.getState().room.destroy()` before dropping a store, so
+ * its slices release what they hold (the DuckDB slice shuts down its
+ * connector).
  *
  * Like `createRoomStore`, it initializes the room only where `window` exists.
  * In a Web Worker or a Node tool it skips that: run
