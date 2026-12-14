@@ -1,5 +1,17 @@
-import {afterAll, beforeAll, describe, expect, jest, test} from '@jest/globals';
-import type {DuckDbConnector} from '@sqlrooms/duckdb';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  jest,
+  test,
+} from '@jest/globals';
+import {
+  makeQualifiedTableName,
+  type DataTable,
+  type DuckDbConnector,
+} from '@sqlrooms/duckdb';
 import {createStore} from 'zustand';
 import {
   createRoomShellSlice,
@@ -15,8 +27,12 @@ type FakeResponse = {
   until?: Promise<void>;
 };
 
-/** Minimal XMLHttpRequest stand-in: answers with `nextResponse`, records URLs. */
+/**
+ * Minimal XMLHttpRequest stand-in: answers with the response set for the URL in
+ * `responsesByUrl`, else `nextResponse`, and records URLs.
+ */
 let nextResponse: FakeResponse;
+const responsesByUrl = new Map<string, FakeResponse>();
 const requestedUrls: string[] = [];
 class FakeXhr {
   status = 0;
@@ -28,7 +44,9 @@ class FakeXhr {
   ontimeout: (() => void) | null = null;
   onprogress: (() => void) | null = null;
   private contentType: string | undefined;
+  private url = '';
   open(_method: string, url: string) {
+    this.url = url;
     requestedUrls.push(url);
   }
   setRequestHeader() {}
@@ -36,7 +54,7 @@ class FakeXhr {
     return this.contentType ?? null;
   }
   send() {
-    const res = nextResponse;
+    const res = responsesByUrl.get(this.url) ?? nextResponse;
     void (res.until ?? Promise.resolve()).then(() => {
       if (res.status === 0) {
         this.onerror?.();
@@ -167,5 +185,304 @@ describe('URL data sources', () => {
     const {roomFilesProgress, dataSourceStates} = store.getState().room;
     expect(roomFilesProgress[oldUrl]).toMatchObject({status: 'error'});
     expect(dataSourceStates.t).toEqual({status: DataSourceStatus.READY});
+  });
+});
+
+/**
+ * A store whose fake DuckDB catalog holds the tables that loads created.
+ * `refreshTableSchemas` publishes them as a new `db.tables` array, as the real
+ * one does, so the room-shell table-change subscription runs.
+ */
+function createCatalogStore() {
+  const catalog = new Set<string>();
+  const loadFile = jest.fn(async (_file: unknown, tableName: string) => {
+    catalog.add(tableName);
+  });
+  const connector = {loadFile} as unknown as DuckDbConnector;
+  const store = createStore<RoomShellSliceState>()((set, get, api) =>
+    createRoomShellSlice({connector})(set as any, get as any, api as any),
+  );
+  const toDataTable = (tableName: string): DataTable => ({
+    table: makeQualifiedTableName({table: tableName}),
+    tableName,
+    isView: false,
+    columns: [],
+  });
+  const refreshTableSchemas = async () => {
+    const tables = [...catalog].map(toDataTable);
+    store.setState((state) => ({db: {...state.db, tables}}));
+    return tables;
+  };
+  // SQL sources materialize through db.connectors.runQuery. A query waits for
+  // its entry in `sqlGates`, if any.
+  const sqlGates = new Map<string, Promise<void>>();
+  const runQuery = jest.fn(
+    async ({
+      sql,
+      materializedName,
+    }: {
+      sql: string;
+      materializedName: string;
+    }) => {
+      await sqlGates.get(sql);
+      if (sql.includes('fail')) throw new Error(`Query failed: ${sql}`);
+      catalog.add(materializedName);
+      return {relationName: materializedName};
+    },
+  );
+  store.setState((state) => ({
+    db: {
+      ...state.db,
+      getTableRowCount: async () => 1,
+      refreshTableSchemas,
+      connectors: {...state.db.connectors, runQuery},
+    } as typeof state.db,
+  }));
+  const status = (tableName: string) =>
+    store.getState().room.dataSourceStates[tableName];
+  /** Waits for un-awaited schema refreshes and status updates to settle. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  return {
+    store,
+    catalog,
+    loadFile,
+    runQuery,
+    sqlGates,
+    refreshTableSchemas,
+    status,
+    settle,
+  };
+}
+
+describe('data source status across schema refreshes', () => {
+  const urlA = 'https://example.com/a.csv';
+  const urlB = 'https://example.com/b.csv';
+  const urlOther = 'https://example.com/other.csv';
+
+  beforeEach(() => {
+    responsesByUrl.clear();
+    responsesByUrl.set(urlA, {status: 200, body: 'x'});
+    responsesByUrl.set(urlB, {status: 404});
+    responsesByUrl.set(urlOther, {status: 200, body: 'x'});
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  test('a failed replacement stays failed when an unrelated table loads', async () => {
+    const {store, status, settle} = createCatalogStore();
+    const {room} = store.getState();
+    await room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+    await settle();
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+
+    // Replace t's source with one that fails; the old table t still exists.
+    await room.addDataSource({type: 'url', url: urlB, tableName: 't'});
+    await settle();
+    const failed = {
+      status: DataSourceStatus.ERROR,
+      message: 'File not found (HTTP 404).',
+    };
+    expect(status('t')).toEqual(failed);
+
+    // Loading another table changes db.tables and runs the subscription.
+    const tablesBefore = store.getState().db.tables;
+    await room.addDataSource({type: 'url', url: urlOther, tableName: 'u'});
+    await settle();
+    expect(store.getState().db.tables).not.toBe(tablesBefore);
+    expect(status('u')).toEqual({status: DataSourceStatus.READY});
+    expect(status('t')).toEqual(failed);
+    expect(store.getState().room.areDatasetsReady()).toBe(false);
+  });
+
+  test('a successful load of the failed source clears its error', async () => {
+    const {store, status, settle} = createCatalogStore();
+    const {room} = store.getState();
+    await room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+    await room.addDataSource({type: 'url', url: urlB, tableName: 't'});
+    await settle();
+    expect(status('t')?.status).toBe(DataSourceStatus.ERROR);
+
+    // The server recovers and the same source is added again.
+    responsesByUrl.set(urlB, {status: 200, body: 'x'});
+    await room.addDataSource({type: 'url', url: urlB, tableName: 't'});
+    await settle();
+
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+    expect(store.getState().room.roomFilesProgress[urlB]).toEqual({
+      status: 'done',
+    });
+    expect(store.getState().room.areDatasetsReady()).toBe(true);
+  });
+
+  test('an unfinished replacement is not marked ready by an unrelated load', async () => {
+    const {store, status, settle} = createCatalogStore();
+    const {room} = store.getState();
+    await room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+
+    let respond!: () => void;
+    responsesByUrl.set(urlB, {
+      status: 200,
+      body: 'x',
+      until: new Promise((r) => (respond = r)),
+    });
+    const replacement = room.addDataSource({
+      type: 'url',
+      url: urlB,
+      tableName: 't',
+    });
+    await room.addDataSource({type: 'url', url: urlOther, tableName: 'u'});
+    await settle();
+    expect(status('t')).toEqual({status: DataSourceStatus.PENDING});
+
+    respond();
+    await replacement;
+    await settle();
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+  });
+
+  test('an obsolete load does not mark the replacement ready', async () => {
+    const {store, status, settle} = createCatalogStore();
+    const {room} = store.getState();
+    let respond!: () => void;
+    responsesByUrl.set(urlA, {
+      status: 200,
+      body: 'x',
+      until: new Promise((r) => (respond = r)),
+    });
+    const obsolete = room.addDataSource({
+      type: 'url',
+      url: urlA,
+      tableName: 't',
+    });
+    // Replace the source while A is in flight; the replacement fails.
+    await room.addDataSource({type: 'url', url: urlB, tableName: 't'});
+    respond();
+    await obsolete;
+    await settle();
+
+    expect(status('t')).toEqual({
+      status: DataSourceStatus.ERROR,
+      message: 'File not found (HTTP 404).',
+    });
+  });
+
+  test('re-adding a source that loaded earlier loads it again', async () => {
+    const {store, loadFile, status, settle} = createCatalogStore();
+    const {room} = store.getState();
+    await room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+    await room.addDataSource({type: 'url', url: urlB, tableName: 't'});
+    await settle();
+    expect(status('t')?.status).toBe(DataSourceStatus.ERROR);
+
+    // A's earlier download finished, but t holds whatever loaded last.
+    await room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+    await settle();
+
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+    expect(loadFile).toHaveBeenCalledTimes(2);
+  });
+
+  test('a source added again while it loads is loaded once', async () => {
+    const {store, loadFile, status, settle} = createCatalogStore();
+    const {room} = store.getState();
+    let respond!: () => void;
+    responsesByUrl.set(urlA, {
+      status: 200,
+      body: 'x',
+      until: new Promise((r) => (respond = r)),
+    });
+    const first = room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+    const second = room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+    respond();
+    await Promise.all([first, second]);
+    await settle();
+
+    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+  });
+
+  test('a SQL source replaced during an earlier query is not run', async () => {
+    const {store, runQuery, sqlGates, status, settle} = createCatalogStore();
+    let release!: () => void;
+    sqlGates.set('SELECT slow', new Promise((r) => (release = r)));
+    // Two SQL sources that load in one batch, the slow one first.
+    store.setState((state) => ({
+      room: {
+        ...state.room,
+        config: {
+          ...state.room.config,
+          dataSources: [
+            {type: 'sql', sqlQuery: 'SELECT slow', tableName: 's1'},
+            {type: 'sql', sqlQuery: 'SELECT 2', tableName: 's2'},
+          ],
+        },
+      },
+    }));
+    const {room} = store.getState();
+    const batch = room.addDataSource({
+      type: 'sql',
+      sqlQuery: 'SELECT slow',
+      tableName: 's1',
+    });
+    // Replace s2 while s1's query runs; the replacement fails.
+    await room.addDataSource({type: 'url', url: urlB, tableName: 's2'});
+    release();
+    await batch;
+    await settle();
+
+    expect(runQuery.mock.calls.map(([{sql}]) => sql)).toEqual(['SELECT slow']);
+    expect(status('s1')).toEqual({status: DataSourceStatus.READY});
+    expect(status('s2')).toEqual({
+      status: DataSourceStatus.ERROR,
+      message: 'File not found (HTTP 404).',
+    });
+  });
+
+  test('a failed SQL replacement stays failed across schema refreshes', async () => {
+    const {store, status, settle} = createCatalogStore();
+    const {room} = store.getState();
+    await room.addDataSource({
+      type: 'sql',
+      sqlQuery: 'SELECT 1',
+      tableName: 's',
+    });
+    await settle();
+    expect(status('s')).toEqual({status: DataSourceStatus.READY});
+
+    await room.addDataSource({
+      type: 'sql',
+      sqlQuery: 'SELECT fail',
+      tableName: 's',
+    });
+    await settle();
+    await room.addDataSource({type: 'url', url: urlOther, tableName: 'u'});
+    await settle();
+
+    expect(status('s')).toEqual({
+      status: DataSourceStatus.ERROR,
+      message: 'Error: Query failed: SELECT fail',
+    });
+  });
+
+  test('sources whose table already exists start ready', async () => {
+    const {store, catalog, refreshTableSchemas, status} = createCatalogStore();
+    // A table persisted from an earlier session, and a source for it.
+    catalog.add('t');
+    store.setState((state) => ({
+      room: {
+        ...state.room,
+        config: {
+          ...state.room.config,
+          dataSources: [
+            {type: 'url', url: urlA, tableName: 't'},
+            {type: 'url', url: urlOther, tableName: 'missing'},
+          ],
+        },
+      },
+    }));
+
+    await refreshTableSchemas();
+
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+    expect(status('missing')).toEqual({status: DataSourceStatus.PENDING});
   });
 });

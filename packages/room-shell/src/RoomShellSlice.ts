@@ -195,14 +195,14 @@ const INIT_DB_TASK = 'init-db';
 const INIT_ROOM_TASK = 'init-room';
 const ROOM_SHELL_COMMAND_OWNER = '@sqlrooms/room-shell';
 
-/** True if `a` and `b` load the same file or URL. */
-function isSameFileOrUrlSource(
-  a: DataSource,
-  b: FileDataSource | UrlDataSource,
-): boolean {
+/** True if `a` and `b` load the same file, URL or SQL query. */
+function isSameSource(a: DataSource, b: DataSource): boolean {
   if (isUrlDataSource(a) && isUrlDataSource(b)) return a.url === b.url;
   if (isFileDataSource(a) && isFileDataSource(b)) {
     return a.fileName === b.fileName;
+  }
+  if (isSqlQueryDataSource(a) && isSqlQueryDataSource(b)) {
+    return a.sqlQuery === b.sqlQuery;
   }
   return false;
 }
@@ -309,6 +309,9 @@ export function createRoomShellSlice(
     const roomSliceState = createBaseRoomSlice({
       captureException,
     })(set, get, store);
+    // Files and URLs being downloaded or loaded into a table, so a source is
+    // loaded once at a time.
+    const loadingPaths = new Set<string>();
 
     const sliceState: RoomShellSliceState = {
       ...roomSliceState,
@@ -657,38 +660,60 @@ export function createRoomShellSlice(
 
     return sliceState;
 
+    /**
+     * Gives data sources that have no status yet one from the current tables:
+     * READY if the table exists (for example, from an earlier session), else
+     * PENDING. Loads set every later status themselves, so an older table that
+     * still exists never overrides a failed or unfinished load.
+     */
     async function updateReadyDataSources() {
       const {tables} = get().db;
-      const {dataSourceStates} = get().room;
-      const {config} = get().room;
+      const {config, dataSourceStates} = get().room;
       if (!config) {
         return;
       }
-      const {dataSources} = config;
+      const withoutStatus = config.dataSources.filter(
+        (ds) => !dataSourceStates[ds.tableName]?.status,
+      );
+      if (!withoutStatus.length) {
+        return;
+      }
       set((state) =>
         produce(state, (draft) => {
-          for (const ds of dataSources) {
-            const tableName = ds.tableName;
-            const table = tables.find((t) => t.tableName === tableName);
-            if (table) {
-              draft.room.dataSourceStates[tableName] = {
-                status: DataSourceStatus.READY,
-              };
-            } else {
-              // Prev status could be ERROR or PENDING, don't change it then
-              if (!dataSourceStates[tableName]?.status) {
-                draft.room.dataSourceStates[tableName] = {
-                  status: DataSourceStatus.PENDING,
-                };
-              }
-            }
+          for (const {tableName} of withoutStatus) {
+            draft.room.dataSourceStates[tableName] = {
+              status: tables.some((t) => t.tableName === tableName)
+                ? DataSourceStatus.READY
+                : DataSourceStatus.PENDING,
+            };
           }
         }),
       );
     }
 
+    /**
+     * Sets the status of `ds`'s table, unless the table has been given another
+     * source since `ds` started loading.
+     */
+    function setStatusIfCurrent(
+      ds: DataSource,
+      dataSourceState: DataSourceState,
+    ) {
+      const current = get().room.config.dataSources.find(
+        (d) => d.tableName === ds.tableName,
+      );
+      if (!current || !isSameSource(current, ds)) {
+        return;
+      }
+      set((state) =>
+        produce(state, (draft) => {
+          draft.room.dataSourceStates[ds.tableName] = dataSourceState;
+        }),
+      );
+    }
+
     async function maybeDownloadDataSources() {
-      const {roomFilesProgress, dataSourceStates} = get().room;
+      const {dataSourceStates} = get().room;
       const {dataSources} = get().room.config;
       const pendingDataSources = dataSources.filter(
         (ds) =>
@@ -696,15 +721,13 @@ export function createRoomShellSlice(
           dataSourceStates[ds.tableName]?.status === DataSourceStatus.PENDING,
       );
 
-      const filesToDownload = pendingDataSources.filter((ds) => {
-        if (isFileDataSource(ds)) {
-          return !roomFilesProgress[ds.fileName];
-        }
-        if (isUrlDataSource(ds)) {
-          return !roomFilesProgress[ds.url];
-        }
-        return false;
-      }) as (FileDataSource | UrlDataSource)[];
+      // A pending source is loaded again even if an earlier load of it finished
+      // or failed: it was re-added, and only a load sets its final status.
+      const filesToDownload = pendingDataSources.filter(
+        (ds) =>
+          (isFileDataSource(ds) && !loadingPaths.has(ds.fileName)) ||
+          (isUrlDataSource(ds) && !loadingPaths.has(ds.url)),
+      ) as (FileDataSource | UrlDataSource)[];
 
       if (filesToDownload.length > 0) {
         await downloadRoomFiles(filesToDownload);
@@ -734,6 +757,7 @@ export function createRoomShellSlice(
         get().room;
       filesToDownload.forEach((ds) => {
         const fileName = isFileDataSource(ds) ? ds.fileName : ds.url;
+        loadingPaths.add(fileName);
         set((state) =>
           produce(state, (draft) => {
             const info = {
@@ -809,6 +833,7 @@ export function createRoomShellSlice(
               ds.tableName,
               await db.getTableRowCount(ds.tableName),
             );
+            setStatusIfCurrent(ds, {status: DataSourceStatus.READY});
           } catch (err) {
             captureException(err);
             console.error(err);
@@ -818,22 +843,9 @@ export function createRoomShellSlice(
             // FileDataSourceCard shows this message; dataSourceStates carries
             // it to UIs that list data sources by table.
             setRoomFileProgress(fileName, {status: 'error', message});
-            // The table may have been given another source while this one was
-            // downloading; don't mark the replacement as failed.
-            const current = get().room.config.dataSources.find(
-              (d) => d.tableName === ds.tableName,
-            );
-            if (current && isSameFileOrUrlSource(current, ds)) {
-              set((state) =>
-                produce(state, (draft) => {
-                  draft.room.dataSourceStates[ds.tableName] = {
-                    status: DataSourceStatus.ERROR,
-                    message,
-                  };
-                }),
-              );
-            }
+            setStatusIfCurrent(ds, {status: DataSourceStatus.ERROR, message});
           } finally {
+            loadingPaths.delete(fileName);
             setTaskProgress(DOWNLOAD_DATA_SOURCES_TASK, undefined);
           }
         }),
@@ -855,6 +867,13 @@ export function createRoomShellSlice(
           }
         | undefined;
       for (const ds of queries) {
+        // An earlier query may have run while this source was replaced.
+        const current = get().room.config.dataSources.find(
+          (d) => d.tableName === ds.tableName,
+        );
+        if (!current || !isSameSource(current, ds)) {
+          continue;
+        }
         try {
           const {tableName, sqlQuery} = ds;
           set((state) =>
@@ -884,22 +903,12 @@ export function createRoomShellSlice(
           if (rowCount !== undefined) {
             get().db.setTableRowCount(tableName, rowCount);
           }
-          set((state) =>
-            produce(state, (draft) => {
-              draft.room.dataSourceStates[tableName] = {
-                status: DataSourceStatus.READY,
-              };
-            }),
-          );
+          setStatusIfCurrent(ds, {status: DataSourceStatus.READY});
         } catch (err) {
-          set((state) =>
-            produce(state, (draft) => {
-              draft.room.dataSourceStates[ds.tableName] = {
-                status: DataSourceStatus.ERROR,
-                message: `${err}`,
-              };
-            }),
-          );
+          setStatusIfCurrent(ds, {
+            status: DataSourceStatus.ERROR,
+            message: `${err}`,
+          });
           // TODO: Make sure the errors are shown
         }
       }
