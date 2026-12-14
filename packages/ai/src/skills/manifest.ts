@@ -18,10 +18,11 @@ export interface SkillFile {
 const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
- * Simple semver: MAJOR.MINOR.PATCH with optional pre-release / build suffix.
- * Not a full spec parser — sufficient to reject obvious malformed versions.
+ * Simple semver: MAJOR.MINOR.PATCH with an optional pre-release and an
+ * optional build suffix (e.g. `1.2.3-beta.1+build.5`). Not a full spec
+ * parser — sufficient to reject obvious malformed versions.
  */
-const SEMVER = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
 export const SkillManifestSchema = z.object({
   id: z.string().min(1).regex(KEBAB_CASE, {
