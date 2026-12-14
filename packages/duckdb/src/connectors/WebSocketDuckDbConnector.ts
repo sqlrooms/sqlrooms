@@ -10,7 +10,7 @@ import {
   StandardLoadOptions,
   isSpatialLoadFileOptions,
 } from '@sqlrooms/room-config';
-import {splitFilePath} from '@sqlrooms/utils';
+import {splitFilePath} from '@sqlrooms/utils/core';
 import * as arrow from 'apache-arrow';
 
 /**

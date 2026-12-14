@@ -10,6 +10,15 @@ When upgrading, please follow the version-specific instructions below that apply
 
 ## 0.29.0 (upcoming)
 
+### `@sqlrooms/duckdb`: resolvers must support `exports` maps
+
+`@sqlrooms/duckdb` now imports `@sqlrooms/room-store/core` and
+`@sqlrooms/utils/core`, the new React-free entry points, which exist only in
+those packages' `exports` maps. Node, current bundlers and Jest 28 or later
+resolve them; tools that ignore `exports` maps, such as webpack 4, do not.
+`@sqlrooms/ai` and `@sqlrooms/documents` already require this for their own
+subpath imports.
+
 ### Tailwind source discovery with pnpm
 
 Keep the theme preset import and add a `tailwind.css` import for each public

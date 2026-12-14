@@ -12,6 +12,8 @@ npm install @sqlrooms/room-store
 ## What this package provides
 
 - `createRoomStore()` and `createRoomStoreCreator()`
+- a store without React: `createVanillaRoomStore()`, from the React-free
+  `@sqlrooms/room-store/core` entry (see [Without React](#without-react))
 - base lifecycle slice: `createBaseRoomSlice()`
 - generic slice helper: `createSlice()`
 - React context/hooks: `RoomStateProvider`, `useBaseRoomStore`, `useRoomStoreApi`
@@ -102,6 +104,81 @@ export function incrementLater() {
   }, 500);
 }
 ```
+
+## Without React
+
+The package has two entry points:
+
+| Import                      | Contains                                                                                                                                         | Pulls React |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| `@sqlrooms/room-store`      | Everything in `/core`, plus `createRoomStore()`, `createRoomStoreCreator()` and the React context/hooks                                          | Yes         |
+| `@sqlrooms/room-store/core` | The base and generic slices, `createVanillaRoomStore()`, the command slice and adapters, persistence, and the `@sqlrooms/room-config` re-exports | No          |
+
+Use `@sqlrooms/room-store/core` in hosts that do not render React, such as a
+Vue app, a worker or a Node tool. `createRoomStore()` returns a `useRoomStore`
+hook, so it stays in the root; create the store with `createVanillaRoomStore()`
+instead. It returns the same store `createRoomStore()` returns as `roomStore`
+(DevTools opt-in, room initialization on the client), without the hook. Each
+call builds a new store. In development it is kept for HMR reuse only when you
+pass a `storeKey`, and a later call with the same key returns it, so do not
+pass a new key on every mount. DevTools shows a store without a key as
+`RoomStore`:
+
+```ts
+import {
+  BaseRoomStoreState,
+  createBaseRoomSlice,
+  createVanillaRoomStore,
+} from '@sqlrooms/room-store/core';
+
+type RoomState = BaseRoomStoreState & CounterSliceState;
+
+const roomStore = createVanillaRoomStore<RoomState>((set, get, store) => ({
+  ...createBaseRoomSlice()(set, get, store),
+  ...createCounterSlice()(set, get, store),
+}));
+
+const unsubscribe = roomStore.subscribe((state) => {
+  render(state.counter.value);
+});
+roomStore.getState().counter.increment();
+```
+
+Like `createRoomStore()`, `createVanillaRoomStore()` initializes the room only
+where `window` exists. In a Web Worker or a Node tool it skips that, so run the
+slices' `initialize` yourself:
+
+```ts
+await roomStore.getState().room.initialize();
+```
+
+`room.initialized` is set only by the automatic path, so it stays `false` there.
+
+When you are done with a store, for example when a component unmounts, run
+`room.destroy()` before dropping it. The slices release what they hold there:
+the DuckDB slice, for instance, shuts down its connector and the Wasm worker
+it started.
+
+```ts
+await roomStore.getState().room.destroy();
+```
+
+Notes:
+
+- `react` is an optional peer dependency, so it is not installed for apps that
+  only import `/core`. Install it when you use the root entry.
+- Some command types, such as `RoomCommandInputComponent`, are typed with
+  React's `ComponentType`. TypeScript users without `@types/react` may need
+  `skipLibCheck: true`.
+- Like the root, `/core` targets bundlers and transpilers
+  (`moduleResolution: "bundler"`): its re-exports are extensionless, so native
+  Node ESM cannot load it directly yet. TypeScript projects on
+  `moduleResolution: "node"`, which ignores `exports` maps, find its types
+  through a `typesVersions` entry.
+- Import from the root or from `/core`, not from files under `dist/`. Those
+  deep imports still resolve, through a `./dist/*` passthrough in the package's
+  `exports` map, but they are not public API and the passthrough will be
+  removed in a future major release.
 
 ## Guarded command invocation
 
