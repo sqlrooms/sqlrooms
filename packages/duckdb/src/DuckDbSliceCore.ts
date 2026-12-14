@@ -104,6 +104,8 @@ export const defaultLoadSchemaCatalogFilter: LoadSchemaCatalogFilterFunction = (
   }
 };
 
+const showAllCatalogEntries: LoadSchemaCatalogFilterFunction = () => true;
+
 const DropTableCommandInput = z.object({
   tableName: z.string().describe('Name of the table to drop.'),
 });
@@ -407,8 +409,11 @@ export type CreateDuckDbSliceProps = {
    * Optional catalog visibility filter for `db.schemaTrees` (the data source
    * panel). When omitted, `loadTableSchemasFilter` applies to table entries and
    * databases/schemas use {@link defaultLoadSchemaCatalogFilter}. A custom
-   * catalog filter replaces the default; build on the default it receives as
-   * the third argument to keep the default hiding. `null` disables filtering.
+   * catalog filter replaces that; its third argument is what the catalog would
+   * show without it (the table filter for table entries, the default for
+   * databases and schemas), so build on it to keep the existing hiding:
+   * `(entry, metadata, defaultFilter) => defaultFilter(entry, metadata) && ...`.
+   * `null` disables filtering.
    */
   loadSchemaCatalogFilter?:
     | ((
@@ -434,28 +439,28 @@ export function createDuckDbSlice({
       : customTableFilter &&
         ((table, metadata) =>
           customTableFilter(table, metadata, defaultLoadTableSchemasFilter));
-  const loadSchemaCatalogFilter:
-    | LoadSchemaCatalogFilterFunction
-    | null
-    | undefined =
-    customCatalogFilter &&
+  // What the catalog shows without a custom catalog filter: the table filter
+  // for table entries, the default for databases and schemas.
+  const fallbackSchemaCatalogFilter: LoadSchemaCatalogFilterFunction | null =
+    loadTableSchemasFilter &&
     ((entry, metadata) =>
-      customCatalogFilter(entry, metadata, defaultLoadSchemaCatalogFilter));
+      entry.type === 'table'
+        ? loadTableSchemasFilter(entry.table, metadata)
+        : defaultLoadSchemaCatalogFilter(entry));
+  // A custom catalog filter builds on that fallback, so adding a schema rule
+  // cannot bring back tables that the table filter hides.
+  const effectiveSchemaCatalogFilter: LoadSchemaCatalogFilterFunction | null =
+    customCatalogFilter === undefined
+      ? fallbackSchemaCatalogFilter
+      : customCatalogFilter &&
+        ((entry, metadata) =>
+          customCatalogFilter(
+            entry,
+            metadata,
+            fallbackSchemaCatalogFilter ?? showAllCatalogEntries,
+          ));
   let refreshPromise: Promise<DataTable[]> | null = null;
   let pendingSchemaRefresh = false;
-  const effectiveSchemaCatalogFilter =
-    loadSchemaCatalogFilter !== undefined
-      ? loadSchemaCatalogFilter
-      : loadTableSchemasFilter === null
-        ? null
-        : (((entry, metadata) => {
-            if (entry.type === 'table') {
-              return loadTableSchemasFilter
-                ? loadTableSchemasFilter(entry.table, metadata)
-                : true;
-            }
-            return defaultLoadSchemaCatalogFilter(entry);
-          }) satisfies LoadSchemaCatalogFilterFunction);
   return createSlice<DuckDbSliceState, BaseRoomStoreState & DuckDbSliceState>(
     (set, get, store) => {
       const parseTableReferenceParts = (

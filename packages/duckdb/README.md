@@ -111,6 +111,9 @@ createDuckDbSlice({
 Add `loadSchemaCatalogFilter` only to hide whole schemas or databases from the
 catalog, again building on its default:
 `(entry, metadata, defaultFilter) => defaultFilter(entry, metadata) && !(entry.type === 'schema' && entry.schema === 'scratch')`.
+Its default is what the catalog shows without it: your `loadTableSchemasFilter`
+for table entries, and the built-in default for databases and schemas. So
+tables hidden by the table filter stay hidden from the catalog too.
 With `@sqlrooms/room-shell`, pass these options as
 `createRoomShellSlice({createDbProps: {duckDb: {...}}})`.
 

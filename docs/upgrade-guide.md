@@ -451,6 +451,8 @@ const trees = createDbSchemaTrees(Array.from(grouped.values()));
 `loadTableSchemasFilter` and `loadSchemaCatalogFilter` on `createDuckDbSlice`
 now get the default filter as a third argument, so a custom filter can keep the
 default hiding: `(table, metadata, defaultFilter) => defaultFilter(table, metadata) && ...`.
+The catalog filter's default applies your `loadTableSchemasFilter` to table
+entries, so a catalog filter no longer needs to repeat its table rules.
 If you pass a function that has its own optional third parameter directly,
 wrap it so it only gets the first two arguments, for example
 `(table, metadata) => myFilter(table, metadata)`.

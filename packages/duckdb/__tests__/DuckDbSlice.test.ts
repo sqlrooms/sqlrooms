@@ -743,6 +743,32 @@ describe('DuckDbSlice', () => {
         }
       });
 
+      it('keeps tables hidden by the table filter when both filters are set', async () => {
+        const {
+          store: filtered,
+          tableNames,
+          tree,
+        } = await refreshWithTables({
+          loadTableSchemasFilter: (table, metadata, defaultFilter) =>
+            defaultFilter(table, metadata) &&
+            !table.table.startsWith('staging_'),
+          loadSchemaCatalogFilter: (entry, metadata, defaultFilter) =>
+            defaultFilter(entry, metadata) &&
+            !(entry.type === 'schema' && entry.schema === 'scratch'),
+        });
+        try {
+          expect(tableNames).toEqual(['notes', 'visible']);
+          // The catalog default applies the app's table filter, not only the
+          // built-in one, so staging_* stays out of the tree.
+          expect(tree).not.toContain('staging_replacement');
+          expect(tree).not.toContain('"scratch"');
+          expect(tree).not.toContain('__sqlrooms_internal');
+          expect(tree).toContain('visible');
+        } finally {
+          await filtered.getState().db.destroy();
+        }
+      });
+
       it('replaces the default when a filter ignores the third argument', async () => {
         const {store: filtered, tableNames} = await refreshWithTables({
           loadTableSchemasFilter: (table) =>
