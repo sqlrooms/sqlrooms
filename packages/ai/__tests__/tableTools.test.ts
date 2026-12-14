@@ -6,6 +6,7 @@ import {
   resolveTableFromCatalog,
 } from '../src/tools/tables/tableIdentity';
 import {createListTablesTool} from '../src/tools/tables/listTables';
+import {createReadTableSchemaTool} from '../src/tools/tables/readTableSchema';
 
 function makeTable(
   tableName: string,
@@ -83,6 +84,51 @@ describe('table identity helpers', () => {
 
     expect(result.table?.table.database).toBe('remote');
     expect(result.ambiguousMatches).toBeUndefined();
+  });
+
+  it('list_tables hides the same names as the data source panel', async () => {
+    const tool = createListTablesTool({
+      getState: () => ({
+        db: {
+          // A custom or null table filter can leave hidden names in db.tables.
+          tables: [
+            makeTable('sales'),
+            makeTable('cache', {schema: '__sqlrooms_app_myapp'}),
+            makeTable('__sqlrooms_scratch'),
+            makeTable('events', {database: '__sqlrooms_mosaic_cache'}),
+            makeTable('pending', {database: 'temp'}),
+          ],
+          schemaTrees: [],
+        },
+      }),
+    } as any);
+
+    const result = await (tool as any).execute({includeViews: true});
+
+    expect(
+      result.llmResult.tables.map(
+        (item: {tableName: string}) => item.tableName,
+      ),
+    ).toEqual(['sales']);
+  });
+
+  it('read_table_schema does not resolve hidden tables', async () => {
+    const tool = createReadTableSchemaTool({
+      getState: () => ({
+        db: {
+          tables: [makeTable('cache', {schema: '__sqlrooms_app_myapp'})],
+          schemaTrees: [],
+        },
+      }),
+    } as any);
+
+    const result = await (tool as any).execute(
+      {tableId: '__sqlrooms_app_myapp.cache'},
+      {},
+    );
+
+    expect(result.llmResult.success).toBe(false);
+    expect(result.llmResult.errorMessage).toContain('not found');
   });
 
   it('list_tables includes views from the flat table catalog', async () => {

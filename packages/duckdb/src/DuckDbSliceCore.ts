@@ -42,12 +42,9 @@ import {
   LoadTableSchemasFilter,
   LoadTableSchemasFilterFunction,
 } from './loadTableSchemas';
+import {isHiddenCatalogName} from './hiddenNames';
 
 const DUCKDB_COMMAND_OWNER = '@sqlrooms/duckdb';
-const INTERNAL_SQLROOMS_PREFIX = '__sqlrooms';
-
-/** DuckDB's temporary database catalog; never show in the default data source tree. */
-const DUCKDB_TEMP_DATABASE = 'temp';
 
 /**
  * Default predicate: which tables/schemas/databases appear in the data source panel.
@@ -55,19 +52,7 @@ const DUCKDB_TEMP_DATABASE = 'temp';
  */
 export const defaultLoadTableSchemasFilter: LoadTableSchemasFilterFunction = (
   table: QualifiedTableName,
-): boolean => {
-  if (
-    table.table.startsWith(INTERNAL_SQLROOMS_PREFIX) ||
-    table.database?.startsWith(INTERNAL_SQLROOMS_PREFIX) ||
-    table.schema?.startsWith(INTERNAL_SQLROOMS_PREFIX)
-  ) {
-    return false;
-  }
-  if (table.database === DUCKDB_TEMP_DATABASE) {
-    return false;
-  }
-  return true;
-};
+): boolean => !isHiddenCatalogName(table);
 
 /**
  * Factory returning {@link defaultLoadTableSchemasFilter}.
@@ -87,16 +72,12 @@ export const defaultLoadSchemaCatalogFilter: LoadSchemaCatalogFilterFunction = (
 ): boolean => {
   switch (entry.type) {
     case 'database':
-      return (
-        !entry.database.startsWith(INTERNAL_SQLROOMS_PREFIX) &&
-        entry.database !== DUCKDB_TEMP_DATABASE
-      );
+      return !isHiddenCatalogName({database: entry.database});
     case 'schema':
-      return (
-        !entry.database.startsWith(INTERNAL_SQLROOMS_PREFIX) &&
-        entry.database !== DUCKDB_TEMP_DATABASE &&
-        !entry.schema.startsWith(INTERNAL_SQLROOMS_PREFIX)
-      );
+      return !isHiddenCatalogName({
+        database: entry.database,
+        schema: entry.schema,
+      });
     case 'table':
       return defaultLoadTableSchemasFilter(entry.table);
   }
