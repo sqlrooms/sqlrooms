@@ -114,6 +114,9 @@ catalog, again building on its default:
 Its default is what the catalog shows without it: your `loadTableSchemasFilter`
 for table entries, and the built-in default for databases and schemas. So
 tables hidden by the table filter stay hidden from the catalog too.
+With `loadTableSchemasFilter: null`, nothing is hidden by default, so the
+catalog filter's default keeps every entry, including `temp` and `__sqlrooms*`
+databases.
 With `@sqlrooms/room-shell`, pass these options as
 `createRoomShellSlice({createDbProps: {duckDb: {...}}})`.
 

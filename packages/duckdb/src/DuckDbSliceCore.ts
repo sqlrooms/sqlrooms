@@ -413,6 +413,7 @@ export type CreateDuckDbSliceProps = {
    * show without it (the table filter for table entries, the default for
    * databases and schemas), so build on it to keep the existing hiding:
    * `(entry, metadata, defaultFilter) => defaultFilter(entry, metadata) && ...`.
+   * With `loadTableSchemasFilter: null`, that default keeps every entry.
    * `null` disables filtering.
    */
   loadSchemaCatalogFilter?:
