@@ -1,5 +1,5 @@
 import {Schema, type Node as ProseMirrorNode} from '@tiptap/pm/model';
-import {TextSelection} from '@tiptap/pm/state';
+import {EditorState, TextSelection} from '@tiptap/pm/state';
 import {restoreTextSelection} from '../src/BlockDocumentEditor/restoreTextSelection';
 
 const schema = new Schema({
@@ -52,6 +52,34 @@ function startOf(node: ProseMirrorNode, id: string) {
 }
 
 describe('restoreTextSelection', () => {
+  it.each(['', 'world'])(
+    'keeps the caret in the new paragraph after splitting before "%s"',
+    (suffix) => {
+      const before = doc(
+        block('title', null, 'Title'),
+        block('paragraph', 'note', 'Hello' + suffix),
+      );
+      const pos = startOf(before, 'note') + 'Hello'.length;
+      const state = EditorState.create({
+        doc: before,
+        selection: TextSelection.create(before, pos),
+      });
+      const split = state.tr.split(pos);
+      expect(split.selection.$from.parent.attrs.id).toBe('note');
+
+      // ID normalization keeps the first occurrence and renames the second.
+      const after = doc(
+        block('title', null, 'Title'),
+        block('paragraph', 'note', 'Hello'),
+        block('paragraph', 'new', suffix),
+      );
+      const restored = restoreTextSelection(split.selection, after);
+
+      expect(restored.empty).toBe(true);
+      expect(restored.from).toBe(startOf(after, 'new'));
+    },
+  );
+
   it('keeps the caret in its block when a block is inserted before it', () => {
     const before = doc(
       block('title', null, 'Title'),

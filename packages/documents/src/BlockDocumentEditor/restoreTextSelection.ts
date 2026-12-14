@@ -95,6 +95,12 @@ function shiftedEndpoint(
 ): number | null {
   const blockId = $pos.depth > 0 ? $pos.node(1).attrs.id : undefined;
   if (typeof blockId === 'string') {
+    // Splitting a paragraph copies its ID. Normalization keeps that ID on
+    // the first occurrence only, so a later copy must keep its position
+    // instead of following the original paragraph.
+    if (findTopLevelBlockPosition($pos.doc, blockId) !== $pos.before(1)) {
+      return nearestTextPosition(nextDoc, pos, maxPos);
+    }
     const nextBlockPos = findTopLevelBlockPosition(nextDoc, blockId);
     if (nextBlockPos !== null) {
       const nextBlock = nextDoc.nodeAt(nextBlockPos);
