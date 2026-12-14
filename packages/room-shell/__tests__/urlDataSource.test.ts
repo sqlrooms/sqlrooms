@@ -213,7 +213,9 @@ function createCatalogStore() {
     store.setState((state) => ({db: {...state.db, tables}}));
     return tables;
   };
-  // SQL sources materialize through db.connectors.runQuery.
+  // SQL sources materialize through db.connectors.runQuery. A query waits for
+  // its entry in `sqlGates`, if any.
+  const sqlGates = new Map<string, Promise<void>>();
   const runQuery = jest.fn(
     async ({
       sql,
@@ -222,6 +224,7 @@ function createCatalogStore() {
       sql: string;
       materializedName: string;
     }) => {
+      await sqlGates.get(sql);
       if (sql.includes('fail')) throw new Error(`Query failed: ${sql}`);
       catalog.add(materializedName);
       return {relationName: materializedName};
@@ -239,7 +242,16 @@ function createCatalogStore() {
     store.getState().room.dataSourceStates[tableName];
   /** Waits for un-awaited schema refreshes and status updates to settle. */
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-  return {store, catalog, refreshTableSchemas, status, settle};
+  return {
+    store,
+    catalog,
+    loadFile,
+    runQuery,
+    sqlGates,
+    refreshTableSchemas,
+    status,
+    settle,
+  };
 }
 
 describe('data source status across schema refreshes', () => {
@@ -348,6 +360,78 @@ describe('data source status across schema refreshes', () => {
     await settle();
 
     expect(status('t')).toEqual({
+      status: DataSourceStatus.ERROR,
+      message: 'File not found (HTTP 404).',
+    });
+  });
+
+  test('re-adding a source that loaded earlier loads it again', async () => {
+    const {store, loadFile, status, settle} = createCatalogStore();
+    const {room} = store.getState();
+    await room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+    await room.addDataSource({type: 'url', url: urlB, tableName: 't'});
+    await settle();
+    expect(status('t')?.status).toBe(DataSourceStatus.ERROR);
+
+    // A's earlier download finished, but t holds whatever loaded last.
+    await room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+    await settle();
+
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+    expect(loadFile).toHaveBeenCalledTimes(2);
+  });
+
+  test('a source added again while it loads is loaded once', async () => {
+    const {store, loadFile, status, settle} = createCatalogStore();
+    const {room} = store.getState();
+    let respond!: () => void;
+    responsesByUrl.set(urlA, {
+      status: 200,
+      body: 'x',
+      until: new Promise((r) => (respond = r)),
+    });
+    const first = room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+    const second = room.addDataSource({type: 'url', url: urlA, tableName: 't'});
+    respond();
+    await Promise.all([first, second]);
+    await settle();
+
+    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+  });
+
+  test('a SQL source replaced during an earlier query is not run', async () => {
+    const {store, runQuery, sqlGates, status, settle} = createCatalogStore();
+    let release!: () => void;
+    sqlGates.set('SELECT slow', new Promise((r) => (release = r)));
+    // Two SQL sources that load in one batch, the slow one first.
+    store.setState((state) => ({
+      room: {
+        ...state.room,
+        config: {
+          ...state.room.config,
+          dataSources: [
+            {type: 'sql', sqlQuery: 'SELECT slow', tableName: 's1'},
+            {type: 'sql', sqlQuery: 'SELECT 2', tableName: 's2'},
+          ],
+        },
+      },
+    }));
+    const {room} = store.getState();
+    const batch = room.addDataSource({
+      type: 'sql',
+      sqlQuery: 'SELECT slow',
+      tableName: 's1',
+    });
+    // Replace s2 while s1's query runs; the replacement fails.
+    await room.addDataSource({type: 'url', url: urlB, tableName: 's2'});
+    release();
+    await batch;
+    await settle();
+
+    expect(runQuery.mock.calls.map(([{sql}]) => sql)).toEqual(['SELECT slow']);
+    expect(status('s1')).toEqual({status: DataSourceStatus.READY});
+    expect(status('s2')).toEqual({
       status: DataSourceStatus.ERROR,
       message: 'File not found (HTTP 404).',
     });

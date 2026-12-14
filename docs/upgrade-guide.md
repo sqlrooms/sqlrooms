@@ -125,8 +125,9 @@ with no status yet still start `READY` when their table already exists.
 
 If your code relied on a schema refresh to mark a source ready after loading its
 table yourself, set the status explicitly, for example with
-`addDataSource(dataSource, DataSourceStatus.READY)`. Re-adding a failed file or
-URL source with `addDataSource` now downloads it again.
+`addDataSource(dataSource, DataSourceStatus.READY)`. Adding a file or URL source
+with `addDataSource` now downloads it again even if it loaded or failed before,
+unless the same file or URL is still loading.
 
 ### `@sqlrooms/documents`: canonical document names (breaking)
 

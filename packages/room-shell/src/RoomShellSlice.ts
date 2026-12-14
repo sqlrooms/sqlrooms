@@ -309,6 +309,9 @@ export function createRoomShellSlice(
     const roomSliceState = createBaseRoomSlice({
       captureException,
     })(set, get, store);
+    // Files and URLs being downloaded or loaded into a table, so a source is
+    // loaded once at a time.
+    const loadingPaths = new Set<string>();
 
     const sliceState: RoomShellSliceState = {
       ...roomSliceState,
@@ -710,7 +713,7 @@ export function createRoomShellSlice(
     }
 
     async function maybeDownloadDataSources() {
-      const {roomFilesProgress, dataSourceStates} = get().room;
+      const {dataSourceStates} = get().room;
       const {dataSources} = get().room.config;
       const pendingDataSources = dataSources.filter(
         (ds) =>
@@ -718,20 +721,13 @@ export function createRoomShellSlice(
           dataSourceStates[ds.tableName]?.status === DataSourceStatus.PENDING,
       );
 
-      // Download again after an error, so a re-added source can recover.
-      const needsDownload = (pathname: string) => {
-        const progress = roomFilesProgress[pathname];
-        return !progress || progress.status === 'error';
-      };
-      const filesToDownload = pendingDataSources.filter((ds) => {
-        if (isFileDataSource(ds)) {
-          return needsDownload(ds.fileName);
-        }
-        if (isUrlDataSource(ds)) {
-          return needsDownload(ds.url);
-        }
-        return false;
-      }) as (FileDataSource | UrlDataSource)[];
+      // A pending source is loaded again even if an earlier load of it finished
+      // or failed: it was re-added, and only a load sets its final status.
+      const filesToDownload = pendingDataSources.filter(
+        (ds) =>
+          (isFileDataSource(ds) && !loadingPaths.has(ds.fileName)) ||
+          (isUrlDataSource(ds) && !loadingPaths.has(ds.url)),
+      ) as (FileDataSource | UrlDataSource)[];
 
       if (filesToDownload.length > 0) {
         await downloadRoomFiles(filesToDownload);
@@ -761,6 +757,7 @@ export function createRoomShellSlice(
         get().room;
       filesToDownload.forEach((ds) => {
         const fileName = isFileDataSource(ds) ? ds.fileName : ds.url;
+        loadingPaths.add(fileName);
         set((state) =>
           produce(state, (draft) => {
             const info = {
@@ -848,6 +845,7 @@ export function createRoomShellSlice(
             setRoomFileProgress(fileName, {status: 'error', message});
             setStatusIfCurrent(ds, {status: DataSourceStatus.ERROR, message});
           } finally {
+            loadingPaths.delete(fileName);
             setTaskProgress(DOWNLOAD_DATA_SOURCES_TASK, undefined);
           }
         }),
@@ -869,6 +867,13 @@ export function createRoomShellSlice(
           }
         | undefined;
       for (const ds of queries) {
+        // An earlier query may have run while this source was replaced.
+        const current = get().room.config.dataSources.find(
+          (d) => d.tableName === ds.tableName,
+        );
+        if (!current || !isSameSource(current, ds)) {
+          continue;
+        }
         try {
           const {tableName, sqlQuery} = ds;
           set((state) =>

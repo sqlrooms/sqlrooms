@@ -112,8 +112,9 @@ URL or SQL), not just whether a table with that name exists:
 - A failed source stays `ERROR`, with its message, even while an older table
   with its name still exists and other tables load. `areDatasetsReady()` stays
   `false` meanwhile.
-- Adding the source again with `addDataSource` retries it, and a successful load
-  clears the error.
+- Adding a source with `addDataSource` loads it, even if it loaded or failed
+  before, unless that same file or URL is still loading. A successful load
+  clears an earlier error.
 
 ## Common room actions
 
