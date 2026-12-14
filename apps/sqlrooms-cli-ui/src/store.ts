@@ -31,14 +31,12 @@ import {DeckMapsSliceConfig} from '@sqlrooms/deck';
 import {createDeckMapDashboardSliceOptions} from '@sqlrooms/deck/mosaic';
 import {
   arrowTableToJson,
-  createDefaultLoadTableSchemasFilter,
   defaultLoadSchemaCatalogFilter,
   escapeVal,
   isReadOnlySqlSelect,
   makeQualifiedTableName,
   QualifiedTableName,
   quoteParsedRawSqlTableReference,
-  type SchemaCatalogFilterEntry,
 } from '@sqlrooms/duckdb';
 import {
   CrdtSliceState,
@@ -843,38 +841,21 @@ export const {roomStore, useRoomStore} = createRoomStore<RoomState>(
               },
               diagnostics: runtimeConfig.dbBridge?.diagnostics ?? [],
               duckDb: {
-                loadTableSchemasFilter: (() => {
-                  const filter = createDefaultLoadTableSchemasFilter();
-                  return (table: QualifiedTableName) => {
-                    return (
-                      filter(table) &&
-                      !(
-                        table.database === get().db.currentDatabase &&
-                        table.schema === 'mosaic'
-                      )
-                    );
-                  };
-                })(),
-                loadSchemaCatalogFilter: (entry: SchemaCatalogFilterEntry) => {
-                  if (!defaultLoadSchemaCatalogFilter(entry)) {
-                    return false;
-                  }
-                  if (
+                loadTableSchemasFilter: (table, metadata, defaultFilter) =>
+                  defaultFilter(table, metadata) &&
+                  !(
+                    table.database === get().db.currentDatabase &&
+                    table.schema === 'mosaic'
+                  ),
+                // The default already applies the table filter to table
+                // entries, so only the schema needs hiding here.
+                loadSchemaCatalogFilter: (entry, metadata, defaultFilter) =>
+                  defaultFilter(entry, metadata) &&
+                  !(
                     entry.type === 'schema' &&
                     entry.database === get().db.currentDatabase &&
                     entry.schema === 'mosaic'
-                  ) {
-                    return false;
-                  }
-                  if (
-                    entry.type === 'table' &&
-                    entry.table.database === get().db.currentDatabase &&
-                    entry.table.schema === 'mosaic'
-                  ) {
-                    return false;
-                  }
-                  return true;
-                },
+                  ),
               },
             },
           },

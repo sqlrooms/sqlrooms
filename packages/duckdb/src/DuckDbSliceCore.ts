@@ -41,6 +41,7 @@ import {
   loadTableSchemas,
   LoadTableSchemasFilter,
   LoadTableSchemasFilterFunction,
+  SchemaCatalogFilterEntry,
 } from './loadTableSchemas';
 
 const DUCKDB_COMMAND_OWNER = '@sqlrooms/duckdb';
@@ -51,7 +52,7 @@ const DUCKDB_TEMP_DATABASE = 'temp';
 
 /**
  * Default predicate: which tables/schemas/databases appear in the data source panel.
- * Hides `__sqlrooms_*` names and DuckDB's `temp` database.
+ * Hides `__sqlrooms*` names and DuckDB's `temp` database.
  */
 export const defaultLoadTableSchemasFilter: LoadTableSchemasFilterFunction = (
   table: QualifiedTableName,
@@ -71,8 +72,9 @@ export const defaultLoadTableSchemasFilter: LoadTableSchemasFilterFunction = (
 
 /**
  * Factory returning {@link defaultLoadTableSchemasFilter}.
- * Hides `__sqlrooms_*` names and DuckDB's `temp` database.
- * Apps can pass {@link CreateDuckDbSliceProps.loadTableSchemasFilter} to add more rules.
+ * Hides `__sqlrooms*` names and DuckDB's `temp` database.
+ * A custom {@link CreateDuckDbSliceProps.loadTableSchemasFilter} replaces this
+ * default; it receives the default as its third argument to build on.
  */
 export function createDefaultLoadTableSchemasFilter(): LoadTableSchemasFilterFunction {
   return defaultLoadTableSchemasFilter;
@@ -101,6 +103,8 @@ export const defaultLoadSchemaCatalogFilter: LoadSchemaCatalogFilterFunction = (
       return defaultLoadTableSchemasFilter(entry.table);
   }
 };
+
+const showAllCatalogEntries: LoadSchemaCatalogFilterFunction = () => true;
 
 const DropTableCommandInput = z.object({
   tableName: z.string().describe('Name of the table to drop.'),
@@ -388,15 +392,37 @@ export type CreateDuckDbSliceProps = {
    * Optional selectable-table filter for `db.tables` and `loadTableSchemas`.
    * Receives catalog metadata, including `isView`, as its second argument.
    * An independent catalog filter may retain entries in `db.schemaTrees`.
-   * Defaults to {@link createDefaultLoadTableSchemasFilter}.
+   * Defaults to {@link defaultLoadTableSchemasFilter}. A custom filter
+   * replaces the default; to keep hiding `__sqlrooms*` names and the `temp`
+   * database, build on the default it receives as the third argument:
+   * `(table, metadata, defaultFilter) => defaultFilter(table, metadata) && ...`.
+   * `null` disables filtering.
    */
-  loadTableSchemasFilter?: LoadTableSchemasFilterFunction | null;
+  loadTableSchemasFilter?:
+    | ((
+        table: QualifiedTableName,
+        metadata: DataTable | undefined,
+        defaultFilter: LoadTableSchemasFilterFunction,
+      ) => boolean)
+    | null;
   /**
-   * Optional catalog visibility filter for the data source panel.
-   * Defaults to {@link defaultLoadSchemaCatalogFilter}. When omitted, custom
-   * table filters still apply to table entries while schemas/databases use the default.
+   * Optional catalog visibility filter for `db.schemaTrees` (the data source
+   * panel). When omitted, `loadTableSchemasFilter` applies to table entries and
+   * databases/schemas use {@link defaultLoadSchemaCatalogFilter}. A custom
+   * catalog filter replaces that; its third argument is what the catalog would
+   * show without it (the table filter for table entries, the default for
+   * databases and schemas), so build on it to keep the existing hiding:
+   * `(entry, metadata, defaultFilter) => defaultFilter(entry, metadata) && ...`.
+   * With `loadTableSchemasFilter: null`, that default keeps every entry.
+   * `null` disables filtering.
    */
-  loadSchemaCatalogFilter?: LoadSchemaCatalogFilterFunction | null;
+  loadSchemaCatalogFilter?:
+    | ((
+        entry: SchemaCatalogFilterEntry,
+        metadata: DataTable | undefined,
+        defaultFilter: LoadSchemaCatalogFilterFunction,
+      ) => boolean)
+    | null;
 };
 
 /**
@@ -404,24 +430,38 @@ export type CreateDuckDbSliceProps = {
  */
 export function createDuckDbSlice({
   connector = createWasmDuckDbConnector(),
-  loadTableSchemasFilter = defaultLoadTableSchemasFilter,
-  loadSchemaCatalogFilter,
+  loadTableSchemasFilter: customTableFilter,
+  loadSchemaCatalogFilter: customCatalogFilter,
 }: CreateDuckDbSliceProps = {}): StateCreator<DuckDbSliceState> {
+  // Hand custom filters the defaults as their third argument to build on.
+  const loadTableSchemasFilter: LoadTableSchemasFilterFunction | null =
+    customTableFilter === undefined
+      ? defaultLoadTableSchemasFilter
+      : customTableFilter &&
+        ((table, metadata) =>
+          customTableFilter(table, metadata, defaultLoadTableSchemasFilter));
+  // What the catalog shows without a custom catalog filter: the table filter
+  // for table entries, the default for databases and schemas.
+  const fallbackSchemaCatalogFilter: LoadSchemaCatalogFilterFunction | null =
+    loadTableSchemasFilter &&
+    ((entry, metadata) =>
+      entry.type === 'table'
+        ? loadTableSchemasFilter(entry.table, metadata)
+        : defaultLoadSchemaCatalogFilter(entry));
+  // A custom catalog filter builds on that fallback, so adding a schema rule
+  // cannot bring back tables that the table filter hides.
+  const effectiveSchemaCatalogFilter: LoadSchemaCatalogFilterFunction | null =
+    customCatalogFilter === undefined
+      ? fallbackSchemaCatalogFilter
+      : customCatalogFilter &&
+        ((entry, metadata) =>
+          customCatalogFilter(
+            entry,
+            metadata,
+            fallbackSchemaCatalogFilter ?? showAllCatalogEntries,
+          ));
   let refreshPromise: Promise<DataTable[]> | null = null;
   let pendingSchemaRefresh = false;
-  const effectiveSchemaCatalogFilter =
-    loadSchemaCatalogFilter !== undefined
-      ? loadSchemaCatalogFilter
-      : loadTableSchemasFilter === null
-        ? null
-        : (((entry, metadata) => {
-            if (entry.type === 'table') {
-              return loadTableSchemasFilter
-                ? loadTableSchemasFilter(entry.table, metadata)
-                : true;
-            }
-            return defaultLoadSchemaCatalogFilter(entry);
-          }) satisfies LoadSchemaCatalogFilterFunction);
   return createSlice<DuckDbSliceState, BaseRoomStoreState & DuckDbSliceState>(
     (set, get, store) => {
       const parseTableReferenceParts = (
