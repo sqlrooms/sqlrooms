@@ -79,6 +79,33 @@ For more information and examples on using the `useSql` hook, see the [useSql AP
 
 ### Table visibility and catalog inspection
 
+By default, any database, schema or table whose name starts with `__sqlrooms`
+(ignoring case), and DuckDB's `temp` database, is hidden from `db.tables`, the
+data source panel (`db.schemaTrees`) and the agent table tools (`list_tables` in
+`@sqlrooms/ai` and `@sqlrooms/mcp`). Hidden tables stay queryable by SQL.
+
+To keep an app's own helper tables out of these lists, put them in a schema named
+with `HIDDEN_APP_SCHEMA_PREFIX` (`__sqlrooms_app_`), for example
+`__sqlrooms_app_myapp`. The `_app_` part keeps app schemas apart from the ones
+SQLRooms packages create, such as `__sqlrooms_external`. A hidden table is not
+dropped for you, so create it with `CREATE OR REPLACE` and clean up leftovers.
+
+```ts
+import {HIDDEN_APP_SCHEMA_PREFIX, isHiddenCatalogName} from '@sqlrooms/duckdb';
+
+const schema = `${HIDDEN_APP_SCHEMA_PREFIX}myapp`;
+await connector.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
+await connector.query(
+  `CREATE OR REPLACE TABLE ${schema}.cache AS SELECT * FROM sales`,
+);
+
+isHiddenCatalogName({schema, table: 'cache'}); // true
+```
+
+Use `isHiddenCatalogName({database, schema, table})`, or `isHiddenName(name)`
+for a single name, wherever you list tables yourself, so your surface hides the
+same names as SQLRooms.
+
 `createDuckDbSlice({loadTableSchemasFilter})` filters `db.tables` and
 `db.loadTableSchemas()`, which provide table choices for charts and explorers.
 Its callback receives `(qualifiedName, metadata)`; metadata includes `isView` and

@@ -60,6 +60,18 @@ it with `loadTableSchemasFilter`/`loadSchemaCatalogFilter`. If you read a temp
 table only through Mosaic, create it with
 `connector.getConnection().query('CREATE TEMP TABLE ...')`.
 
+### `@sqlrooms/duckdb`, `@sqlrooms/ai`, `@sqlrooms/mcp`: one hidden-name check
+
+The data source panel, `db.tables` and the agent table tools now share
+`isHiddenCatalogName` from `@sqlrooms/duckdb`: any database, schema or table
+whose name starts with `__sqlrooms` (now ignoring case), and DuckDB's `temp`
+database, is hidden. Previously `list_tables` in `@sqlrooms/ai` hid only schemas
+starting with `__sqlrooms_`, so with a custom or `null` table filter it could list
+`__sqlrooms*` tables and databases, and `read_table_schema` could read them.
+
+For an app's own hidden tables, use a schema named with `HIDDEN_APP_SCHEMA_PREFIX`
+(`__sqlrooms_app_`), for example `__sqlrooms_app_myapp`.
+
 ### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (deprecated)
 
 The Kepler.gl integration now lives in the

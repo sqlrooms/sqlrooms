@@ -81,7 +81,18 @@ const state = {
   },
 };
 
+const isHiddenName = (name?: string | null) =>
+  typeof name === 'string' && name.toLowerCase().startsWith('__sqlrooms');
+
 jest.unstable_mockModule('@sqlrooms/duckdb', () => ({
+  isHiddenName,
+  isHiddenCatalogName: (path: {
+    database?: string;
+    schema?: string;
+    table?: string;
+  }) =>
+    path.database === 'temp' ||
+    [path.database, path.schema, path.table].some(isHiddenName),
   isReadOnlySqlSelect,
   loadSchemaCatalog: jest.fn(async () => []),
   parseQualifiedSqlIdentifier: (table: string) => ({table}),
