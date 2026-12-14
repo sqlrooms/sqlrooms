@@ -115,6 +115,19 @@ Otherwise Kepler-specific utilities are not generated:
 `@source` paths are relative to the stylesheet. The example assumes it is at
 `src/index.css`; adjust the `../` prefix if yours lives elsewhere.
 
+### `@sqlrooms/room-shell`: failed data sources keep their status
+
+A schema refresh no longer marks every data source whose table exists as
+`READY`. That used to hide a failed replacement while the previous table was
+still there, so `areDatasetsReady()` could return `true` after a failed load.
+Now only a load of the table's current source sets `READY` or `ERROR`. Sources
+with no status yet still start `READY` when their table already exists.
+
+If your code relied on a schema refresh to mark a source ready after loading its
+table yourself, set the status explicitly, for example with
+`addDataSource(dataSource, DataSourceStatus.READY)`. Re-adding a failed file or
+URL source with `addDataSource` now downloads it again.
+
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
 The prerelease document APIs now distinguish structured block documents from

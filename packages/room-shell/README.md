@@ -100,6 +100,21 @@ A `url` data source is downloaded in the browser and then loaded into DuckDB.
   request (CORS) or was unreachable, denied access (401/403), did not find the
   file (404), or failed to load the file.
 
+### Data source status
+
+`dataSourceStates[tableName].status` follows the table's current source (file,
+URL or SQL), not just whether a table with that name exists:
+
+- A source whose table already exists when it is first seen, for example from an
+  earlier session, starts `READY`; otherwise it starts `PENDING` and is loaded.
+- Only a load of the current source sets `READY` or `ERROR`. If the source is
+  replaced while it loads, the old load's result is ignored.
+- A failed source stays `ERROR`, with its message, even while an older table
+  with its name still exists and other tables load. `areDatasetsReady()` stays
+  `false` meanwhile.
+- Adding the source again with `addDataSource` retries it, and a successful load
+  clears the error.
+
 ## Common room actions
 
 ```tsx
