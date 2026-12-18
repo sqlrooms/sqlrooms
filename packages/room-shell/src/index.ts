@@ -146,6 +146,7 @@ export {
   BaseRoomConfig,
   DataSource,
   DataSourceTypes,
+  DuckDbExtension,
   DEFAULT_ROOM_TITLE,
   FileDataSource,
   LoadFile,

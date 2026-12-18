@@ -16,6 +16,7 @@ export {
   FileDataSource,
   UrlDataSource,
   SqlQueryDataSource,
+  DuckDbExtension,
   DataSource,
   isFileDataSource,
   isUrlDataSource,
