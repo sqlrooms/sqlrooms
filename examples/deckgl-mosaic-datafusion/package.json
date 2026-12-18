@@ -18,7 +18,7 @@
     "@developmentseed/deck.gl-zarr": "^0.7.0",
     "@developmentseed/proj": "^0.7.0",
     "@dzole0311/datafusion-wasm": "^0.4.0",
-    "@luma.gl/core": "9.4.2",
+    "@luma.gl/core": "9.4.3",
     "@luma.gl/shadertools": "9.4.2",
     "@sqlrooms/layout": "workspace:*",
     "@sqlrooms/mosaic": "workspace:*",
