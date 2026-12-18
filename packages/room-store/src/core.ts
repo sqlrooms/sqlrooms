@@ -126,6 +126,7 @@ export {
   createDefaultBaseRoomConfig,
   DataSource,
   DataSourceTypes,
+  DuckDbExtension,
   DEFAULT_ROOM_TITLE,
   FileDataSource,
   isFileDataSource,

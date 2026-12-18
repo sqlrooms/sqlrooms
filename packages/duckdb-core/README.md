@@ -22,6 +22,22 @@ A powerful wrapper around DuckDB-WASM that provides React hooks and utilities fo
 - **Data Export**: Export query results to CSV files with pagination for large datasets
 - **Batch Processing**: Handle large datasets efficiently with built-in pagination support
 
+### Loading Extensions
+
+`loadDuckDbExtensions(connector, extensions)` runs `INSTALL` and `LOAD` for each
+extension, in order. `makeLoadExtensionsSql` returns the statements instead.
+Names must be plain identifiers; `repository` is a named repository such as
+`community` or a URL:
+
+```ts
+import {loadDuckDbExtensions} from '@sqlrooms/duckdb-core';
+
+await loadDuckDbExtensions(connector, [
+  {name: 'spatial'},
+  {name: 'h3', repository: 'community'},
+]);
+```
+
 ### SQL Statement Utilities
 
 `isReadOnlySqlSelect(parsed)` checks a full `json_serialize_sql` result for one
