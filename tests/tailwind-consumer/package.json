@@ -6,13 +6,13 @@
     "@sqlrooms/room-shell": "0.29.0",
     "@sqlrooms/sql-editor": "0.29.0",
     "@sqlrooms/ui": "0.29.0",
-    "react": "19.2.1",
-    "react-dom": "19.2.1"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "4.1.18",
-    "playwright": "1.62.1",
-    "tailwindcss": "4.1.18",
-    "vite": "8.2.4"
+    "@tailwindcss/vite": "4.3.5",
+    "playwright": "1.66.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.3"
   }
 }
