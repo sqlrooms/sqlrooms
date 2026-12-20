@@ -1,8 +1,14 @@
+import type {Geometry, Position} from 'geojson';
+
 export const WKB_POINT = 1;
 export const WKB_LINESTRING = 2;
 export const WKB_POLYGON = 3;
+export const WKB_MULTIPOINT = 4;
 export const WKB_MULTILINESTRING = 5;
 export const WKB_MULTIPOLYGON = 6;
+export const WKB_GEOMETRYCOLLECTION = 7;
+
+const MAX_WKB_NESTING_DEPTH = 32;
 
 // Local WKB parser used until geoarrow-js ships WKB to GeoArrow parsing:
 // See: https://github.com/geoarrow/geoarrow-js/issues/54
@@ -191,6 +197,168 @@ export function visitWKBMultiPolygonCoordinates(
   }
 
   return offset <= buf.byteLength;
+}
+
+function readXYPairs(
+  buf: ArrayBuffer,
+  header: WKBHeader,
+  startOffset: number,
+  count: number,
+): {coordinates: Position[]; nextOffset: number} | null {
+  const {view, isLE, coordBytes} = header;
+  let offset = startOffset;
+  if (!hasBytes(buf, offset, count * coordBytes)) return null;
+  const coordinates: Position[] = [];
+  for (let i = 0; i < count; i++) {
+    coordinates.push([
+      view.getFloat64(offset, isLE),
+      view.getFloat64(offset + Y_COORDINATE_OFFSET_BYTES, isLE),
+    ]);
+    offset += coordBytes;
+  }
+  return {coordinates, nextOffset: offset};
+}
+
+function readPolygonRings(
+  buf: ArrayBuffer,
+  header: WKBHeader,
+): {coordinates: Position[][]; nextOffset: number} | null {
+  const {view, isLE} = header;
+  let offset = header.offset;
+  if (!hasBytes(buf, offset, WKB_UINT32_BYTES)) return null;
+  const numRings = view.getUint32(offset, isLE);
+  offset += WKB_UINT32_BYTES;
+
+  const coordinates: Position[][] = [];
+  for (let r = 0; r < numRings; r++) {
+    if (!hasBytes(buf, offset, WKB_UINT32_BYTES)) return null;
+    const numPoints = view.getUint32(offset, isLE);
+    offset += WKB_UINT32_BYTES;
+    const ring = readXYPairs(buf, header, offset, numPoints);
+    if (!ring) return null;
+    coordinates.push(ring.coordinates);
+    offset = ring.nextOffset;
+  }
+  return {coordinates, nextOffset: offset};
+}
+
+function readWKBGeometryAt(
+  buf: ArrayBuffer,
+  startOffset: number,
+  depth: number,
+): {geometry: Geometry; nextOffset: number} | null {
+  if (depth > MAX_WKB_NESTING_DEPTH) return null;
+  const header = parseWKBHeader(buf, startOffset);
+  if (!header) return null;
+
+  const {view, isLE, geomType, offset: headerOffset, coordBytes} = header;
+  if (geomType === WKB_POINT) {
+    if (!hasBytes(buf, headerOffset, coordBytes)) return null;
+    return {
+      geometry: {
+        type: 'Point',
+        coordinates: [
+          view.getFloat64(headerOffset, isLE),
+          view.getFloat64(headerOffset + Y_COORDINATE_OFFSET_BYTES, isLE),
+        ],
+      },
+      nextOffset: headerOffset + coordBytes,
+    };
+  }
+
+  if (geomType === WKB_LINESTRING) {
+    if (!hasBytes(buf, headerOffset, WKB_UINT32_BYTES)) return null;
+    const numPoints = view.getUint32(headerOffset, isLE);
+    const pts = readXYPairs(
+      buf,
+      header,
+      headerOffset + WKB_UINT32_BYTES,
+      numPoints,
+    );
+    if (!pts) return null;
+    return {
+      geometry: {type: 'LineString', coordinates: pts.coordinates},
+      nextOffset: pts.nextOffset,
+    };
+  }
+
+  if (geomType === WKB_POLYGON) {
+    const poly = readPolygonRings(buf, header);
+    if (!poly) return null;
+    return {
+      geometry: {type: 'Polygon', coordinates: poly.coordinates},
+      nextOffset: poly.nextOffset,
+    };
+  }
+
+  if (!hasBytes(buf, headerOffset, WKB_UINT32_BYTES)) return null;
+  const count = view.getUint32(headerOffset, isLE);
+  let offset = headerOffset + WKB_UINT32_BYTES;
+
+  if (geomType === WKB_MULTIPOINT) {
+    const coordinates: Position[] = [];
+    for (let i = 0; i < count; i++) {
+      const child = readWKBGeometryAt(buf, offset, depth + 1);
+      if (!child || child.geometry.type !== 'Point') return null;
+      coordinates.push(child.geometry.coordinates);
+      offset = child.nextOffset;
+    }
+    return {geometry: {type: 'MultiPoint', coordinates}, nextOffset: offset};
+  }
+
+  if (geomType === WKB_MULTILINESTRING) {
+    const coordinates: Position[][] = [];
+    for (let i = 0; i < count; i++) {
+      const child = readWKBGeometryAt(buf, offset, depth + 1);
+      if (!child || child.geometry.type !== 'LineString') return null;
+      coordinates.push(child.geometry.coordinates);
+      offset = child.nextOffset;
+    }
+    return {
+      geometry: {type: 'MultiLineString', coordinates},
+      nextOffset: offset,
+    };
+  }
+
+  if (geomType === WKB_MULTIPOLYGON) {
+    const coordinates: Position[][][] = [];
+    for (let i = 0; i < count; i++) {
+      const child = readWKBGeometryAt(buf, offset, depth + 1);
+      if (!child || child.geometry.type !== 'Polygon') return null;
+      coordinates.push(child.geometry.coordinates);
+      offset = child.nextOffset;
+    }
+    return {geometry: {type: 'MultiPolygon', coordinates}, nextOffset: offset};
+  }
+
+  if (geomType === WKB_GEOMETRYCOLLECTION) {
+    const geometries: Geometry[] = [];
+    for (let i = 0; i < count; i++) {
+      const child = readWKBGeometryAt(buf, offset, depth + 1);
+      if (!child) return null;
+      geometries.push(child.geometry);
+      offset = child.nextOffset;
+    }
+    return {
+      geometry: {type: 'GeometryCollection', geometries},
+      nextOffset: offset,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Parses a WKB/EWKB `GeometryCollection` buffer into a GeoJSON `GeometryCollection`.
+ * Returns `null` if the buffer is truncated, invalid, or exceeds nesting bounds.
+ */
+export function parseWKBGeometryCollection(
+  buf: ArrayBuffer,
+  startOffset = 0,
+): Geometry | null {
+  const parsed = readWKBGeometryAt(buf, startOffset, 0);
+  if (!parsed || parsed.geometry.type !== 'GeometryCollection') return null;
+  return parsed.geometry;
 }
 
 function hasIsoWKBTypeOffset(isoType: number, offset: number): boolean {

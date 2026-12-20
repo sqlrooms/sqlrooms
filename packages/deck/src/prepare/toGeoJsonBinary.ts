@@ -8,6 +8,40 @@ type BuildBinaryGeoJsonDataOptions = {
   getGeometryAt: (rowIndex: number) => unknown;
 };
 
+type BinaryGeometryGroup = {
+  globalFeatureIds?: {value: Uint32Array};
+};
+
+type BinaryFeatureCollection = {
+  points?: BinaryGeometryGroup;
+  lines?: BinaryGeometryGroup;
+  polygons?: BinaryGeometryGroup;
+};
+
+function flattenGeometry(geometry: Geometry, out: Geometry[]): void {
+  if (geometry.type === 'GeometryCollection') {
+    for (const member of geometry.geometries) {
+      flattenGeometry(member, out);
+    }
+    return;
+  }
+  out.push(geometry);
+}
+
+function remapGlobalFeatureIds(
+  group: BinaryGeometryGroup | undefined,
+  featureRowIndices: readonly number[],
+): void {
+  const ids = group?.globalFeatureIds?.value;
+  if (!ids) return;
+  for (let i = 0; i < ids.length; i++) {
+    const mapped = featureRowIndices[ids[i]!];
+    if (mapped !== undefined) {
+      ids[i] = mapped;
+    }
+  }
+}
+
 export function buildBinaryGeoJsonData(
   options: BuildBinaryGeoJsonDataOptions,
 ): unknown {
@@ -19,6 +53,9 @@ export function buildBinaryGeoJsonData(
   const propertyVectors = propertyColumns.map((name) => table.getChild(name));
 
   const features: Feature<Geometry>[] = [];
+  const featureRowIndices: number[] = [];
+  let hasFlattenedCollection = false;
+
   for (let rowIndex = 0; rowIndex < table.numRows; rowIndex++) {
     const geometry = getGeometryAt(rowIndex);
     if (!geometry) {
@@ -30,12 +67,27 @@ export function buildBinaryGeoJsonData(
       properties[propertyColumns[i]!] = propertyVectors[i]?.get(rowIndex);
     }
 
-    features.push({
-      type: 'Feature',
-      geometry: geometry as Geometry,
-      properties,
-    });
+    const typedGeometry = geometry as Geometry;
+    if (typedGeometry.type === 'GeometryCollection') {
+      const members: Geometry[] = [];
+      flattenGeometry(typedGeometry, members);
+      hasFlattenedCollection = true;
+      for (const member of members) {
+        features.push({type: 'Feature', geometry: member, properties});
+        featureRowIndices.push(rowIndex);
+      }
+      continue;
+    }
+
+    features.push({type: 'Feature', geometry: typedGeometry, properties});
+    featureRowIndices.push(rowIndex);
   }
 
-  return geojsonToBinary(features);
+  const binary = geojsonToBinary(features) as BinaryFeatureCollection;
+  if (hasFlattenedCollection) {
+    remapGlobalFeatureIds(binary.points, featureRowIndices);
+    remapGlobalFeatureIds(binary.lines, featureRowIndices);
+    remapGlobalFeatureIds(binary.polygons, featureRowIndices);
+  }
+  return binary;
 }

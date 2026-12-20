@@ -1,4 +1,5 @@
 import {
+  Binary,
   Field,
   FixedSizeList,
   Float64,
@@ -118,5 +119,76 @@ describe('prepareDeckDataset', () => {
     });
 
     expect(prepared.resolveGeometry().columnName).toBe('geometry');
+  });
+
+  it('decodes WKB GeometryCollection rows while preserving source row ids and properties (#1089)', () => {
+    // GEOMETRYCOLLECTION (POINT (1 2), LINESTRING (1 2, 3 4))
+    const collectionHex =
+      '0107000000020000000101000000000000000000f03f0000000000000040010200000002000000000000000000f03f000000000000004000000000000008400000000000001040';
+    // POINT (5 6)
+    const pointHex = '010100000000000000000014400000000000001840';
+    const table = new Table({
+      geometry: vectorFromArray(
+        [
+          new Uint8Array(Buffer.from(collectionHex, 'hex')),
+          new Uint8Array(Buffer.from(pointHex, 'hex')),
+        ],
+        new Binary(),
+      ),
+      id: vectorFromArray(['mixed-row', 'point-row']),
+    });
+
+    const data = prepareDeckDataset({
+      datasetId: 'mixed-wkb',
+      table,
+      geometryColumn: 'geometry',
+      geometryEncodingHint: 'wkb',
+    }).getGeoJsonBinaryData() as {
+      points: {
+        positions: {value: Float32Array};
+        globalFeatureIds: {value: Uint32Array};
+        featureIds: {value: Uint32Array};
+        properties: Array<{id: string}>;
+      };
+      lines: {
+        positions: {value: Float32Array};
+        globalFeatureIds: {value: Uint32Array};
+        featureIds: {value: Uint32Array};
+        properties: Array<{id: string}>;
+      };
+    };
+
+    expect(Array.from(data.points.positions.value)).toEqual([1, 2, 5, 6]);
+    expect(Array.from(data.points.globalFeatureIds.value)).toEqual([0, 1]);
+    expect(Array.from(data.points.featureIds.value)).toEqual([0, 1]);
+    expect(data.points.properties).toEqual([
+      {id: 'mixed-row'},
+      {id: 'point-row'},
+    ]);
+
+    expect(Array.from(data.lines.positions.value)).toEqual([1, 2, 3, 4]);
+    expect(Array.from(data.lines.globalFeatureIds.value)).toEqual([0, 0]);
+    expect(Array.from(data.lines.featureIds.value)).toEqual([0, 0]);
+    expect(data.lines.properties).toEqual([{id: 'mixed-row'}]);
+  });
+
+  it('safely skips truncated WKB GeometryCollection rows without throwing', () => {
+    const truncated = new Uint8Array(Buffer.from('010700000002000000', 'hex'));
+    const table = new Table({
+      geometry: vectorFromArray([truncated], new Binary()),
+    });
+
+    const data = prepareDeckDataset({
+      datasetId: 'truncated-wkb',
+      table,
+      geometryColumn: 'geometry',
+      geometryEncodingHint: 'wkb',
+    }).getGeoJsonBinaryData() as {
+      points: {positions: {value: Float32Array}};
+      lines: {positions: {value: Float32Array}};
+    };
+
+    expect(data.points.positions.value.length).toBe(0);
+    expect(data.lines.positions.value.length).toBe(0);
   });
 });
