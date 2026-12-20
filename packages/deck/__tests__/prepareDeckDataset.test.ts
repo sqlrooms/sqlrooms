@@ -191,4 +191,59 @@ describe('prepareDeckDataset', () => {
     expect(data.points.positions.value.length).toBe(0);
     expect(data.lines.positions.value.length).toBe(0);
   });
+
+  it('widens globalFeatureIds to Uint32Array when source row indices exceed Uint16 range', () => {
+    const pointHex = '0101000000000000000000f03f0000000000000040';
+    const collectionHeader = Buffer.from('010700000001000000', 'hex');
+    const pointBytes = Buffer.from(pointHex, 'hex');
+    const collectionBytes = new Uint8Array(
+      Buffer.concat([collectionHeader, pointBytes]),
+    );
+    const values: Array<Uint8Array | null> = new Array(65536).fill(null);
+    values.push(collectionBytes);
+    const table = new Table({
+      geometry: vectorFromArray(values, new Binary()),
+    });
+
+    const data = prepareDeckDataset({
+      datasetId: 'wide-ids',
+      table,
+      geometryColumn: 'geometry',
+      geometryEncodingHint: 'wkb',
+    }).getGeoJsonBinaryData() as {
+      points: {globalFeatureIds: {value: Uint32Array}};
+    };
+
+    expect(data.points.globalFeatureIds.value).toBeInstanceOf(Uint32Array);
+    expect(Array.from(data.points.globalFeatureIds.value)).toEqual([65536]);
+  });
+
+  it('preserves Z coordinates inside WKB GeometryCollection Z members', () => {
+    // GEOMETRYCOLLECTION Z (POINT Z (1 2 9))
+    const header = Buffer.from('01ef03000001000000', 'hex'); // 1007 LE, count=1
+    const ptZ = Buffer.alloc(29);
+    ptZ.writeUInt8(1, 0);
+    ptZ.writeUInt32LE(1001, 1); // POINT Z
+    ptZ.writeDoubleLE(1, 5);
+    ptZ.writeDoubleLE(2, 13);
+    ptZ.writeDoubleLE(9, 21);
+    const table = new Table({
+      geometry: vectorFromArray(
+        [new Uint8Array(Buffer.concat([header, ptZ]))],
+        new Binary(),
+      ),
+    });
+
+    const data = prepareDeckDataset({
+      datasetId: 'gc-z',
+      table,
+      geometryColumn: 'geometry',
+      geometryEncodingHint: 'wkb',
+    }).getGeoJsonBinaryData() as {
+      points: {positions: {value: Float32Array; size: number}};
+    };
+
+    expect(data.points.positions.size).toBe(3);
+    expect(Array.from(data.points.positions.value)).toEqual([1, 2, 9]);
+  });
 });

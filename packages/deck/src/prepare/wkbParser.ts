@@ -39,6 +39,7 @@ export type WKBHeader = {
   geomType: number;
   offset: number;
   coordBytes: number;
+  hasZ?: boolean;
 };
 
 export type WKBPolygonCoordinateVisitor = {
@@ -79,7 +80,7 @@ export function parseWKBHeader(
     XY_COORDINATE_BYTES +
     (hasZ ? OPTIONAL_COORDINATE_DIMENSION_BYTES : 0) +
     (hasM ? OPTIONAL_COORDINATE_DIMENSION_BYTES : 0);
-  return {view, isLE, geomType: base, offset, coordBytes};
+  return {view, isLE, geomType: base, offset, coordBytes, hasZ};
 }
 
 export function readWKBPointXY(header: WKBHeader): [number, number] | null {
@@ -199,21 +200,29 @@ export function visitWKBMultiPolygonCoordinates(
   return offset <= buf.byteLength;
 }
 
+function readPosition(header: WKBHeader, offset: number): Position {
+  const {view, isLE, hasZ} = header;
+  const x = view.getFloat64(offset, isLE);
+  const y = view.getFloat64(offset + Y_COORDINATE_OFFSET_BYTES, isLE);
+  if (hasZ) {
+    const z = view.getFloat64(offset + XY_COORDINATE_BYTES, isLE);
+    return [x, y, z];
+  }
+  return [x, y];
+}
+
 function readXYPairs(
   buf: ArrayBuffer,
   header: WKBHeader,
   startOffset: number,
   count: number,
 ): {coordinates: Position[]; nextOffset: number} | null {
-  const {view, isLE, coordBytes} = header;
+  const {coordBytes} = header;
   let offset = startOffset;
   if (!hasBytes(buf, offset, count * coordBytes)) return null;
   const coordinates: Position[] = [];
   for (let i = 0; i < count; i++) {
-    coordinates.push([
-      view.getFloat64(offset, isLE),
-      view.getFloat64(offset + Y_COORDINATE_OFFSET_BYTES, isLE),
-    ]);
+    coordinates.push(readPosition(header, offset));
     offset += coordBytes;
   }
   return {coordinates, nextOffset: offset};
@@ -257,10 +266,7 @@ function readWKBGeometryAt(
     return {
       geometry: {
         type: 'Point',
-        coordinates: [
-          view.getFloat64(headerOffset, isLE),
-          view.getFloat64(headerOffset + Y_COORDINATE_OFFSET_BYTES, isLE),
-        ],
+        coordinates: readPosition(header, headerOffset),
       },
       nextOffset: headerOffset + coordBytes,
     };

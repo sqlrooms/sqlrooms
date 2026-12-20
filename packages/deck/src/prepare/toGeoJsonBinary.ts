@@ -9,7 +9,7 @@ type BuildBinaryGeoJsonDataOptions = {
 };
 
 type BinaryGeometryGroup = {
-  globalFeatureIds?: {value: Uint32Array};
+  globalFeatureIds?: {value: Uint16Array | Uint32Array};
 };
 
 type BinaryFeatureCollection = {
@@ -32,14 +32,16 @@ function remapGlobalFeatureIds(
   group: BinaryGeometryGroup | undefined,
   featureRowIndices: readonly number[],
 ): void {
-  const ids = group?.globalFeatureIds?.value;
-  if (!ids) return;
+  const globalFeatureIds = group?.globalFeatureIds;
+  const ids = globalFeatureIds?.value;
+  if (!globalFeatureIds || !ids) return;
+  const widened =
+    ids instanceof Uint32Array ? ids : new Uint32Array(ids.length);
   for (let i = 0; i < ids.length; i++) {
     const mapped = featureRowIndices[ids[i]!];
-    if (mapped !== undefined) {
-      ids[i] = mapped;
-    }
+    widened[i] = mapped !== undefined ? mapped : ids[i]!;
   }
+  globalFeatureIds.value = widened;
 }
 
 export function buildBinaryGeoJsonData(
