@@ -246,4 +246,26 @@ describe('prepareDeckDataset', () => {
     expect(data.points.positions.size).toBe(3);
     expect(Array.from(data.points.positions.value)).toEqual([1, 2, 9]);
   });
+
+  it('remaps globalFeatureIds to source row indices when null rows precede features', () => {
+    const pointBytes = Buffer.alloc(21);
+    pointBytes.writeUInt8(1, 0);
+    pointBytes.writeUInt32LE(1, 1); // POINT
+    pointBytes.writeDoubleLE(1, 5);
+    pointBytes.writeDoubleLE(2, 13);
+    const table = new Table({
+      geometry: vectorFromArray([null, new Uint8Array(pointBytes)], new Binary()),
+    });
+
+    const data = prepareDeckDataset({
+      datasetId: 'null-prefix',
+      table,
+      geometryColumn: 'geometry',
+      geometryEncodingHint: 'wkb',
+    }).getGeoJsonBinaryData() as {
+      points: {globalFeatureIds: {value: Uint32Array}};
+    };
+
+    expect(Array.from(data.points.globalFeatureIds.value)).toEqual([1]);
+  });
 });

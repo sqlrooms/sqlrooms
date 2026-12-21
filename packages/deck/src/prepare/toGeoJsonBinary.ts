@@ -56,7 +56,7 @@ export function buildBinaryGeoJsonData(
 
   const features: Feature<Geometry>[] = [];
   const featureRowIndices: number[] = [];
-  let hasFlattenedCollection = false;
+  let needsRemap = false;
 
   for (let rowIndex = 0; rowIndex < table.numRows; rowIndex++) {
     const geometry = getGeometryAt(rowIndex);
@@ -73,20 +73,25 @@ export function buildBinaryGeoJsonData(
     if (typedGeometry.type === 'GeometryCollection') {
       const members: Geometry[] = [];
       flattenGeometry(typedGeometry, members);
-      hasFlattenedCollection = true;
       for (const member of members) {
+        if (features.length !== rowIndex) {
+          needsRemap = true;
+        }
         features.push({type: 'Feature', geometry: member, properties});
         featureRowIndices.push(rowIndex);
       }
       continue;
     }
 
+    if (features.length !== rowIndex) {
+      needsRemap = true;
+    }
     features.push({type: 'Feature', geometry: typedGeometry, properties});
     featureRowIndices.push(rowIndex);
   }
 
   const binary = geojsonToBinary(features) as BinaryFeatureCollection;
-  if (hasFlattenedCollection) {
+  if (needsRemap) {
     remapGlobalFeatureIds(binary.points, featureRowIndices);
     remapGlobalFeatureIds(binary.lines, featureRowIndices);
     remapGlobalFeatureIds(binary.polygons, featureRowIndices);
