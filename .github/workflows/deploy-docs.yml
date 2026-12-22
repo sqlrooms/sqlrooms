@@ -148,7 +148,7 @@ jobs:
       - uses: pnpm/action-setup@v4
         name: Install pnpm
         with:
-          version: 11.29.0
+          version: 11.29.1
           run_install: false
 
       - name: Setup Node
