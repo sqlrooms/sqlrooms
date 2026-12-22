@@ -10,7 +10,6 @@ import {
 } from '@sqlrooms/mosaic';
 import {cn, ResolvedTheme, useTheme} from '@sqlrooms/ui';
 import {FC, useMemo, useRef, useState} from 'react';
-import type {ViewState} from 'react-map-gl/maplibre';
 import {useRoomStore} from '../../store';
 import {MapControls} from './MapControls';
 import {MapInfoModal} from './MapInfoModal';
@@ -207,7 +206,7 @@ export const MapView: FC<{className?: string}> = ({className}) => {
             controller: true,
             viewState,
             onViewStateChange: ({viewState: next}: any) =>
-              setViewState(next as ViewState),
+              setViewState(next as typeof INITIAL_VIEW_STATE),
             onHover: onHover as any,
             getTooltip: ({object}: {object?: any}) =>
               !enableBrushing &&
