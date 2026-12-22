@@ -33,9 +33,9 @@ overrides:
   # examples/kepler/package.json mirrors the deck.gl and luma.gl versions in npm
   # `overrides`, because the synced standalone example is installed without this file.
   '@luma.gl/constants': 9.4.2
-  '@luma.gl/core': 9.4.2
+  '@luma.gl/core': 9.4.3
   '@luma.gl/effects': 9.4.2
-  '@luma.gl/engine': 9.4.2
+  '@luma.gl/engine': 9.4.3
   '@luma.gl/gltf': 9.4.2
   '@luma.gl/shadertools': 9.4.2
   '@luma.gl/webgl': 9.4.2
