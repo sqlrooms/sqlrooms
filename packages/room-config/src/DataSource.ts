@@ -76,6 +76,28 @@ export const UrlDataSource = BaseDataSource.extend({
 export type UrlDataSource = z.infer<typeof UrlDataSource>;
 
 /**
+ * A DuckDB extension that must be installed and loaded before a query runs.
+ */
+export const DuckDbExtension = z.object({
+  /** Extension name, e.g. `spatial` or `h3`. */
+  name: z
+    .string()
+    .regex(/^[A-Za-z0-9_]+$/, 'Invalid DuckDB extension name')
+    .describe('DuckDB extension name, e.g. "spatial" or "h3".'),
+  /**
+   * Repository to install the extension from, e.g. `community`, or a
+   * repository URL. Omit for core extensions.
+   */
+  repository: z
+    .string()
+    .optional()
+    .describe(
+      'Repository to install from, e.g. "community" or a URL. Omit for core extensions.',
+    ),
+});
+export type DuckDbExtension = z.infer<typeof DuckDbExtension>;
+
+/**
  * Configuration for SQL query-based data sources
  * @interface SqlQueryDataSource
  * @extends {BaseDataSource}
@@ -84,6 +106,13 @@ export const SqlQueryDataSource = BaseDataSource.extend({
   type: z.literal(DataSourceTypes.enum.sql),
   /** SQL query to execute for data retrieval */
   sqlQuery: z.string().describe('SQL query to execute.'),
+  /** DuckDB extensions to install and load before running the query */
+  extensions: z
+    .array(DuckDbExtension)
+    .optional()
+    .describe(
+      'DuckDB extensions to install and load before running the query.',
+    ),
 });
 export type SqlQueryDataSource = z.infer<typeof SqlQueryDataSource>;
 

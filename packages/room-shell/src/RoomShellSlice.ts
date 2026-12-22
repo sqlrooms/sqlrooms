@@ -3,7 +3,12 @@ import {
   type CreateDbSliceProps,
   DbSliceState,
 } from '@sqlrooms/db';
-import {DataTable, DuckDbConnector, LoadFileOptions} from '@sqlrooms/duckdb';
+import {
+  DataTable,
+  DuckDbConnector,
+  LoadFileOptions,
+  loadDuckDbExtensions,
+} from '@sqlrooms/duckdb';
 import {
   CreateLayoutSliceProps,
   LayoutSliceState,
@@ -13,6 +18,7 @@ import {
   BaseRoomConfig,
   DataSource,
   DataSourceTypes,
+  DuckDbExtension,
   FileDataSource,
   LayoutConfig,
   SqlQueryDataSource,
@@ -131,12 +137,17 @@ export type RoomShellSliceState = {
      * @param tableName - The name of the table to create or update.
      * @param query - The SQL query to execute.
      * @param oldTableName - The name of the table to replace (optional).
+     * @param abortSignal - Signal to cancel the query (optional).
+     * @param options.extensions - DuckDB extensions to install and load
+     *   before the query runs. They are saved with the data source and loaded
+     *   again whenever the room re-runs its query, e.g. on load.
      */
     addOrUpdateSqlQueryDataSource(
       tableName: string,
       query: string,
       oldTableName?: string,
       abortSignal?: AbortSignal,
+      options?: {extensions?: DuckDbExtension[]},
     ): Promise<void>;
     areDatasetsReady(): boolean;
 
@@ -281,6 +292,12 @@ type RoomAddUrlDataSourceInput = z.infer<typeof RoomAddUrlDataSourceInput>;
 const RoomAddSqlDataSourceInput = z.object({
   query: z.string().describe('SQL query that defines the derived table.'),
   tableName: z.string().describe('Target table name for query result.'),
+  extensions: z
+    .array(DuckDbExtension)
+    .optional()
+    .describe(
+      'DuckDB extensions to install and load before running the query, e.g. [{"name":"h3","repository":"community"}].',
+    ),
 });
 type RoomAddSqlDataSourceInput = z.infer<typeof RoomAddSqlDataSourceInput>;
 
@@ -473,9 +490,16 @@ export function createRoomShellSlice(
           query,
           oldTableName,
           abortSignal,
+          options,
         ) {
           const {schema} = get().db;
           const {db} = get();
+          const extensions = options?.extensions?.length
+            ? options.extensions
+            : undefined;
+          await loadDuckDbExtensions(await db.getConnector(), extensions, {
+            signal: abortSignal,
+          });
           const dbConnectors = get().db.connectors;
           const newTableName =
             tableName !== oldTableName
@@ -506,10 +530,11 @@ export function createRoomShellSlice(
           }
           set((state) =>
             produce(state, (draft) => {
-              const newDataSource = {
+              const newDataSource: SqlQueryDataSource = {
                 type: DataSourceTypes.enum.sql,
                 sqlQuery: query,
                 tableName: newTableName,
+                ...(extensions ? {extensions} : {}),
               };
               if (oldTableName) {
                 draft.room.config.dataSources =
@@ -856,7 +881,7 @@ export function createRoomShellSlice(
         | undefined;
       for (const ds of queries) {
         try {
-          const {tableName, sqlQuery} = ds;
+          const {tableName, sqlQuery, extensions} = ds;
           set((state) =>
             produce(state, (draft) => {
               draft.room.dataSourceStates[tableName] = {
@@ -864,6 +889,7 @@ export function createRoomShellSlice(
               };
             }),
           );
+          await loadDuckDbExtensions(await get().db.getConnector(), extensions);
           let rowCount: number | undefined;
           if (dbConnectors?.runQuery) {
             const routed = await dbConnectors.runQuery({
@@ -1069,8 +1095,15 @@ function createRoomShellCommands(): RoomCommand<RoomShellCommandStoreState>[] {
         }
       },
       execute: async ({getState}, input) => {
-        const {query, tableName} = input as RoomAddSqlDataSourceInput;
-        await getState().room.addOrUpdateSqlQueryDataSource(tableName, query);
+        const {query, tableName, extensions} =
+          input as RoomAddSqlDataSourceInput;
+        await getState().room.addOrUpdateSqlQueryDataSource(
+          tableName,
+          query,
+          undefined,
+          undefined,
+          {extensions},
+        );
         return {
           success: true,
           commandId: 'room.add-sql-data-source',

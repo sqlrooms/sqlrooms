@@ -100,6 +100,23 @@ A `url` data source is downloaded in the browser and then loaded into DuckDB.
   request (CORS) or was unreachable, denied access (401/403), did not find the
   file (404), or failed to load the file.
 
+## SQL data sources and DuckDB extensions
+
+A `sql` data source can list the DuckDB extensions its query needs. They are
+installed and loaded before the query runs, both when the data source is
+created and whenever the room re-runs it (e.g. when a saved room is loaded):
+
+```ts
+await room.addOrUpdateSqlQueryDataSource(
+  'cells',
+  'SELECT h3_latlng_to_cell(lat, lng, 7) AS cell FROM points',
+  undefined,
+  undefined,
+  {extensions: [{name: 'h3', repository: 'community'}]},
+);
+// Saved as {type: 'sql', tableName: 'cells', sqlQuery, extensions}
+```
+
 ## Common room actions
 
 ```tsx
