@@ -68,12 +68,46 @@ const EMPTY_SNAPSHOT: BuilderSnapshot = {
 
 const EMPTY_SCHEMA: VBISchema = [];
 
+const builderInstanceIds = new WeakMap<VBIChartBuilder, number>();
+let nextBuilderInstanceId = 1;
+
+function getBuilderInstanceKey(builder: VBIChartBuilder): string {
+  let id = builderInstanceIds.get(builder);
+  if (id === undefined) {
+    id = nextBuilderInstanceId;
+    nextBuilderInstanceId += 1;
+    builderInstanceIds.set(builder, id);
+  }
+  return `${id}:${builder.getUUID()}`;
+}
+
 function isAbortError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    (error.name === 'AbortError' ||
-      error.message.toLowerCase().includes('abort'))
-  );
+  if (error instanceof DOMException && error.name === 'AbortError') {
+    return true;
+  }
+  return error instanceof Error && error.name === 'AbortError';
+}
+
+function isSnapshotEqual(
+  prev: BuilderSnapshot,
+  nextDsl: VBIChartDSL,
+  nextCanUndo: boolean,
+  nextCanRedo: boolean,
+): boolean {
+  if (prev.canUndo !== nextCanUndo || prev.canRedo !== nextCanRedo) {
+    return false;
+  }
+  if (prev.dsl === nextDsl) {
+    return true;
+  }
+  if (!prev.dsl) {
+    return false;
+  }
+  try {
+    return JSON.stringify(prev.dsl) === JSON.stringify(nextDsl);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -98,7 +132,8 @@ export function useVbiChart({
       if (!builder) {
         return () => undefined;
       }
-      return builder.subscribe((state) => {
+
+      const unsubscribe = builder.subscribe((state) => {
         const prevRev =
           snapshotRef.current.builder === builder
             ? snapshotRef.current.snapshot.revision
@@ -114,6 +149,39 @@ export function useVbiChart({
         };
         onStoreChange();
       });
+
+      // Re-read builder state on subscription attach to capture any mutations
+      // that occurred between initial getSnapshot() and subscribe() without
+      // breaking snapshot identity when state is unchanged.
+      const currentDsl = builder.build();
+      const currentCanUndo = builder.undoManager.canUndo();
+      const currentCanRedo = builder.undoManager.canRedo();
+      const isSameBuilder = snapshotRef.current.builder === builder;
+      if (
+        !isSameBuilder ||
+        !isSnapshotEqual(
+          snapshotRef.current.snapshot,
+          currentDsl,
+          currentCanUndo,
+          currentCanRedo,
+        )
+      ) {
+        const prevRev = isSameBuilder
+          ? snapshotRef.current.snapshot.revision
+          : 0;
+        snapshotRef.current = {
+          builder,
+          snapshot: {
+            dsl: currentDsl,
+            canUndo: currentCanUndo,
+            canRedo: currentCanRedo,
+            revision: prevRev + 1,
+          },
+        };
+        onStoreChange();
+      }
+
+      return unsubscribe;
     },
     [builder],
   );
@@ -139,6 +207,7 @@ export function useVbiChart({
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const {dsl, canUndo, canRedo, revision} = snapshot;
   const connectorId = dsl?.connectorId ?? '';
+  const builderInstanceKey = builder ? getBuilderInstanceKey(builder) : '';
 
   const [schemaEntry, setSchemaEntry] = useState<{
     key: string;
@@ -151,7 +220,7 @@ export function useVbiChart({
   });
 
   const schemaKey =
-    builder && connectorId ? `${builder.getUUID()}:${connectorId}` : '';
+    builder && connectorId ? `${builderInstanceKey}:${connectorId}` : '';
 
   useEffect(() => {
     if (!builder || !connectorId) {
@@ -182,8 +251,9 @@ export function useVbiChart({
   }, [builder, connectorId, schemaKey]);
 
   const [manualRefreshCount, setManualRefreshCount] = useState(0);
+  const [manualPendingKey, setManualPendingKey] = useState<string | null>(null);
   const queryKey = builder
-    ? `${builder.getUUID()}:${revision}:${manualRefreshCount}`
+    ? `${builderInstanceKey}:${revision}:${manualRefreshCount}`
     : '';
   const isBuilderEmpty = !builder || builder.isEmpty();
 
@@ -198,6 +268,13 @@ export function useVbiChart({
   });
 
   const abortRef = useRef<AbortController | null>(null);
+
+  // Cancel any in-flight automatic or manual query whenever builder changes or unmounts.
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [builder]);
 
   useEffect(() => {
     if (!autoExecute || !builder || isBuilderEmpty) {
@@ -220,7 +297,10 @@ export function useVbiChart({
         }
       })
       .catch((err) => {
-        if (controller.signal.aborted || isAbortError(err)) {
+        if (controller.signal.aborted && isAbortError(err)) {
+          return;
+        }
+        if (controller.signal.aborted) {
           return;
         }
         setQueryEntry({
@@ -247,9 +327,11 @@ export function useVbiChart({
     const controller = new AbortController();
     abortRef.current = controller;
     if (builder.isEmpty()) {
+      setManualPendingKey(null);
       setQueryEntry({key: queryKey, vseed: null, error: null});
       return;
     }
+    setManualPendingKey(queryKey);
     try {
       const nextSeed = (await builder.buildVSeed({
         signal: controller.signal,
@@ -258,7 +340,7 @@ export function useVbiChart({
         setQueryEntry({key: queryKey, vseed: nextSeed, error: null});
       }
     } catch (err) {
-      if (controller.signal.aborted || isAbortError(err)) {
+      if (controller.signal.aborted) {
         return;
       }
       setQueryEntry({
@@ -266,6 +348,8 @@ export function useVbiChart({
         vseed: null,
         error: err instanceof Error ? err : new Error(String(err)),
       });
+    } finally {
+      setManualPendingKey((current) => (current === queryKey ? null : current));
     }
   }, [autoExecute, builder, queryKey]);
 
@@ -304,9 +388,18 @@ export function useVbiChart({
   const schemaError =
     schemaKey && schemaEntry.key === schemaKey ? schemaEntry.error : null;
 
-  const isLoading = Boolean(
+  const isDiscoveringSchema = Boolean(
+    schemaKey && schemaEntry.key !== schemaKey,
+  );
+  const isAutoQueryLoading = Boolean(
     autoExecute && builder && !isBuilderEmpty && queryEntry.key !== queryKey,
   );
+  const isManualQueryLoading = Boolean(
+    !autoExecute && builder && !isBuilderEmpty && manualPendingKey === queryKey,
+  );
+  const isLoading =
+    isAutoQueryLoading || isManualQueryLoading || isDiscoveringSchema;
+
   const vseed =
     builder && !isBuilderEmpty && queryEntry.key === queryKey
       ? queryEntry.vseed

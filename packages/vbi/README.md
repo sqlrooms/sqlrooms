@@ -4,14 +4,14 @@ Headless BI visualization, interactive Visual Query & Nested AND/OR Filter Tree 
 
 ## Features
 
-- **DuckDB-native SQL Connector (`createDuckDbVbiConnector`)**: Bridges `@sqlrooms/duckdb-core` (`DuckDbConnector`) into VBI's `VBIConnector` using `@visactor/vquery`'s native `duckdb` SQL compiler. Compiles all 36+ chart types and Canvas `PivotTable` views into standard read-only `SELECT ... GROUP BY` statements compatible with `isReadOnlySqlSelect`.
-- **In-Memory Connector (`createInMemoryVbiConnector`)**: Queries pre-fetched JavaScript rows or Apache Arrow tables in memory using `@visactor/vquery`'s `InMemoryQueryAdapter`.
+- **DuckDB-native SQL Connector (`createDuckDbVbiConnector`, `useDuckDbVbiConnector`)**: Bridges `@sqlrooms/duckdb` (`useDuckDb`, `useDataTable`) and `@sqlrooms/duckdb-core` (`DuckDbConnector`, `DataTable`, `QualifiedTableName`, `isReadOnlySqlSelect`) into VBI's `VBIConnector` using `@visactor/vquery`'s native `duckdb` SQL compiler. Decodes Arrow `Decimal`, `BigInt`, `Date`, and `Timestamp` vectors with full precision and compiles all 36+ chart types and Canvas `PivotTable` views into standard read-only `SELECT ... GROUP BY` statements.
+- **In-Memory Connector (`createInMemoryVbiConnector`)**: Queries pre-fetched JavaScript rows or Apache Arrow tables in memory using `@visactor/vquery`'s `InMemoryQueryAdapter`, extracting schemas directly from Apache Arrow `table.schema.fields` or full-row inference with safe string-encoded SQL numeric coercion.
 - **Strict Zod v4 Schema & AI Tool (`VbiChartSpecSchema`, `getVbiChartJsonSchema`, `createVbiChartTool`)**: Validates LLM-generated `VBIChartDSL` specifications against Zod v4 schemas and required encoding channels before execution, and exports standard JSON Schema via `z.toJSONSchema`.
 - **Canvas Chart & PivotTable Rendering (`VbiChart`)**: Renders VChart charts and VTable `ListTable` / `PivotTable` / `PivotChart` instances with automatic SQLRooms light/dark theme sync, `ResizeObserver` sizing, and deterministic `release()` teardown.
 - **Full Visual Query Workbench (`VbiChartBuilder`)**: Lazily loads `@visactor/vbi-component`'s `<ChartEditor />` wired to `VBIChartBuilder` with SQLRooms theme tokens, featuring:
   - **Nested AND/OR Filter Tree** (`whereFilter` & `havingFilter`) with visual logic rails, expression preview, and DuckDB distinct-value search
   - **Drag-and-drop Visual Channel Mapping** (`xAxis`, `yAxis`, `primaryYAxis`, `secondaryYAxis`, `color`, `size`, `angle`, `radius`, `row`, `column`, `hierarchy`, `source`, `target`, `player`) with lossless encoding transitions across 36+ charts & Canvas `PivotTable`
-  - **BI Essentials**: date granularities (`toYear`..`toSecond`), statistical aggregations (`sum`, `avg`, `count`, `countDistinct`, `min`, `max`, `median`, `quantile`, `stddev`), number formatting, Aggregate vs Detail mode, row limit, `view <-> edit` toggle, CSV/PNG export, fullscreen, and Yjs CRDT Undo/Redo + SQL/DSL inspector.
+  - **BI Essentials**: date granularities (`toYear`..`toSecond`), statistical aggregations (`sum`, `avg`, `count`, `countDistinct`, `min`, `max`, `median`, `quantile`, `stddev`), number formatting, Aggregate vs Detail mode, row limit, `view <-> edit` toggle, CSV/PNG export, fullscreen, Undo/Redo, and a collapsible read-only SQL preview drawer.
 
 ## Installation
 
@@ -31,43 +31,50 @@ Import the package Tailwind source entry and `@visactor/vbi-component`'s scoped 
 
 ## Usage
 
-### 1. Connect DuckDB to Headless VBI
+### 1. Connect SQLRooms DuckDB Store to Headless VBI
 
 ```tsx
-import {
-  createVBI,
-  registerDuckDbVbiConnector,
-  VbiChartBuilder,
-} from '@sqlrooms/vbi';
-import type {DuckDbConnector} from '@sqlrooms/duckdb-core';
+import {useDuckDbVbiConnector, VbiChartBuilder} from '@sqlrooms/vbi';
+import {useMemo} from 'react';
 
-const vbi = createVBI();
-const handle = registerDuckDbVbiConnector(vbi, {
-  duckDb: connector, // SQLRooms DuckDbConnector
-  tableName: 'sales',
-});
+function SalesExplorer() {
+  // Automatically binds useDuckDb() + useDataTable('sales') with lifecycle cleanup
+  const {vbi, connectorId, compiledSql} = useDuckDbVbiConnector({
+    tableName: 'sales',
+  });
 
-const builder = vbi.chart.create({
-  connectorId: handle.connectorId,
-  chartType: 'column',
-  dimensions: [{id: 'd1', field: 'region', alias: 'Region', encoding: 'xAxis'}],
-  measures: [
-    {
-      id: 'm1',
-      field: 'revenue',
-      alias: 'Revenue',
-      encoding: 'yAxis',
-      aggregate: {func: 'sum'},
-    },
-  ],
-  theme: 'light',
-  locale: 'en-US',
-  version: 0,
-});
+  const builder = useMemo(
+    () =>
+      connectorId
+        ? vbi.chart.create({
+            connectorId,
+            chartType: 'column',
+            dimensions: [
+              {id: 'd1', field: 'region', alias: 'Region', encoding: 'xAxis'},
+            ],
+            measures: [
+              {
+                id: 'm1',
+                field: 'revenue',
+                alias: 'Revenue',
+                encoding: 'yAxis',
+                aggregate: {func: 'sum'},
+              },
+            ],
+            theme: 'light',
+            locale: 'en-US',
+            version: 0,
+          })
+        : null,
+    [vbi, connectorId],
+  );
 
-// Render full interactive visual query workbench with Nested Filter Tree & Channel Shelves
-<VbiChartBuilder builder={builder} />;
+  if (!builder) return null;
+  return <VbiChartBuilder builder={builder} compiledSql={compiledSql} />;
+}
 ```
+
+For headless / non-React usage, use `createDuckDbVbiConnector` or `registerDuckDbVbiConnector` directly with a `DuckDbConnector` and a table name, `QualifiedTableName`, `DataTable`, or read-only `sql` query.
 
 ### 2. Schema-Validated AI Chart Tool
 

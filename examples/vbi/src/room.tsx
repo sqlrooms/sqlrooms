@@ -7,15 +7,13 @@ import {
 } from '@sqlrooms/room-shell';
 import {Badge, Button, Spinner, ThemeProvider, ThemeSwitch} from '@sqlrooms/ui';
 import {
-  createVBI,
-  createVbiChartFromUpdate,
-  registerDuckDbVbiConnector,
-  VbiChart,
+  useDuckDbVbiConnector,
+  useVbiChart,
   VbiChartBuilder,
   type VBIChartBuilder,
   type VBIChartDSLInput,
 } from '@sqlrooms/vbi';
-import {GitCompareArrows, Sparkles} from 'lucide-react';
+import {BarChart3} from 'lucide-react';
 import {useEffect, useMemo, useState, type FC} from 'react';
 import {SAMPLE_SALES_DATA} from './sampleData';
 
@@ -25,7 +23,7 @@ const {roomStore, useRoomStore} = createRoomStore<RoomState>(
   (set, get, store) => ({
     ...createRoomShellSlice({
       config: {
-        title: 'Headless VBI + DuckDB-WASM',
+        title: 'Sales Analytics Studio',
         dataSources: [],
       },
     })(set, get, store),
@@ -41,7 +39,7 @@ interface DemoPreset {
 const DEMO_PRESETS: readonly DemoPreset[] = [
   {
     id: 'stacked-column',
-    label: 'Filter Tree + Column',
+    label: 'Sales by Region',
     buildDsl: (connectorId) => ({
       connectorId,
       chartType: 'column',
@@ -100,7 +98,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   },
   {
     id: 'pivot-table',
-    label: 'Canvas PivotTable',
+    label: 'Regional Pivot',
     buildDsl: (connectorId) => ({
       connectorId,
       chartType: 'pivotTable',
@@ -140,7 +138,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   },
   {
     id: 'dual-axis',
-    label: 'Dual Axis',
+    label: 'Revenue vs Units',
     buildDsl: (connectorId) => ({
       connectorId,
       chartType: 'dualAxis',
@@ -175,7 +173,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   },
   {
     id: 'line-trend',
-    label: 'Trend Line',
+    label: 'Profit Trend',
     buildDsl: (connectorId) => ({
       connectorId,
       chartType: 'line',
@@ -204,7 +202,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   },
   {
     id: 'heatmap',
-    label: 'Heatmap',
+    label: 'Category Heatmap',
     buildDsl: (connectorId) => ({
       connectorId,
       chartType: 'heatmap',
@@ -238,7 +236,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   },
   {
     id: 'scatter',
-    label: 'Scatter',
+    label: 'Revenue vs Profit',
     buildDsl: (connectorId) => ({
       connectorId,
       chartType: 'scatter',
@@ -281,7 +279,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   },
   {
     id: 'donut',
-    label: 'Donut',
+    label: 'Segment Breakdown',
     buildDsl: (connectorId) => ({
       connectorId,
       chartType: 'donut',
@@ -309,7 +307,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   },
   {
     id: 'radar',
-    label: 'Radar',
+    label: 'Regional Profile',
     buildDsl: (connectorId) => ({
       connectorId,
       chartType: 'radar',
@@ -338,108 +336,135 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   },
 ];
 
-const VbiWorkspace: FC = () => {
+const AnalyticsWorkspace: FC = () => {
   const db = useDuckDb();
   const loadTableSchemas = useRoomStore((state) => state.db.loadTableSchemas);
   const [tableReady, setTableReady] = useState(false);
-  const [compiledSql, setCompiledSql] = useState<string>('');
+  const [initError, setInitError] = useState<Error | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [activePresetId, setActivePresetId] =
     useState<string>('stacked-column');
-  const [showCrdtMirror, setShowCrdtMirror] = useState(false);
-  const [syncCount, setSyncCount] = useState(0);
-
-  const vbi = useMemo(() => createVBI(), []);
   const [builder, setBuilder] = useState<VBIChartBuilder | null>(null);
-  const [mirrorBuilder, setMirrorBuilder] = useState<VBIChartBuilder | null>(
-    null,
-  );
 
   useEffect(() => {
-    let disposed = false;
-    let disposeConnector: (() => void) | undefined;
-    let primaryBuilder: VBIChartBuilder | undefined;
-    let mirrorChartBuilder: VBIChartBuilder | undefined;
-    let onDocUpdate: ((update: Uint8Array) => void) | undefined;
-
-    const init = async () => {
-      await db.initialize();
-      await db.loadObjects(SAMPLE_SALES_DATA, 'sales_analytics', {
-        replace: true,
-      });
-      await loadTableSchemas();
-
-      if (disposed) return;
-
-      const handle = registerDuckDbVbiConnector(vbi, {
-        connectorId: 'duckdb:sales_analytics',
-        duckDb: db,
-        tableName: 'sales_analytics',
-        onSqlCompiled: (sql) => setCompiledSql(sql),
-      });
-      disposeConnector = handle.dispose;
-
-      const initialDsl = DEMO_PRESETS[0]!.buildDsl(handle.connectorId);
-      const primary = vbi.chart.create(initialDsl);
-      const mirror = createVbiChartFromUpdate(
-        primary.encodeStateAsUpdate(),
-        undefined,
-        'crdt-init',
-      );
-      primaryBuilder = primary;
-      mirrorChartBuilder = mirror;
-
-      onDocUpdate = (update: Uint8Array) => {
-        mirror.applyUpdate(update, 'crdt-sync');
-        setSyncCount((count) => count + 1);
-      };
-      primary.doc.on('update', onDocUpdate);
-
-      setBuilder(primary);
-      setMirrorBuilder(mirror);
-      setTableReady(true);
+    let cancelled = false;
+    const loadSampleTable = async () => {
+      try {
+        await db.initialize();
+        await db.loadObjects(SAMPLE_SALES_DATA, 'sales_analytics', {
+          replace: true,
+        });
+        await loadTableSchemas();
+        if (!cancelled) {
+          setInitError(null);
+          setTableReady(true);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setInitError(err instanceof Error ? err : new Error(String(err)));
+          setTableReady(false);
+        }
+      }
     };
+    void loadSampleTable();
+    return () => {
+      cancelled = true;
+    };
+  }, [db, loadTableSchemas, retryCount]);
 
-    void init();
+  // Store-native hook binding SQLRooms's DuckDB connector & cached table metadata
+  const {vbi, connectorId, handle} = useDuckDbVbiConnector({
+    connectorId: 'duckdb:sales_analytics',
+    tableName: 'sales_analytics',
+    enabled: tableReady,
+  });
+
+  useEffect(() => {
+    if (!tableReady || !connectorId) {
+      return;
+    }
+
+    const initialDsl = DEMO_PRESETS[0]!.buildDsl(connectorId);
+    const nextBuilder = vbi.chart.create(initialDsl);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBuilder(nextBuilder);
 
     return () => {
-      disposed = true;
-      if (primaryBuilder && onDocUpdate) {
-        primaryBuilder.doc.off('update', onDocUpdate);
-      }
-      primaryBuilder?.undoManager.destroy();
-      primaryBuilder?.doc.destroy();
-      mirrorChartBuilder?.undoManager.destroy();
-      mirrorChartBuilder?.doc.destroy();
-      disposeConnector?.();
+      nextBuilder.undoManager.destroy();
+      nextBuilder.doc.destroy();
+      setBuilder(null);
     };
-  }, [db, loadTableSchemas, vbi]);
+  }, [tableReady, connectorId, vbi]);
+
+  // Observe active chart state without re-running queries so the SQL drawer
+  // always reflects the displayed chart even on ChartEditor cache hits.
+  const {dsl: activeDsl, schema: activeSchema} = useVbiChart({
+    builder,
+    autoExecute: false,
+  });
+
+  const activeSql = useMemo(() => {
+    if (!builder || !handle || !activeDsl || builder.isEmpty()) {
+      return '';
+    }
+    try {
+      return handle.compileSql(
+        builder.buildVQuery(),
+        activeSchema.length > 0 ? activeSchema : undefined,
+        {silent: true},
+      );
+    } catch {
+      return '';
+    }
+  }, [builder, handle, activeDsl, activeSchema]);
 
   const applyPreset = (preset: DemoPreset) => {
-    if (!builder) return;
+    if (!builder || !connectorId) return;
     setActivePresetId(preset.id);
-    builder.replaceDSL(preset.buildDsl('duckdb:sales_analytics'));
+    builder.replaceDSL(preset.buildDsl(connectorId));
   };
+
+  if (initError) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="text-destructive text-sm font-medium">
+          Failed to initialize DuckDB workspace
+        </p>
+        <p className="text-muted-foreground max-w-md font-mono text-xs whitespace-pre-wrap">
+          {initError.message}
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setInitError(null);
+            setRetryCount((count) => count + 1);
+          }}
+        >
+          Retry
+        </Button>
+      </div>
+    );
+  }
 
   if (!tableReady || !builder) {
     return (
       <div className="flex h-full w-full items-center justify-center gap-2 text-sm">
         <Spinner className="h-5 w-5" />
-        <span>Initializing DuckDB-WASM &amp; Headless VBI…</span>
+        <span>Loading DuckDB workspace…</span>
       </div>
     );
   }
 
   return (
     <div className="bg-background text-foreground flex h-screen w-screen flex-col overflow-hidden">
-      {/* Top Bar */}
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
         <div className="flex items-center gap-2.5">
-          <Sparkles className="text-primary h-4 w-4" />
-          <h1 className="text-sm font-semibold">
-            @sqlrooms/vbi — Headless VBI + DuckDB-WASM
-          </h1>
+          <BarChart3 className="text-primary h-4 w-4" />
+          <h1 className="text-sm font-semibold">Sales Analytics Studio</h1>
           <Badge variant="secondary" className="text-[11px]">
-            {SAMPLE_SALES_DATA.length} rows in DuckDB-WASM
+            sales_analytics · {SAMPLE_SALES_DATA.length} rows
           </Badge>
         </div>
 
@@ -458,51 +483,19 @@ const VbiWorkspace: FC = () => {
             </Button>
           ))}
 
-          <Button
-            type="button"
-            size="sm"
-            variant={showCrdtMirror ? 'default' : 'outline'}
-            className="h-7 gap-1 px-2.5 text-xs"
-            data-testid="crdt-mirror-toggle"
-            onClick={() => setShowCrdtMirror((prev) => !prev)}
-          >
-            <GitCompareArrows className="h-3.5 w-3.5" />
-            <span>Yjs Peer Sync ({syncCount})</span>
-          </Button>
-
           <ThemeSwitch />
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex min-h-0 flex-1 gap-3 p-3">
+      <main className="flex min-h-0 flex-1 p-3">
         <div className="min-h-0 flex-1">
           <VbiChartBuilder
             builder={builder}
-            compiledSql={compiledSql}
-            title="Sales Analytics (DuckDB-WASM)"
+            compiledSql={activeSql}
+            title="Sales Analytics"
             minHeight={540}
           />
         </div>
-
-        {showCrdtMirror && mirrorBuilder && (
-          <aside
-            data-testid="crdt-mirror-panel"
-            className="bg-card flex w-[420px] shrink-0 flex-col overflow-hidden rounded-lg border"
-          >
-            <div className="flex items-center justify-between border-b px-3 py-2">
-              <span className="text-xs font-semibold">
-                Yjs CRDT Peer Mirror (Live applyUpdate)
-              </span>
-              <Badge variant="outline" className="text-[10px]">
-                {syncCount} updates
-              </Badge>
-            </div>
-            <div className="min-h-0 flex-1 p-3">
-              <VbiChart builder={mirrorBuilder} minHeight={360} />
-            </div>
-          </aside>
-        )}
       </main>
     </div>
   );
@@ -511,7 +504,7 @@ const VbiWorkspace: FC = () => {
 export const Room: FC = () => (
   <ThemeProvider defaultTheme="light" storageKey="sqlrooms-vbi-example-theme">
     <RoomShell className="h-screen w-screen" roomStore={roomStore}>
-      <VbiWorkspace />
+      <AnalyticsWorkspace />
     </RoomShell>
   </ThemeProvider>
 );

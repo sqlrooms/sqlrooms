@@ -77,6 +77,11 @@ export interface VbiChartToolOptions {
    */
   getDuckDbConnector?: () => DuckDbConnector | Promise<DuckDbConnector>;
   /**
+   * When `true`, validates LLM-supplied `sqlQuery` and compiled DuckDB queries
+   * against DuckDB's `json_serialize_sql` + SQLRooms's `isReadOnlySqlSelect`.
+   */
+  enforceReadOnlySql?: boolean;
+  /**
    * Optional custom DSL validator run after Zod validation.
    */
   validateDsl?: (
@@ -97,6 +102,7 @@ export function createVbiChartTool({
   description = DEFAULT_VBI_CHART_DESCRIPTION,
   defaultTableName,
   getDuckDbConnector,
+  enforceReadOnlySql,
   validateDsl,
 }: VbiChartToolOptions = {}) {
   return tool({
@@ -138,6 +144,7 @@ export function createVbiChartTool({
       }
 
       let compiledSql: string | undefined;
+      let matchedZeroRows = false;
       if (getDuckDbConnector) {
         const targetTable = params.tableName ?? defaultTableName;
         const targetSql = params.sqlQuery;
@@ -147,6 +154,7 @@ export function createVbiChartTool({
             const connectorHandle = createDuckDbVbiConnector({
               connectorId: validatedDsl.connectorId,
               duckDb,
+              ...(enforceReadOnlySql !== undefined ? {enforceReadOnlySql} : {}),
               ...(targetSql ? {sql: targetSql} : {tableName: targetTable}),
             });
             const vbi = createVBI();
@@ -165,18 +173,7 @@ export function createVbiChartTool({
               `SELECT 1 FROM (${compiledSql}) AS __vbi_validate LIMIT 1`,
               {signal: abortSignal},
             );
-            if (checkResult.numRows === 0) {
-              return {
-                success: false,
-                details:
-                  'Compiled DuckDB query returned no rows. Check filters or field names and try again.',
-                dsl: null,
-                compiledSql,
-                tableName: params.tableName,
-                sqlQuery: params.sqlQuery,
-                error: 'Query returned no rows',
-              };
-            }
+            matchedZeroRows = checkResult.numRows === 0;
           } catch (error) {
             const message =
               error instanceof Error ? error.message : String(error);
@@ -195,7 +192,9 @@ export function createVbiChartTool({
 
       return {
         success: true,
-        details: `Created VBI ${validatedDsl.chartType} specification successfully.`,
+        details: matchedZeroRows
+          ? `Created VBI ${validatedDsl.chartType} specification successfully (note: query currently matches 0 rows).`
+          : `Created VBI ${validatedDsl.chartType} specification successfully.`,
         dsl: validatedDsl,
         compiledSql,
         tableName: params.tableName,

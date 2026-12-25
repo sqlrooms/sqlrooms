@@ -53,6 +53,58 @@ export const SQLROOMS_VBI_DARK_THEME_TOKEN: HostThemeToken = {
   borderRadius: 8,
 };
 
+const CHART_TYPE_LABELS: Record<string, string> = {
+  table: 'Table',
+  pivotTable: 'Pivot Table',
+  column: 'Column',
+  columnParallel: 'Grouped Column',
+  columnPercent: '100% Column',
+  bar: 'Bar',
+  barParallel: 'Grouped Bar',
+  barPercent: '100% Bar',
+  line: 'Line',
+  area: 'Area',
+  areaPercent: '100% Area',
+  dualAxis: 'Dual Axis',
+  pie: 'Pie',
+  donut: 'Donut',
+  rose: 'Rose',
+  roseParallel: 'Grouped Rose',
+  scatter: 'Scatter',
+  bubble: 'Bubble',
+  heatmap: 'Heatmap',
+  radar: 'Radar',
+  funnel: 'Funnel',
+  treemap: 'Treemap',
+  sunburst: 'Sunburst',
+  circlePacking: 'Circle Packing',
+  sankey: 'Sankey',
+  waterfall: 'Waterfall',
+  boxPlot: 'Box Plot',
+  histogram: 'Histogram',
+  raceColumn: 'Race Column',
+  raceBar: 'Race Bar',
+  raceScatter: 'Race Scatter',
+  raceLine: 'Race Line',
+  racePie: 'Race Pie',
+  raceDonut: 'Race Donut',
+  wordcloud: 'Word Cloud',
+  liquid: 'Liquid',
+  linearProgress: 'Progress Bar',
+  circularProgress: 'Circular Progress',
+  gauge: 'Gauge',
+};
+
+function formatChartTypeLabel(chartType: string): string {
+  const mapped = CHART_TYPE_LABELS[chartType];
+  if (mapped) {
+    return mapped;
+  }
+  return chartType
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/^./, (ch) => ch.toUpperCase());
+}
+
 function subscribeSystemDarkMode(onChange: () => void): () => void {
   if (
     typeof window === 'undefined' ||
@@ -78,7 +130,7 @@ function getSystemDarkModeSnapshot(): boolean {
 }
 
 export interface VbiChartBuilderProps {
-  /** Headless `VBIChartBuilder` instance owning the Yjs DSL state and UndoManager. */
+  /** Headless `VBIChartBuilder` instance owning the chart state and UndoManager. */
   builder: VBIChartBuilder;
   /** Controlled mode (`'edit'` visual workbench or `'view'` clean preview). */
   mode?: ChartEditorMode;
@@ -92,35 +144,26 @@ export interface VbiChartBuilderProps {
   themeToken?: HostThemeToken;
   /** UI and chart locale passed to `@visactor/vbi-component`. Defaults to `'en-US'`. */
   locale?: ChartEditorLocale;
-  /** Whether to hide the inner toolbar theme toggle (defaults to `true` when synced with SQLRooms theme). */
-  hideTheme?: boolean;
   /** Whether to hide the inner toolbar locale selector. Defaults to `false`. */
   hideLocale?: boolean;
-  /** Optional compiled read-only DuckDB SQL displayed in the DSL/SQL inspector drawer. */
+  /** Optional compiled read-only DuckDB SQL displayed in the collapsible SQL drawer. */
   compiledSql?: string;
-  /** Optional title displayed in the SQLRooms header bar. */
+  /** Optional title displayed in the SQLRooms header bar. Defaults to `'Visual Explorer'`. */
   title?: string;
   /** Optional class name for the root container. */
   className?: string;
   /** Minimum height of the workbench container in pixels. Defaults to `540`. */
   minHeight?: number;
-  /** Whether to render the top SQLRooms header bar with Yjs Undo/Redo and DSL/SQL inspector. Defaults to `true`. */
+  /** Whether to render the top SQLRooms header bar with Undo/Redo and SQL drawer toggle. Defaults to `true`. */
   showHeader?: boolean;
-  /** Whether to show the DSL/SQL inspector toggle in the header bar. Defaults to `true`. */
+  /** Whether to show the read-only SQL drawer toggle when `compiledSql` is available. Defaults to `true`. */
   showInspector?: boolean;
 }
 
 /**
- * Full-featured Headless VBI visual query & chart workbench for SQLRooms,
+ * Full-featured interactive chart & pivot explorer for SQLRooms,
  * powered by lazily-loaded `@visactor/vbi-component` (`<ChartEditor />`) and
  * synced with `@sqlrooms/ui` themes.
- *
- * Exposes all flagship Headless VBI capabilities backed by DuckDB or in-memory
- * connectors:
- * - Nested AND/OR Tree Filter (`whereFilter` & `havingFilter`) with distinct-value search
- * - Drag-and-drop Visual Channel Mapping shelves across 36+ Canvas charts & Canvas `PivotTable`
- * - Date granularities (`toYear`..`toSecond`), full statistical aggregations, number formatting,
- *   Aggregate vs Detail mode, row limits, CSV/PNG export, and Yjs CRDT Undo/Redo.
  */
 export const VbiChartBuilder: FC<VbiChartBuilderProps> = ({
   builder,
@@ -130,10 +173,9 @@ export const VbiChartBuilder: FC<VbiChartBuilderProps> = ({
   theme: explicitTheme,
   themeToken,
   locale = 'en-US',
-  hideTheme = true,
   hideLocale = false,
   compiledSql,
-  title = 'VBI Visual Explorer',
+  title = 'Visual Explorer',
   className,
   minHeight = 540,
   showHeader = true,
@@ -153,14 +195,14 @@ export const VbiChartBuilder: FC<VbiChartBuilderProps> = ({
       ? 'dark'
       : 'light');
 
-  // Observe Yjs DSL & UndoManager state without running duplicate buildVSeed queries
+  // Observe builder state & UndoManager without running duplicate buildVSeed queries
   // (ChartEditor executes queries via its own LRU-cached useVisualQuery hook).
   const {dsl, canUndo, canRedo, undo, redo} = useVbiChart({
     builder,
     autoExecute: false,
   });
 
-  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [sqlDrawerOpen, setSqlDrawerOpen] = useState(false);
 
   const mergedThemeToken = useMemo<HostThemeToken>(() => {
     const base =
@@ -169,6 +211,8 @@ export const VbiChartBuilder: FC<VbiChartBuilderProps> = ({
         : SQLROOMS_VBI_LIGHT_THEME_TOKEN;
     return themeToken ? {...base, ...themeToken} : base;
   }, [effectiveTheme, themeToken]);
+
+  const canShowSql = Boolean(showInspector && compiledSql);
 
   return (
     <div
@@ -188,9 +232,9 @@ export const VbiChartBuilder: FC<VbiChartBuilderProps> = ({
               <Badge
                 variant="secondary"
                 data-testid="vbi-active-chart-type"
-                className="h-5 px-1.5 font-mono text-[10px]"
+                className="h-5 px-1.5 text-[10px]"
               >
-                {dsl.chartType}
+                {formatChartTypeLabel(dsl.chartType)}
               </Badge>
             )}
           </div>
@@ -222,17 +266,17 @@ export const VbiChartBuilder: FC<VbiChartBuilderProps> = ({
               <Redo2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Redo</span>
             </Button>
-            {showInspector && (
+            {canShowSql && (
               <Button
                 type="button"
                 size="sm"
-                variant={inspectorOpen ? 'default' : 'outline'}
+                variant={sqlDrawerOpen ? 'default' : 'outline'}
                 className="h-7 gap-1 px-2 text-xs"
-                data-testid="vbi-inspector-toggle"
-                onClick={() => setInspectorOpen((prev) => !prev)}
+                data-testid="vbi-sql-toggle"
+                onClick={() => setSqlDrawerOpen((prev) => !prev)}
               >
                 <Code2 className="h-3.5 w-3.5" />
-                <span>DSL / SQL</span>
+                <span>SQL</span>
               </Button>
             )}
           </div>
@@ -248,7 +292,7 @@ export const VbiChartBuilder: FC<VbiChartBuilderProps> = ({
                 className="text-muted-foreground flex h-full w-full items-center justify-center gap-2 text-sm"
               >
                 <Spinner className="h-4 w-4" />
-                <span>Loading VBI Visual Explorer…</span>
+                <span>Loading Visual Explorer…</span>
               </div>
             }
           >
@@ -261,36 +305,22 @@ export const VbiChartBuilder: FC<VbiChartBuilderProps> = ({
               theme={effectiveTheme}
               themeToken={mergedThemeToken}
               locale={locale}
-              hideTheme={hideTheme}
+              hideTheme
               hideLocale={hideLocale}
               className="h-full w-full"
             />
           </Suspense>
         </div>
 
-        {showHeader && showInspector && inspectorOpen && (
+        {showHeader && canShowSql && sqlDrawerOpen && (
           <div
-            data-testid="vbi-inspector-panel"
-            className="bg-muted/20 flex w-full shrink-0 flex-col gap-3 overflow-auto border-t p-3 text-xs lg:w-96 lg:border-t-0 lg:border-l"
+            data-testid="vbi-sql-panel"
+            className="bg-muted/20 flex w-full shrink-0 flex-col gap-2 overflow-auto border-t p-3 text-xs lg:w-96 lg:border-t-0 lg:border-l"
           >
-            {compiledSql && (
-              <div>
-                <div className="text-muted-foreground mb-1 font-semibold">
-                  Compiled DuckDB SQL (Read-Only SELECT)
-                </div>
-                <pre className="bg-background overflow-x-auto rounded border p-2 font-mono text-[11px] whitespace-pre-wrap">
-                  {compiledSql}
-                </pre>
-              </div>
-            )}
-            <div>
-              <div className="text-muted-foreground mb-1 font-semibold">
-                Headless VBIChartDSL (Yjs CRDT Snapshot)
-              </div>
-              <pre className="bg-background overflow-x-auto rounded border p-2 font-mono text-[11px] whitespace-pre-wrap">
-                {JSON.stringify(dsl, null, 2)}
-              </pre>
-            </div>
+            <div className="text-muted-foreground font-semibold">SQL Query</div>
+            <pre className="bg-background overflow-x-auto rounded border p-2 font-mono text-[11px] whitespace-pre-wrap">
+              {compiledSql}
+            </pre>
           </div>
         )}
       </div>

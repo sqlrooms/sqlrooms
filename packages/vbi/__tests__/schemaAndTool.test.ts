@@ -354,4 +354,111 @@ describe('createVbiChartTool', () => {
       vbi.connectors.unregister(connectorId);
     }
   });
+
+  it('rejects multi-statement or non-read-only LLM sqlQuery when enforceReadOnlySql is enabled', async () => {
+    const mockDuckDb = {
+      query: (sql: string) => {
+        if (sql.includes('json_serialize_sql')) {
+          return createQueryHandle(
+            Promise.resolve({
+              numRows: 1,
+              toArray: () => [
+                {
+                  json_serialize_sql: JSON.stringify({
+                    error: false,
+                    statements: [{node: {type: 'DELETE_QUERY_NODE'}}],
+                  }),
+                },
+              ],
+            }),
+          );
+        }
+        return createQueryHandle(
+          Promise.resolve({numRows: 0, toArray: () => []}),
+        );
+      },
+    } as unknown as DuckDbConnector;
+
+    const chartTool = createVbiChartTool({
+      getDuckDbConnector: () => mockDuckDb,
+      enforceReadOnlySql: true,
+    });
+
+    const output = await chartTool.execute!(
+      {
+        dsl: {
+          connectorId: 'duckdb:sql',
+          chartType: 'column',
+          dimensions: [{field: 'region', encoding: 'xAxis'}],
+          measures: [
+            {field: 'revenue', encoding: 'yAxis', aggregate: {func: 'sum'}},
+          ],
+          theme: 'light',
+          locale: 'en-US',
+          version: 0,
+        },
+        sqlQuery: 'DELETE FROM sales',
+        reasoning: 'Attempt non-read-only SQL.',
+      },
+      {toolCallId: 'call-5', messages: []},
+    );
+
+    expect(output).toMatchObject({
+      success: false,
+      dsl: null,
+    });
+    if ('error' in output) {
+      expect(output.error).toMatch(/non-read-only SQL/i);
+    }
+  });
+
+  it('treats valid dry-run queries returning 0 rows as successful with informational feedback', async () => {
+    const mockDuckDb = {
+      query: (sql: string) => {
+        if (sql.startsWith('DESCRIBE')) {
+          return createQueryHandle(
+            Promise.resolve({
+              numRows: 2,
+              toArray: () => [
+                {column_name: 'region', column_type: 'VARCHAR'},
+                {column_name: 'revenue', column_type: 'DOUBLE'},
+              ],
+            }),
+          );
+        }
+        return createQueryHandle(
+          Promise.resolve({numRows: 0, toArray: () => []}),
+        );
+      },
+    } as unknown as DuckDbConnector;
+
+    const chartTool = createVbiChartTool({
+      defaultTableName: 'sales',
+      getDuckDbConnector: () => mockDuckDb,
+    });
+
+    const output = await chartTool.execute!(
+      {
+        dsl: {
+          connectorId: 'duckdb:sales',
+          chartType: 'column',
+          dimensions: [{field: 'region', encoding: 'xAxis'}],
+          measures: [
+            {field: 'revenue', encoding: 'yAxis', aggregate: {func: 'sum'}},
+          ],
+          theme: 'light',
+          locale: 'en-US',
+          version: 0,
+        },
+        reasoning: 'Valid filter that happens to match 0 rows.',
+      },
+      {toolCallId: 'call-6', messages: []},
+    );
+
+    expect(output).toMatchObject({success: true});
+    if ('dsl' in output) {
+      expect(output.dsl?.chartType).toBe('column');
+      expect(output.details).toContain('0 rows');
+    }
+  });
 });

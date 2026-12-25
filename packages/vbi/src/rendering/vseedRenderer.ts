@@ -43,6 +43,8 @@ export interface MountedVSeedHandle {
   instance: VChart | ListTable | PivotTable | PivotChart;
   /** Resizes the rendered canvas to match container dimensions. */
   resize: () => void;
+  /** Exports the rendered Canvas visualization as a PNG data URL. */
+  getDataURL: () => Promise<string>;
   /** Releases all Canvas / DOM resources cleanly. */
   release: () => void;
 }
@@ -136,6 +138,7 @@ export function mountVSeed(
       resize: () => {
         tableInstance.resize();
       },
+      getDataURL: async () => tableInstance.exportImg(),
       release: () => {
         tableInstance.release();
       },
@@ -159,6 +162,7 @@ export function mountVSeed(
           vchart.resizeSync(rect.width, rect.height);
         }
       },
+      getDataURL: async () => await vchart.getDataURL(),
       release: () => {
         vchart.release();
       },
@@ -176,6 +180,7 @@ export function mountVSeed(
       resize: () => {
         tableInstance.resize();
       },
+      getDataURL: async () => tableInstance.exportImg(),
       release: () => {
         tableInstance.release();
       },
@@ -187,11 +192,12 @@ export function mountVSeed(
     spec as PivotTableConstructorOptions,
   );
   return {
-    kind: 'pivotTable',
+    kind,
     instance: pivotInstance,
     resize: () => {
       pivotInstance.resize();
     },
+    getDataURL: async () => pivotInstance.exportImg(),
     release: () => {
       pivotInstance.release();
     },

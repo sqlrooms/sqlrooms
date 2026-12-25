@@ -27,6 +27,8 @@ export interface VbiChartProps {
   minHeight?: number;
   /** Message displayed when no dimensions/measures are configured yet. */
   emptyMessage?: string;
+  /** Callback invoked when the VChart / VTable handle is mounted (e.g. for PNG export via `handle.getDataURL()`). */
+  onReady?: (handle: MountedVSeedHandle) => void;
   /** Callback invoked if VChart or VTable throws while mounting. */
   onRenderError?: (error: Error) => void;
 }
@@ -72,6 +74,7 @@ export const VbiChart: FC<VbiChartProps> = ({
   style,
   minHeight = 320,
   emptyMessage = 'Add a dimension or measure to render a visualization.',
+  onReady,
   onRenderError,
 }) => {
   const {theme: sqlRoomsTheme} = useTheme();
@@ -107,6 +110,13 @@ export const VbiChart: FC<VbiChartProps> = ({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const handleRef = useRef<MountedVSeedHandle | null>(null);
+  const onReadyRef = useRef(onReady);
+  const onRenderErrorRef = useRef(onRenderError);
+
+  useEffect(() => {
+    onReadyRef.current = onReady;
+    onRenderErrorRef.current = onRenderError;
+  }, [onReady, onRenderError]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -119,9 +129,15 @@ export const VbiChart: FC<VbiChartProps> = ({
     try {
       handle = mountVSeed(container, activeVSeed, {theme: effectiveTheme});
       handleRef.current = handle;
+      queueMicrotask(() => {
+        if (!cancelled) {
+          setRenderErrorState(null);
+        }
+      });
+      onReadyRef.current?.(handle);
     } catch (err) {
       const normalized = err instanceof Error ? err : new Error(String(err));
-      onRenderError?.(normalized);
+      onRenderErrorRef.current?.(normalized);
       queueMicrotask(() => {
         if (!cancelled) {
           setRenderErrorState({
@@ -161,7 +177,7 @@ export const VbiChart: FC<VbiChartProps> = ({
         handleRef.current = null;
       }
     };
-  }, [activeVSeed, effectiveTheme, onRenderError]);
+  }, [activeVSeed, effectiveTheme]);
 
   const activeRenderError =
     renderErrorState &&

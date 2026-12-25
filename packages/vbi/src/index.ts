@@ -3,11 +3,24 @@
  * @packageDocumentation
  */
 
-// DuckDB & In-Memory VBI Connectors
+// DuckDB, Arrow & In-Memory VBI Connectors
+export {
+  arrowCellToVbiValue,
+  arrowDecimalToVbiValue,
+  arrowTableToVbiRows,
+  extractSchemaFromArrowTable,
+  hasArrowSchema,
+  mapArrowTypeToVbiType,
+  type VbiCellValue,
+} from './connectors/arrowUtils';
+
 export {
   createDuckDbVbiConnector,
+  isDuckDbDataTable,
+  mapDataTableToVbiSchema,
   mapDuckDbTypeToVbiType,
   registerDuckDbVbiConnector,
+  validateReadOnlyDuckDbSql,
   type DuckDbTableTarget,
   type DuckDbVbiConnectorHandle,
   type DuckDbVbiConnectorOptions,
@@ -16,6 +29,7 @@ export {
 export {
   createInMemoryVbiConnector,
   inferSchemaFromRows,
+  parseSafeNumericString,
   registerInMemoryVbiConnector,
   type InMemoryVbiConnectorHandle,
   type InMemoryVbiConnectorOptions,
@@ -71,6 +85,12 @@ export {
 export {createVbiChartFromUpdate} from './crdt/yjsSync';
 
 // React Hooks & Components
+export {
+  useDuckDbVbiConnector,
+  type UseDuckDbVbiConnectorOptions,
+  type UseDuckDbVbiConnectorResult,
+} from './hooks/useDuckDbVbiConnector';
+
 export {
   useVbiChart,
   type UseVbiChartOptions,
