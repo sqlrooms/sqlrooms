@@ -178,6 +178,10 @@
         "description": "S3-compatible storage browser with uploads and directory management."
       },
       {
+        "name": "vbi",
+        "description": "Headless BI visualization, visual query builder, Canvas pivot table, DuckDB connector, and Zod-validated AI chart tools powered by VisActor VBI."
+      },
+      {
         "name": "webcontainer",
         "description": "WebContainer state slice and runtime helpers for app-building workflows."
       }
