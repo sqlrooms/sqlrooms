@@ -73,6 +73,34 @@ jest.unstable_mockModule('@visactor/vbi-component/chart-editor', () => ({
         >
           Pivot
         </button>
+        <button
+          type="button"
+          data-testid="mock-clear-fields"
+          onClick={() => {
+            for (const dim of builder.dimensions.toJSON()) {
+              builder.dimensions.remove(dim.id);
+            }
+            for (const mea of builder.measures.toJSON()) {
+              builder.measures.remove(mea.id);
+            }
+          }}
+        >
+          Clear Fields
+        </button>
+        <button
+          type="button"
+          data-testid="mock-add-fields"
+          onClick={() => {
+            builder.dimensions.add('region', (node) => {
+              node.setAlias('Region').setEncoding('xAxis');
+            });
+            builder.measures.add('revenue', (node) => {
+              node.setAlias('Revenue').setEncoding('yAxis');
+            });
+          }}
+        >
+          Add Fields
+        </button>
       </div>
     );
   },
@@ -801,6 +829,128 @@ describe('useDuckDbVbiConnector store-native hook', () => {
     builder.undoManager.destroy();
     builder.doc.destroy();
   });
+
+  it('ignores obsolete-key schema recovery completions during manual refresh with autoExecute=false', async () => {
+    const sharedVbi = createVBI();
+    const builder = sharedVbi.chart.create({
+      connectorId: 'duckdb:manual_refresh_race',
+      chartType: 'column',
+      dimensions: [
+        {id: 'd_region', field: 'region', alias: 'Region', encoding: 'xAxis'},
+      ],
+      measures: [
+        {
+          id: 'm_rev',
+          field: 'revenue',
+          alias: 'Revenue',
+          encoding: 'yAxis',
+          aggregate: {func: 'sum'},
+        },
+      ],
+      theme: 'light',
+      locale: 'en-US',
+      version: 0,
+    });
+
+    const schemaResult = [
+      {name: 'region', type: 'string' as const},
+      {name: 'revenue', type: 'number' as const},
+    ];
+    let getSchemaCallCount = 0;
+    const getSchemaSpy = jest
+      .spyOn(builder, 'getSchema')
+      .mockImplementation(async () => {
+        getSchemaCallCount += 1;
+        if (getSchemaCallCount === 1) {
+          throw new Error('Initial schema discovery failed');
+        }
+        return schemaResult;
+      });
+
+    let resolveBuild!: (seed: VSeed) => void;
+    const buildSpy = jest.spyOn(builder, 'buildVSeed').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveBuild = resolve as (seed: VSeed) => void;
+        }),
+    );
+
+    const ManualRaceHarness: FC = () => {
+      const {schema, error, isLoading, vseed, refresh} = useVbiChart({
+        builder,
+        autoExecute: false,
+      });
+      return (
+        <div>
+          <span data-testid="race-error">{error?.message ?? ''}</span>
+          <span data-testid="race-schema">
+            {schema.map((c) => c.name).join(',')}
+          </span>
+          <span data-testid="race-loading">{String(isLoading)}</span>
+          <span data-testid="race-has-seed">{String(Boolean(vseed))}</span>
+          <button
+            type="button"
+            data-testid="race-refresh"
+            onClick={() => {
+              void refresh();
+            }}
+          >
+            Refresh
+          </button>
+        </div>
+      );
+    };
+
+    const {unmount} = render(<ManualRaceHarness />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('race-error')).toHaveTextContent(
+        'Initial schema discovery failed',
+      );
+      expect(screen.getByTestId('race-loading')).toHaveTextContent('false');
+    });
+
+    // Trigger manual refresh: increments schemaKey (retry #1) while manual buildVSeed
+    // captures the old schemaKey (retry #0).
+    fireEvent.click(screen.getByTestId('race-refresh'));
+
+    // New-key schema discovery succeeds before manual build completes.
+    await waitFor(() => {
+      expect(screen.getByTestId('race-schema')).toHaveTextContent(
+        'region,revenue',
+      );
+      expect(screen.getByTestId('race-error')).toHaveTextContent('');
+    });
+    expect(getSchemaCallCount).toBe(2);
+
+    // Now finish the manual build that captured the obsolete schemaKey.
+    resolveBuild({
+      chartType: 'column',
+      dataset: ROWS,
+      dimensions: [{id: 'd_region', alias: 'Region'}],
+      measures: [{id: 'm_rev', alias: 'Revenue'}],
+      theme: 'light',
+      locale: 'en-US',
+    } as unknown as VSeed);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('race-has-seed')).toHaveTextContent('true');
+      expect(screen.getByTestId('race-loading')).toHaveTextContent('false');
+    });
+
+    // Obsolete-key recovery must NOT overwrite current schema or trigger extra getSchema.
+    expect(screen.getByTestId('race-schema')).toHaveTextContent(
+      'region,revenue',
+    );
+    expect(screen.getByTestId('race-error')).toHaveTextContent('');
+    expect(getSchemaCallCount).toBe(2);
+
+    getSchemaSpy.mockRestore();
+    buildSpy.mockRestore();
+    unmount();
+    builder.undoManager.destroy();
+    builder.doc.destroy();
+  });
 });
 
 describe('VbiChartToolResult AI chat renderer', () => {
@@ -947,6 +1097,266 @@ describe('VbiChartToolResult AI chat renderer', () => {
     fireEvent.click(screen.getByTestId('vbi-tool-done-button'));
     expect(screen.getByTestId('vbi-tool-chart-type')).toHaveTextContent(
       'Pivot Table',
+    );
+  });
+
+  it('isolates connector registrations across independently mounted tool results sharing duckdb:sql while preserving same-instance source updates', async () => {
+    const executedSql: string[] = [];
+    mockStoreState.connector = {
+      query: (sql: string) => {
+        executedSql.push(sql);
+        if (sql.startsWith('DESCRIBE')) {
+          return createQueryHandle(
+            Promise.resolve({
+              numRows: 2,
+              toArray: () => [
+                {column_name: 'region', column_type: 'VARCHAR'},
+                {column_name: 'revenue', column_type: 'DOUBLE'},
+              ],
+            }),
+          );
+        }
+        if (sql.includes('sales_north')) {
+          return createQueryHandle(
+            Promise.resolve({
+              numRows: 1,
+              toArray: () => [{d_region: 'North', m_rev: 111}],
+            }),
+          );
+        }
+        if (sql.includes('sales_south')) {
+          return createQueryHandle(
+            Promise.resolve({
+              numRows: 1,
+              toArray: () => [{d_region: 'South', m_rev: 222}],
+            }),
+          );
+        }
+        if (sql.includes('sales_east')) {
+          return createQueryHandle(
+            Promise.resolve({
+              numRows: 1,
+              toArray: () => [{d_region: 'East', m_rev: 333}],
+            }),
+          );
+        }
+        return createQueryHandle(
+          Promise.resolve({numRows: 0, toArray: () => []}),
+        );
+      },
+    } as unknown as DuckDbConnector;
+
+    const sharedDsl = {
+      uuid: 'shared-sql-dsl',
+      connectorId: 'duckdb:sql',
+      chartType: 'column' as const,
+      dimensions: [
+        {
+          id: 'd_region',
+          field: 'region',
+          alias: 'Region',
+          encoding: 'xAxis' as const,
+        },
+      ],
+      measures: [
+        {
+          id: 'm_rev',
+          field: 'revenue',
+          alias: 'Revenue',
+          encoding: 'yAxis' as const,
+          aggregate: {func: 'sum' as const},
+        },
+      ],
+      whereFilter: {id: 'root', op: 'and' as const, conditions: []},
+      havingFilter: {id: 'root', op: 'and' as const, conditions: []},
+      theme: 'light' as const,
+      locale: 'en-US' as const,
+      version: 0,
+    };
+
+    const {rerender} = render(
+      <ThemeProvider defaultTheme="light">
+        <div data-testid="result-first">
+          <VbiChartToolResult
+            enforceReadOnlySql={false}
+            output={{
+              success: true,
+              details: 'North chart',
+              sqlQuery: 'SELECT region, revenue FROM sales_north',
+              dsl: sharedDsl,
+            }}
+          />
+        </div>
+        <div data-testid="result-second">
+          <VbiChartToolResult
+            enforceReadOnlySql={false}
+            output={{
+              success: true,
+              details: 'South chart',
+              sqlQuery: 'SELECT region, revenue FROM sales_south',
+              dsl: sharedDsl,
+            }}
+          />
+        </div>
+      </ThemeProvider>,
+    );
+
+    const getLatestDatasetFor = (wrapperTestId: string) => {
+      const wrapper = screen.getByTestId(wrapperTestId);
+      const matchingCalls = mockMountVSeed.mock.calls.filter(([el]) =>
+        wrapper.contains(el as Node),
+      );
+      const lastCall = matchingCalls[matchingCalls.length - 1];
+      return (lastCall?.[1] as {dataset?: unknown[]} | undefined)?.dataset;
+    };
+
+    await waitFor(() => {
+      expect(getLatestDatasetFor('result-first')).toEqual([
+        {d_region: 'North', m_rev: 111},
+      ]);
+      expect(getLatestDatasetFor('result-second')).toEqual([
+        {d_region: 'South', m_rev: 222},
+      ]);
+    });
+
+    // Both SQL previews match their own source queries
+    const toggles = screen.getAllByTestId('vbi-tool-sql-toggle');
+    fireEvent.click(toggles[0]!);
+    fireEvent.click(toggles[1]!);
+    const panels = screen.getAllByTestId('vbi-tool-sql-panel');
+    expect(panels[0]).toHaveTextContent('sales_north');
+    expect(panels[1]).toHaveTextContent('sales_south');
+
+    // Intentional source replacement on the first mounted result refreshes ONLY the first result
+    const secondMountCountBefore = mockMountVSeed.mock.calls.filter(([el]) =>
+      screen.getByTestId('result-second').contains(el as Node),
+    ).length;
+
+    rerender(
+      <ThemeProvider defaultTheme="light">
+        <div data-testid="result-first">
+          <VbiChartToolResult
+            enforceReadOnlySql={false}
+            output={{
+              success: true,
+              details: 'East chart',
+              sqlQuery: 'SELECT region, revenue FROM sales_east',
+              dsl: sharedDsl,
+            }}
+          />
+        </div>
+        <div data-testid="result-second">
+          <VbiChartToolResult
+            enforceReadOnlySql={false}
+            output={{
+              success: true,
+              details: 'South chart',
+              sqlQuery: 'SELECT region, revenue FROM sales_south',
+              dsl: sharedDsl,
+            }}
+          />
+        </div>
+      </ThemeProvider>,
+    );
+
+    await waitFor(() => {
+      expect(getLatestDatasetFor('result-first')).toEqual([
+        {d_region: 'East', m_rev: 333},
+      ]);
+    });
+
+    const secondMountCountAfter = mockMountVSeed.mock.calls.filter(([el]) =>
+      screen.getByTestId('result-second').contains(el as Node),
+    ).length;
+    expect(secondMountCountAfter).toBe(secondMountCountBefore);
+    expect(getLatestDatasetFor('result-second')).toEqual([
+      {d_region: 'South', m_rev: 222},
+    ]);
+  });
+
+  it('clears the SQL preview when the live builder becomes empty and resumes compilation when fields are added back', async () => {
+    render(
+      <ThemeProvider defaultTheme="light">
+        <VbiChartToolResult
+          output={{
+            success: true,
+            details: 'Created chart.',
+            tableName: 'sales',
+            compiledSql:
+              'SELECT "region", sum("revenue") FROM "main"."sales" GROUP BY "region"',
+            dsl: {
+              uuid: 'tool-chart-empty-sql',
+              connectorId: 'duckdb:sales',
+              chartType: 'column',
+              dimensions: [
+                {
+                  id: 'd_region',
+                  field: 'region',
+                  alias: 'Region',
+                  encoding: 'xAxis',
+                },
+              ],
+              measures: [
+                {
+                  id: 'm_rev',
+                  field: 'revenue',
+                  alias: 'Revenue',
+                  encoding: 'yAxis',
+                  aggregate: {func: 'sum'},
+                },
+              ],
+              whereFilter: {id: 'root', op: 'and', conditions: []},
+              havingFilter: {id: 'root', op: 'and', conditions: []},
+              theme: 'light',
+              locale: 'en-US',
+              version: 0,
+            },
+          }}
+        />
+      </ThemeProvider>,
+    );
+
+    await waitFor(() => {
+      expect(mockMountVSeed).toHaveBeenCalled();
+    });
+
+    // Open SQL preview in view mode and confirm SQL is shown initially
+    fireEvent.click(screen.getByTestId('vbi-tool-sql-toggle'));
+    expect(screen.getByTestId('vbi-tool-sql-panel')).toHaveTextContent(
+      /SELECT .*sum\("revenue"\)/i,
+    );
+
+    // Enter edit mode -> SQL toggle is visible in VbiChartBuilder
+    fireEvent.click(screen.getByTestId('vbi-tool-edit-button'));
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-vbi-chart-editor')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('vbi-sql-toggle')).toBeInTheDocument();
+
+    // Remove all dimensions and measures -> SQL preview must clear (no stale query)
+    fireEvent.click(screen.getByTestId('mock-clear-fields'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('vbi-sql-toggle')).not.toBeInTheDocument();
+    });
+
+    // Return to view mode while empty -> view-mode SQL toggle and panel remain hidden
+    fireEvent.click(screen.getByTestId('vbi-tool-done-button'));
+    expect(screen.queryByTestId('vbi-tool-sql-toggle')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('vbi-tool-sql-panel')).not.toBeInTheDocument();
+
+    // Re-enter edit mode and add fields back -> live SQL compilation resumes
+    fireEvent.click(screen.getByTestId('vbi-tool-edit-button'));
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-vbi-chart-editor')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId('mock-add-fields'));
+    await waitFor(() => {
+      expect(screen.getByTestId('vbi-sql-toggle')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('vbi-sql-toggle'));
+    expect(screen.getByTestId('vbi-sql-panel')).toHaveTextContent(
+      /SELECT .*sum\("revenue"\)/i,
     );
   });
 });

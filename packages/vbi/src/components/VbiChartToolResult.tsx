@@ -7,7 +7,14 @@ import type {
   HostThemeToken,
 } from '@visactor/vbi-component';
 import {Check, Code2, SlidersHorizontal} from 'lucide-react';
-import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type {DuckDbTableTarget} from '../connectors/duckDbVbiConnector';
 import {useDuckDbVbiConnector} from '../hooks/useDuckDbVbiConnector';
 import {useVbiChart} from '../hooks/useVbiChart';
@@ -109,6 +116,7 @@ export function VbiChartToolResult({
   minHeight = 360,
   enforceReadOnlySql,
 }: VbiChartToolResultProps): ReactNode {
+  const instanceId = useId();
   const dsl = output?.success ? output.dsl : null;
   const sqlQuery = output?.sqlQuery;
   const resolvedTableName: DuckDbTableTarget | undefined = sqlQuery
@@ -118,9 +126,12 @@ export function VbiChartToolResult({
       inferTableNameFromConnectorId(dsl?.connectorId));
 
   const hasSource = Boolean(dsl && (sqlQuery || resolvedTableName));
+  const scopedConnectorId = hasSource
+    ? `${dsl?.connectorId || (sqlQuery ? 'duckdb:sql' : 'duckdb:tool')}:result:${instanceId}`
+    : undefined;
 
   const {vbi, connectorId, handle, compiledSql} = useDuckDbVbiConnector({
-    connectorId: dsl?.connectorId,
+    connectorId: scopedConnectorId,
     duckDb,
     ...(sqlQuery ? {sqlQuery} : {tableName: resolvedTableName}),
     enabled: hasSource,
@@ -162,7 +173,10 @@ export function VbiChartToolResult({
   });
 
   const effectiveSql = useMemo(() => {
-    if (builder && handle && liveDsl && !builder.isEmpty()) {
+    if (builder?.isEmpty()) {
+      return '';
+    }
+    if (builder && handle && liveDsl) {
       try {
         return handle.compileSql(
           builder.buildVQuery(),

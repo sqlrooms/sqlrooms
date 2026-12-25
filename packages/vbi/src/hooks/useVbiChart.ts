@@ -8,6 +8,7 @@ import type {VSeed} from '@visactor/vseed';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -16,6 +17,9 @@ import {
   getConnectorRevision,
   subscribeConnectorRevision,
 } from '../connectors/connectorRegistry';
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export interface UseVbiChartOptions {
   /** Headless VBI chart builder instance. */
@@ -252,6 +256,11 @@ export function useVbiChart({
       ? `${builderInstanceKey}:${connectorId}:${connectorRevision}:${sourceVersion}:${schemaRetryCount}`
       : '';
 
+  const latestSchemaKeyRef = useRef(schemaKey);
+  useIsomorphicLayoutEffect(() => {
+    latestSchemaKeyRef.current = schemaKey;
+  }, [schemaKey]);
+
   useEffect(() => {
     if (!builder || !connectorId) {
       return;
@@ -312,7 +321,11 @@ export function useVbiChart({
       expectedSchemaKey: string,
       signal: AbortSignal,
     ) => {
-      if (!expectedSchemaKey) {
+      if (
+        !expectedSchemaKey ||
+        signal.aborted ||
+        latestSchemaKeyRef.current !== expectedSchemaKey
+      ) {
         return;
       }
       const current = schemaEntryRef.current;
@@ -322,7 +335,10 @@ export function useVbiChart({
       void activeBuilder
         .getSchema()
         .then((discovered) => {
-          if (!signal.aborted) {
+          if (
+            !signal.aborted &&
+            latestSchemaKeyRef.current === expectedSchemaKey
+          ) {
             setSchemaEntry({
               key: expectedSchemaKey,
               schema: discovered,
