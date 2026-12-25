@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+@import '@sqlrooms/ui/tailwind-preset.css';
+@import '@sqlrooms/room-shell/tailwind.css';
+@import '@sqlrooms/vbi/tailwind.css';
+@import '@visactor/vbi-component/styles.css';
+
+@source '../index.html';
+@source './**/*.{ts,tsx}';
+
+#root {
+  width: 100vw;
+  height: 100vh;
+}

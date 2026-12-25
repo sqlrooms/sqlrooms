@@ -1,0 +1,100 @@
+# @sqlrooms/vbi
+
+Headless BI visualization, interactive Visual Query & Nested AND/OR Filter Tree workbench, Canvas PivotTable, DuckDB SQL connector, and Zod v4 validated AI chart tools for SQLRooms, powered by [VisActor VBI](https://github.com/VisActor/VBI) (`@visactor/vbi`, `@visactor/vbi-component`, `@visactor/vquery`, `@visactor/vseed`, `@visactor/vchart`, `@visactor/vtable`).
+
+## Features
+
+- **DuckDB-native SQL Connector (`createDuckDbVbiConnector`)**: Bridges `@sqlrooms/duckdb-core` (`DuckDbConnector`) into VBI's `VBIConnector` using `@visactor/vquery`'s native `duckdb` SQL compiler. Compiles all 36+ chart types and Canvas `PivotTable` views into standard read-only `SELECT ... GROUP BY` statements compatible with `isReadOnlySqlSelect`.
+- **In-Memory Connector (`createInMemoryVbiConnector`)**: Queries pre-fetched JavaScript rows or Apache Arrow tables in memory using `@visactor/vquery`'s `InMemoryQueryAdapter`.
+- **Strict Zod v4 Schema & AI Tool (`VbiChartSpecSchema`, `getVbiChartJsonSchema`, `createVbiChartTool`)**: Validates LLM-generated `VBIChartDSL` specifications against Zod v4 schemas and required encoding channels before execution, and exports standard JSON Schema via `z.toJSONSchema`.
+- **Canvas Chart & PivotTable Rendering (`VbiChart`)**: Renders VChart charts and VTable `ListTable` / `PivotTable` / `PivotChart` instances with automatic SQLRooms light/dark theme sync, `ResizeObserver` sizing, and deterministic `release()` teardown.
+- **Full Visual Query Workbench (`VbiChartBuilder`)**: Lazily loads `@visactor/vbi-component`'s `<ChartEditor />` wired to `VBIChartBuilder` with SQLRooms theme tokens, featuring:
+  - **Nested AND/OR Filter Tree** (`whereFilter` & `havingFilter`) with visual logic rails, expression preview, and DuckDB distinct-value search
+  - **Drag-and-drop Visual Channel Mapping** (`xAxis`, `yAxis`, `primaryYAxis`, `secondaryYAxis`, `color`, `size`, `angle`, `radius`, `row`, `column`, `hierarchy`, `source`, `target`, `player`) with lossless encoding transitions across 36+ charts & Canvas `PivotTable`
+  - **BI Essentials**: date granularities (`toYear`..`toSecond`), statistical aggregations (`sum`, `avg`, `count`, `countDistinct`, `min`, `max`, `median`, `quantile`, `stddev`), number formatting, Aggregate vs Detail mode, row limit, `view <-> edit` toggle, CSV/PNG export, fullscreen, and Yjs CRDT Undo/Redo + SQL/DSL inspector.
+
+## Installation
+
+```bash
+pnpm add @sqlrooms/vbi
+```
+
+## Styling
+
+Import the package Tailwind source entry and `@visactor/vbi-component`'s scoped stylesheet (no Tailwind preflight) in your app's CSS alongside `@sqlrooms/ui/tailwind-preset.css`:
+
+```css
+@import '@sqlrooms/ui/tailwind-preset.css';
+@import '@sqlrooms/vbi/tailwind.css';
+@import '@visactor/vbi-component/styles.css';
+```
+
+## Usage
+
+### 1. Connect DuckDB to Headless VBI
+
+```tsx
+import {
+  createVBI,
+  registerDuckDbVbiConnector,
+  VbiChartBuilder,
+} from '@sqlrooms/vbi';
+import type {DuckDbConnector} from '@sqlrooms/duckdb-core';
+
+const vbi = createVBI();
+const handle = registerDuckDbVbiConnector(vbi, {
+  duckDb: connector, // SQLRooms DuckDbConnector
+  tableName: 'sales',
+});
+
+const builder = vbi.chart.create({
+  connectorId: handle.connectorId,
+  chartType: 'column',
+  dimensions: [{id: 'd1', field: 'region', alias: 'Region', encoding: 'xAxis'}],
+  measures: [
+    {
+      id: 'm1',
+      field: 'revenue',
+      alias: 'Revenue',
+      encoding: 'yAxis',
+      aggregate: {func: 'sum'},
+    },
+  ],
+  theme: 'light',
+  locale: 'en-US',
+  version: 0,
+});
+
+// Render full interactive visual query workbench with Nested Filter Tree & Channel Shelves
+<VbiChartBuilder builder={builder} />;
+```
+
+### 2. Schema-Validated AI Chart Tool
+
+```ts
+import {createVbiChartTool, getVbiChartJsonSchema} from '@sqlrooms/vbi';
+
+const vbiChartTool = createVbiChartTool({
+  defaultTableName: 'sales',
+  getDuckDbConnector: () => roomStore.getState().db.getConnector(),
+});
+
+// Export JSON Schema for code editors or structured outputs
+const jsonSchema = getVbiChartJsonSchema();
+```
+
+### 3. Yjs CRDT Sync & Undo/Redo
+
+Every `VBIChartBuilder` is backed by a Yjs `Y.Doc` and `UndoManager`:
+
+```ts
+import {createVbiChartFromUpdate} from '@sqlrooms/vbi';
+
+builder.chartType.changeChartType('pivotTable');
+builder.undoManager.undo();
+
+// Sync chart state across peers
+const update = builder.encodeStateAsUpdate();
+const peerBuilder = createVbiChartFromUpdate(update);
+builder.doc.on('update', (delta) => peerBuilder.applyUpdate(delta));
+```
