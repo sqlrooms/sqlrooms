@@ -1,9 +1,16 @@
-import type {DuckDbConnector} from '@sqlrooms/duckdb-core';
+import {
+  getRawSqlTableReference,
+  makeQualifiedTableName,
+  type DuckDbConnector,
+  type QualifiedTableName,
+} from '@sqlrooms/duckdb-core';
 import {createVBI, type VBIChartDSL} from '@visactor/vbi';
 import {tool} from 'ai';
 import {z} from 'zod';
 import {
   createDuckDbVbiConnector,
+  isDuckDbDataTable,
+  validateReadOnlyDuckDbSql,
   type DuckDbTableTarget,
 } from '../connectors/duckDbVbiConnector';
 import {
@@ -11,6 +18,26 @@ import {
   VbiChartSpecSchema,
   validateVbiChartDsl,
 } from '../schema/vbiChartSchema';
+
+function resolveTableTargetName(
+  target: DuckDbTableTarget | undefined,
+): string | undefined {
+  if (!target) {
+    return undefined;
+  }
+  if (typeof target === 'string') {
+    return target;
+  }
+  if (isDuckDbDataTable(target)) {
+    return getRawSqlTableReference(target.table);
+  }
+  if (
+    typeof (target as Partial<QualifiedTableName>).toFullString === 'function'
+  ) {
+    return getRawSqlTableReference(target as QualifiedTableName);
+  }
+  return getRawSqlTableReference(makeQualifiedTableName(target));
+}
 
 /**
  * Zod v4 input schema for the AI VBI chart tool.
@@ -143,18 +170,24 @@ export function createVbiChartTool({
         }
       }
 
+      const resolvedTableName = params.sqlQuery
+        ? params.tableName
+        : (params.tableName ?? resolveTableTargetName(defaultTableName));
+
       let compiledSql: string | undefined;
       let matchedZeroRows = false;
       if (getDuckDbConnector) {
         const targetTable = params.tableName ?? defaultTableName;
         const targetSql = params.sqlQuery;
+        const shouldEnforceReadOnly = enforceReadOnlySql ?? Boolean(targetSql);
         if (targetTable || targetSql) {
           try {
             const duckDb = await getDuckDbConnector();
+            abortSignal?.throwIfAborted();
             const connectorHandle = createDuckDbVbiConnector({
               connectorId: validatedDsl.connectorId,
               duckDb,
-              ...(enforceReadOnlySql !== undefined ? {enforceReadOnlySql} : {}),
+              enforceReadOnlySql: shouldEnforceReadOnly,
               ...(targetSql ? {sql: targetSql} : {tableName: targetTable}),
             });
             const vbi = createVBI();
@@ -167,7 +200,22 @@ export function createVbiChartTool({
               builder.doc.destroy();
             }
             const schema = await connectorHandle.connector.discoverSchema();
+            abortSignal?.throwIfAborted();
             compiledSql = connectorHandle.compileSql(vqueryDsl, schema);
+
+            if (shouldEnforceReadOnly) {
+              const isReadOnly = await validateReadOnlyDuckDbSql(
+                duckDb,
+                compiledSql,
+                abortSignal,
+              );
+              if (!isReadOnly) {
+                throw new Error(
+                  'Refused to execute non-read-only SQL statement in DuckDB VBI connector.',
+                );
+              }
+              abortSignal?.throwIfAborted();
+            }
 
             const checkResult = await duckDb.query(
               `SELECT 1 FROM (${compiledSql}) AS __vbi_validate LIMIT 1`,
@@ -182,7 +230,7 @@ export function createVbiChartTool({
               details: `DuckDB query validation failed: ${message}. Please verify field names and aggregations and try again.`,
               dsl: null,
               compiledSql,
-              tableName: params.tableName,
+              tableName: resolvedTableName,
               sqlQuery: params.sqlQuery,
               error: message,
             };
@@ -197,7 +245,7 @@ export function createVbiChartTool({
           : `Created VBI ${validatedDsl.chartType} specification successfully.`,
         dsl: validatedDsl,
         compiledSql,
-        tableName: params.tableName,
+        tableName: resolvedTableName,
         sqlQuery: params.sqlQuery,
       };
     },

@@ -845,4 +845,67 @@ describe('createInMemoryVbiConnector', () => {
     expect(result.dataset).toEqual([{total: 100}]);
     await handle.close();
   });
+
+  it('preserves __proto__ columns in arrowTableToVbiRows and keeps unsafe Arrow Int64 columns exact in memory', async () => {
+    const protoCols: Record<string, arrow.Vector> = {
+      label: arrow.vectorFromArray(['a', 'b']),
+    };
+    Object.defineProperty(protoCols, '__proto__', {
+      value: arrow.vectorFromArray(['alpha', 'beta']),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+    const protoTable = new arrow.Table(protoCols);
+    const protoRows = arrowTableToVbiRows(protoTable);
+    expect(
+      Object.prototype.hasOwnProperty.call(protoRows[0], '__proto__'),
+    ).toBe(true);
+    expect(protoRows[0]?.['__proto__']).toBe('alpha');
+    expect(protoRows[1]?.['__proto__']).toBe('beta');
+
+    const mixedInt64Table = new arrow.Table({
+      region: arrow.vectorFromArray(['NA', 'NA']),
+      safe_units: arrow.makeVector({
+        data: BigInt64Array.from([10n, 20n]),
+        type: new arrow.Int64(),
+      }),
+      unsafe_id: arrow.makeVector({
+        data: BigInt64Array.from([9007199254740993n, 9007199254740994n]),
+        type: new arrow.Int64(),
+      }),
+    });
+
+    const handle = createInMemoryVbiConnector({arrowTable: mixedInt64Table});
+    const schema = await handle.connector.discoverSchema();
+    expect(schema).toEqual([
+      {name: 'region', type: 'string'},
+      {name: 'safe_units', type: 'number'},
+      {name: 'unsafe_id', type: 'string'},
+    ]);
+
+    const exactResult = await handle.connector.query({
+      connectorId: handle.connectorId,
+      schema,
+      queryDSL: {
+        select: [
+          {field: 'unsafe_id'},
+          {field: 'safe_units', alias: 'total_units', aggr: {func: 'sum'}},
+        ],
+        groupBy: ['unsafe_id'],
+      },
+    });
+    expect(exactResult.dataset.map((row) => row.unsafe_id).sort()).toEqual([
+      '9007199254740993',
+      '9007199254740994',
+    ]);
+    expect(
+      exactResult.dataset.reduce(
+        (sum, row) => sum + Number(row.total_units ?? 0),
+        0,
+      ),
+    ).toBe(30);
+
+    await handle.close();
+  });
 });

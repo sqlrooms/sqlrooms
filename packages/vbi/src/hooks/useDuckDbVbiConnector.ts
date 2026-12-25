@@ -1,5 +1,4 @@
 import {
-  getTableIdentity,
   useDataTable,
   useDuckDb,
   type DataTable,
@@ -14,8 +13,13 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
-import {registerOwnedConnector} from '../connectors/connectorRegistry';
+import {
+  getConnectorRevision,
+  registerOwnedConnector,
+  subscribeConnectorRevision,
+} from '../connectors/connectorRegistry';
 import {
   createDuckDbVbiConnector,
   isDuckDbDataTable,
@@ -92,6 +96,8 @@ export interface UseDuckDbVbiConnectorResult {
   compiledSql: string;
   /** Whether the connector is ready for VBI chart queries. */
   isReady: boolean;
+  /** Monotonic revision incremented whenever this connector's registered source changes. */
+  sourceVersion: number;
   /** Clears cached schema metadata so the next query rediscovers table columns. */
   invalidateSchemaCache: () => void;
 }
@@ -110,22 +116,61 @@ function isResolvedQualifiedTableName(
   );
 }
 
+function buildDefaultConnectorIdFromRequest(
+  tableName: DuckDbTableTarget | undefined,
+  sqlQuery: string | undefined,
+): string | undefined {
+  if (sqlQuery) {
+    return 'duckdb:sql';
+  }
+  if (!tableName) {
+    return undefined;
+  }
+  if (typeof tableName === 'string') {
+    return `duckdb:${tableName}`;
+  }
+  if (isDuckDbDataTable(tableName)) {
+    return `duckdb:${[tableName.table.database, tableName.table.schema, tableName.table.table].filter(Boolean).join('.')}`;
+  }
+  if (isResolvedQualifiedTableName(tableName)) {
+    return `duckdb:${[tableName.database, tableName.schema, tableName.table].filter(Boolean).join('.')}`;
+  }
+  return `duckdb:${[tableName.database, tableName.schema, tableName.table].filter(Boolean).join('.')}`;
+}
+
 function serializeTargetKey(target: DuckDbTableTarget | undefined): string {
   if (!target) return '';
-  if (typeof target === 'string') return `str:${target}`;
+  if (typeof target === 'string') {
+    return JSON.stringify(['str', target]);
+  }
   if (isDuckDbDataTable(target)) {
-    const cols = target.columns.map((c) => `${c.name}:${c.type}`).join(',');
-    return `dt:${getTableIdentity(target.table)}|${cols}`;
+    return JSON.stringify([
+      'dt',
+      target.table.database ?? null,
+      target.table.schema ?? null,
+      target.table.table,
+      target.columns.map((c) => [c.name, c.type]),
+    ]);
   }
   if (isResolvedQualifiedTableName(target)) {
-    return `qtn:${getTableIdentity(target)}`;
+    return JSON.stringify([
+      'qtn',
+      target.database ?? null,
+      target.schema ?? null,
+      target.table,
+    ]);
   }
-  return `obj:${target.database ?? ''}.${target.schema ?? ''}.${target.table}`;
+  return JSON.stringify([
+    'obj',
+    target.database ?? null,
+    target.schema ?? null,
+    target.table,
+  ]);
 }
 
 function serializeSchemaKey(schema: VBISchema | undefined): string {
   if (!schema) return '';
-  return schema.map((col) => `${col.name}:${col.type}`).join(',');
+  return JSON.stringify(schema.map((col) => [col.name, col.type]));
 }
 
 /**
@@ -149,15 +194,28 @@ export function useDuckDbVbiConnector({
   onSqlCompiled,
 }: UseDuckDbVbiConnectorOptions): UseDuckDbVbiConnectorResult {
   const storeConnector = useDuckDb();
+  const usingStoreConnector =
+    !explicitDuckDb || explicitDuckDb === storeConnector;
   const duckDb = explicitDuckDb ?? storeConnector;
 
   const lookupTarget =
-    typeof tableName === 'string' || isResolvedQualifiedTableName(tableName)
+    usingStoreConnector &&
+    (typeof tableName === 'string' || isResolvedQualifiedTableName(tableName))
       ? tableName
       : undefined;
   const storeDataTable = useDataTable(lookupTarget);
-  const dataTable = isDuckDbDataTable(tableName) ? tableName : storeDataTable;
+  const dataTable = isDuckDbDataTable(tableName)
+    ? tableName
+    : usingStoreConnector
+      ? storeDataTable
+      : undefined;
   const effectiveTarget = dataTable ?? tableName;
+
+  // Derive the default connectorId strictly from the caller's requested target
+  // so resolving room metadata asynchronously never mutates connectorId and
+  // resets downstream chart builders.
+  const resolvedConnectorId =
+    connectorId ?? buildDefaultConnectorIdFromRequest(tableName, sqlQuery);
 
   const internalVbi = useMemo(() => createVBI(), []);
   const vbi = externalVbi ?? internalVbi;
@@ -184,7 +242,7 @@ export function useDuckDbVbiConnector({
 
     let createdHandle: DuckDbVbiConnectorHandle | null = null;
     createdHandle = createDuckDbVbiConnector({
-      connectorId,
+      connectorId: resolvedConnectorId,
       duckDb,
       ...(sqlQuery ? {sql: sqlQuery} : {tableName: effectiveTarget}),
       schema,
@@ -204,7 +262,7 @@ export function useDuckDbVbiConnector({
   }, [
     enabled,
     hasSource,
-    connectorId,
+    resolvedConnectorId,
     duckDb,
     sqlQuery,
     targetKey,
@@ -231,6 +289,22 @@ export function useDuckDbVbiConnector({
     );
   }, [vbi, handle]);
 
+  const activeConnectorId = handle?.connectorId ?? '';
+  const subscribeSourceVersion = useCallback(
+    (onChange: () => void) =>
+      subscribeConnectorRevision(activeConnectorId, onChange),
+    [activeConnectorId],
+  );
+  const getSourceVersionSnapshot = useCallback(
+    () => getConnectorRevision(activeConnectorId),
+    [activeConnectorId],
+  );
+  const sourceVersion = useSyncExternalStore(
+    subscribeSourceVersion,
+    getSourceVersionSnapshot,
+    getSourceVersionSnapshot,
+  );
+
   const invalidateSchemaCache = useCallback(() => {
     handle?.invalidateSchemaCache();
   }, [handle]);
@@ -245,6 +319,7 @@ export function useDuckDbVbiConnector({
     dataTable,
     compiledSql,
     isReady: Boolean(handle),
+    sourceVersion,
     invalidateSchemaCache,
   };
 }

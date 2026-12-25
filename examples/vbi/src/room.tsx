@@ -279,7 +279,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
   },
   {
     id: 'donut',
-    label: 'Segment Breakdown',
+    label: 'Category Breakdown',
     buildDsl: (connectorId) => ({
       connectorId,
       chartType: 'donut',

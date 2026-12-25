@@ -1,16 +1,10 @@
-import {cn, Spinner, useTheme} from '@sqlrooms/ui';
+import {cn, Spinner} from '@sqlrooms/ui';
 import type {VBIChartBuilder} from '@visactor/vbi';
 import type {VSeed} from '@visactor/vseed';
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type FC,
-} from 'react';
+import {useEffect, useRef, useState, type CSSProperties, type FC} from 'react';
 import {useVbiChart} from '../hooks/useVbiChart';
 import {mountVSeed, type MountedVSeedHandle} from '../rendering/vseedRenderer';
+import {useEffectiveVbiTheme} from './chartUiUtils';
 
 export interface VbiChartProps {
   /** Pre-built `VSeed` specification to render. */
@@ -33,39 +27,6 @@ export interface VbiChartProps {
   onRenderError?: (error: Error) => void;
 }
 
-function subscribeSystemDarkMode(onChange: () => void): () => void {
-  if (
-    typeof window === 'undefined' ||
-    typeof window.matchMedia !== 'function'
-  ) {
-    return () => undefined;
-  }
-  const mq = window.matchMedia('(prefers-color-scheme: dark)');
-  mq.addEventListener('change', onChange);
-  return () => {
-    mq.removeEventListener('change', onChange);
-  };
-}
-
-function getSystemDarkModeSnapshot(): boolean {
-  if (
-    typeof window === 'undefined' ||
-    typeof window.matchMedia !== 'function'
-  ) {
-    return false;
-  }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
-}
-
-/**
- * Canvas renderer for Headless VBI specifications via `@visactor/vseed`,
- * `@visactor/vchart` (36+ chart types), and `@visactor/vtable` (`ListTable`,
- * `PivotTable`, `PivotChart`).
- *
- * Automatically syncs with SQLRooms light/dark theme, observes container
- * resize via `ResizeObserver`, and releases Canvas resources cleanly on
- * unmount or update.
- */
 export const VbiChart: FC<VbiChartProps> = ({
   vseed: externalVSeed,
   builder = null,
@@ -77,12 +38,7 @@ export const VbiChart: FC<VbiChartProps> = ({
   onReady,
   onRenderError,
 }) => {
-  const {theme: sqlRoomsTheme} = useTheme();
-  const resolvedSystemDark = useSyncExternalStore(
-    subscribeSystemDarkMode,
-    getSystemDarkModeSnapshot,
-    () => false,
-  );
+  const effectiveTheme = useEffectiveVbiTheme(explicitTheme);
 
   const builderState = useVbiChart({
     builder: externalVSeed === undefined ? builder : null,
@@ -94,13 +50,6 @@ export const VbiChart: FC<VbiChartProps> = ({
   const isLoading =
     externalVSeed === undefined ? builderState.isLoading : false;
   const queryError = externalVSeed === undefined ? builderState.error : null;
-
-  const effectiveTheme: 'light' | 'dark' =
-    explicitTheme ??
-    (sqlRoomsTheme === 'dark' ||
-    (sqlRoomsTheme === 'system' && resolvedSystemDark)
-      ? 'dark'
-      : 'light');
 
   const [renderErrorState, setRenderErrorState] = useState<{
     vseed: VSeed;
@@ -136,6 +85,13 @@ export const VbiChart: FC<VbiChartProps> = ({
       });
       onReadyRef.current?.(handle);
     } catch (err) {
+      if (handle) {
+        handle.release();
+        if (handleRef.current === handle) {
+          handleRef.current = null;
+        }
+        handle = null;
+      }
       const normalized = err instanceof Error ? err : new Error(String(err));
       onRenderErrorRef.current?.(normalized);
       queueMicrotask(() => {

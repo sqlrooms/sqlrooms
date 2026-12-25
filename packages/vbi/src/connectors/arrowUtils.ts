@@ -268,7 +268,12 @@ export function arrowTableToVbiRows(
     for (let colIndex = 0; colIndex < columns.length; colIndex += 1) {
       const column = columns[colIndex]!;
       const rawValue = column.vector?.get(rowIndex);
-      row[column.name] = arrowCellToVbiValue(column.type, rawValue);
+      Object.defineProperty(row, column.name, {
+        value: arrowCellToVbiValue(column.type, rawValue),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     rows[rowIndex] = row;
   }

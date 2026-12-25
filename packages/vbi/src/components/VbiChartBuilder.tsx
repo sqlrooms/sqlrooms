@@ -1,4 +1,4 @@
-import {Badge, Button, cn, Spinner, useTheme} from '@sqlrooms/ui';
+import {Badge, Button, cn, Spinner} from '@sqlrooms/ui';
 import type {VBIChartBuilder} from '@visactor/vbi';
 import type {
   ChartEditorLocale,
@@ -6,15 +6,9 @@ import type {
   HostThemeToken,
 } from '@visactor/vbi-component';
 import {Code2, Redo2, Undo2} from 'lucide-react';
-import {
-  lazy,
-  Suspense,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-  type FC,
-} from 'react';
+import {lazy, Suspense, useMemo, useState, type FC} from 'react';
 import {useVbiChart} from '../hooks/useVbiChart';
+import {formatChartTypeLabel, useEffectiveVbiTheme} from './chartUiUtils';
 
 const LazyVbiChartEditor = lazy(async () => {
   const mod = await import('@visactor/vbi-component/chart-editor');
@@ -52,82 +46,6 @@ export const SQLROOMS_VBI_DARK_THEME_TOKEN: HostThemeToken = {
   colorBorderSecondary: 'hsl(240 3.7% 15.9%)',
   borderRadius: 8,
 };
-
-const CHART_TYPE_LABELS: Record<string, string> = {
-  table: 'Table',
-  pivotTable: 'Pivot Table',
-  column: 'Column',
-  columnParallel: 'Grouped Column',
-  columnPercent: '100% Column',
-  bar: 'Bar',
-  barParallel: 'Grouped Bar',
-  barPercent: '100% Bar',
-  line: 'Line',
-  area: 'Area',
-  areaPercent: '100% Area',
-  dualAxis: 'Dual Axis',
-  pie: 'Pie',
-  donut: 'Donut',
-  rose: 'Rose',
-  roseParallel: 'Grouped Rose',
-  scatter: 'Scatter',
-  bubble: 'Bubble',
-  heatmap: 'Heatmap',
-  radar: 'Radar',
-  funnel: 'Funnel',
-  treemap: 'Treemap',
-  sunburst: 'Sunburst',
-  circlePacking: 'Circle Packing',
-  sankey: 'Sankey',
-  waterfall: 'Waterfall',
-  boxPlot: 'Box Plot',
-  histogram: 'Histogram',
-  raceColumn: 'Race Column',
-  raceBar: 'Race Bar',
-  raceScatter: 'Race Scatter',
-  raceLine: 'Race Line',
-  racePie: 'Race Pie',
-  raceDonut: 'Race Donut',
-  wordcloud: 'Word Cloud',
-  liquid: 'Liquid',
-  linearProgress: 'Progress Bar',
-  circularProgress: 'Circular Progress',
-  gauge: 'Gauge',
-};
-
-function formatChartTypeLabel(chartType: string): string {
-  const mapped = CHART_TYPE_LABELS[chartType];
-  if (mapped) {
-    return mapped;
-  }
-  return chartType
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/^./, (ch) => ch.toUpperCase());
-}
-
-function subscribeSystemDarkMode(onChange: () => void): () => void {
-  if (
-    typeof window === 'undefined' ||
-    typeof window.matchMedia !== 'function'
-  ) {
-    return () => undefined;
-  }
-  const mq = window.matchMedia('(prefers-color-scheme: dark)');
-  mq.addEventListener('change', onChange);
-  return () => {
-    mq.removeEventListener('change', onChange);
-  };
-}
-
-function getSystemDarkModeSnapshot(): boolean {
-  if (
-    typeof window === 'undefined' ||
-    typeof window.matchMedia !== 'function'
-  ) {
-    return false;
-  }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
-}
 
 export interface VbiChartBuilderProps {
   /** Headless `VBIChartBuilder` instance owning the chart state and UndoManager. */
@@ -181,19 +99,7 @@ export const VbiChartBuilder: FC<VbiChartBuilderProps> = ({
   showHeader = true,
   showInspector = true,
 }) => {
-  const {theme: sqlRoomsTheme} = useTheme();
-  const resolvedSystemDark = useSyncExternalStore(
-    subscribeSystemDarkMode,
-    getSystemDarkModeSnapshot,
-    () => false,
-  );
-
-  const effectiveTheme: 'light' | 'dark' =
-    explicitTheme ??
-    (sqlRoomsTheme === 'dark' ||
-    (sqlRoomsTheme === 'system' && resolvedSystemDark)
-      ? 'dark'
-      : 'light');
+  const effectiveTheme = useEffectiveVbiTheme(explicitTheme);
 
   // Observe builder state & UndoManager without running duplicate buildVSeed queries
   // (ChartEditor executes queries via its own LRU-cached useVisualQuery hook).

@@ -34,12 +34,16 @@ Import the package Tailwind source entry and `@visactor/vbi-component`'s scoped 
 ### 1. Connect SQLRooms DuckDB Store to Headless VBI
 
 ```tsx
-import {useDuckDbVbiConnector, VbiChartBuilder} from '@sqlrooms/vbi';
+import {
+  useDuckDbVbiConnector,
+  useVbiChart,
+  VbiChartBuilder,
+} from '@sqlrooms/vbi';
 import {useMemo} from 'react';
 
 function SalesExplorer() {
   // Automatically binds useDuckDb() + useDataTable('sales') with lifecycle cleanup
-  const {vbi, connectorId, compiledSql} = useDuckDbVbiConnector({
+  const {vbi, connectorId, handle} = useDuckDbVbiConnector({
     tableName: 'sales',
   });
 
@@ -69,26 +73,59 @@ function SalesExplorer() {
     [vbi, connectorId],
   );
 
+  // Compile SQL from the active builder state so the SQL drawer stays accurate
+  // even when ChartEditor restores cached views after Undo/Redo
+  const {dsl, schema} = useVbiChart({builder, autoExecute: false});
+  const activeSql = useMemo(() => {
+    if (!builder || !handle || !dsl || builder.isEmpty()) return '';
+    try {
+      return handle.compileSql(
+        builder.buildVQuery(),
+        schema.length > 0 ? schema : undefined,
+        {silent: true},
+      );
+    } catch {
+      return '';
+    }
+  }, [builder, handle, dsl, schema]);
+
   if (!builder) return null;
-  return <VbiChartBuilder builder={builder} compiledSql={compiledSql} />;
+  return <VbiChartBuilder builder={builder} compiledSql={activeSql} />;
 }
 ```
 
 For headless / non-React usage, use `createDuckDbVbiConnector` or `registerDuckDbVbiConnector` directly with a `DuckDbConnector` and a table name, `QualifiedTableName`, `DataTable`, or read-only `sql` query.
 
-### 2. Schema-Validated AI Chart Tool
+### 2. Schema-Validated AI Chart Tool & Chat Renderer
 
-```ts
-import {createVbiChartTool, getVbiChartJsonSchema} from '@sqlrooms/vbi';
+Register `createVbiChartTool` and `VbiChartToolResult` directly in `createAiSlice` (mirroring `@sqlrooms/vega`'s `createVegaChartTool` + `VegaChartToolResult`):
 
-const vbiChartTool = createVbiChartTool({
-  defaultTableName: 'sales',
-  getDuckDbConnector: () => roomStore.getState().db.getConnector(),
-});
+```tsx
+import {
+  createVbiChartTool,
+  getVbiChartJsonSchema,
+  VbiChartToolResult,
+} from '@sqlrooms/vbi';
+
+// Inside createAiSlice({ tools, toolRenderers }):
+const tools = {
+  vbiChart: createVbiChartTool({
+    defaultTableName: 'sales',
+    getDuckDbConnector: () => roomStore.getState().db.getConnector(),
+  }),
+};
+
+const toolRenderers = {
+  vbiChart: VbiChartToolResult,
+};
 
 // Export JSON Schema for code editors or structured outputs
 const jsonSchema = getVbiChartJsonSchema();
 ```
+
+`VbiChartToolResult` binds to the room store's DuckDB connector via `useDuckDbVbiConnector`, renders a fast Canvas `<VbiChart />` preview in AI chat turns, and lets users click **Edit** to open the interactive `<VbiChartBuilder />` explorer in place.
+
+> **Package scope:** Like `@sqlrooms/vega` and `@sqlrooms/recharts`, `@sqlrooms/vbi` stays decoupled from experimental `@sqlrooms/cells` / `@sqlrooms/notebook` runtimes so apps can adopt VBI charts and pivots without pulling in notebook or Vega dependencies.
 
 ### 3. Yjs CRDT Sync & Undo/Redo
 

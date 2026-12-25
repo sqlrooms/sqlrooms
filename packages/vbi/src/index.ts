@@ -106,6 +106,12 @@ export {
   type VbiChartBuilderProps,
 } from './components/VbiChartBuilder';
 
+export {
+  VbiChartToolResult,
+  type VbiChartToolResultProps,
+  type VbiChartToolResultState,
+} from './components/VbiChartToolResult';
+
 // Re-export VBI Component types for advanced composition
 export type {
   ChartEditorLocale,

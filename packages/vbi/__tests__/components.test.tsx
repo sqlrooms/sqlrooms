@@ -84,8 +84,10 @@ const {
   SQLROOMS_VBI_DARK_THEME_TOKEN,
   SQLROOMS_VBI_LIGHT_THEME_TOKEN,
   useDuckDbVbiConnector,
+  useVbiChart,
   VbiChart,
   VbiChartBuilder,
+  VbiChartToolResult,
 } = await import('../src');
 
 const ROWS = [
@@ -205,6 +207,41 @@ describe('VbiChart component', () => {
       expect(screen.queryByTestId('vbi-chart-error')).not.toBeInTheDocument();
     });
     expect(mockMountVSeed).toHaveBeenCalledTimes(2);
+  });
+
+  it('releases the mounted handle if onReady throws', async () => {
+    const vseed = {
+      chartType: 'column',
+      dataset: ROWS,
+      dimensions: [{id: 'region', alias: 'Region'}],
+      measures: [{id: 'revenue', alias: 'Revenue'}],
+      theme: 'light',
+      locale: 'en-US',
+    } as unknown as VSeed;
+
+    const onRenderError = jest.fn();
+    render(
+      <ThemeProvider defaultTheme="light">
+        <VbiChart
+          vseed={vseed}
+          onReady={() => {
+            throw new Error('onReady boom');
+          }}
+          onRenderError={onRenderError}
+        />
+      </ThemeProvider>,
+    );
+
+    expect(mockMountVSeed).toHaveBeenCalledTimes(1);
+    expect(mockRelease).toHaveBeenCalledTimes(1);
+    expect(onRenderError).toHaveBeenCalledWith(
+      expect.objectContaining({message: 'onReady boom'}),
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('vbi-chart-error')).toHaveTextContent(
+        'onReady boom',
+      );
+    });
   });
 });
 
@@ -439,10 +476,10 @@ describe('useDuckDbVbiConnector store-native hook', () => {
 
     expect(screen.getByTestId('hook-ready')).toHaveTextContent('true');
     expect(screen.getByTestId('hook-connector')).toHaveTextContent(
-      'duckdb:main.sales',
+      'duckdb:sales',
     );
     expect(screen.getByTestId('hook-table')).toHaveTextContent('sales');
-    expect(sharedVbi.connectors.has('duckdb:main.sales')).toBe(true);
+    expect(sharedVbi.connectors.has('duckdb:sales')).toBe(true);
 
     // Child VbiChart executes query automatically without DESCRIBE (reused DataTable columns!)
     await waitFor(() => {
@@ -459,7 +496,7 @@ describe('useDuckDbVbiConnector store-native hook', () => {
       </ThemeProvider>,
     );
     expect(screen.getByTestId('hook-ready')).toHaveTextContent('false');
-    expect(sharedVbi.connectors.has('duckdb:main.sales')).toBe(false);
+    expect(sharedVbi.connectors.has('duckdb:sales')).toBe(false);
 
     // Re-enabling and unmounting cleans up cleanly
     rerender(
@@ -467,9 +504,449 @@ describe('useDuckDbVbiConnector store-native hook', () => {
         <Harness tableName="sales" enabled />
       </ThemeProvider>,
     );
-    expect(sharedVbi.connectors.has('duckdb:main.sales')).toBe(true);
+    expect(sharedVbi.connectors.has('duckdb:sales')).toBe(true);
 
     unmount();
-    expect(sharedVbi.connectors.has('duckdb:main.sales')).toBe(false);
+    expect(sharedVbi.connectors.has('duckdb:sales')).toBe(false);
+  });
+
+  it('keeps default connectorId stable when metadata arrives, avoids store metadata for duckDb override, avoids key collisions, and notifies useVbiChart on source swap', async () => {
+    const storeQueries: string[] = [];
+    mockStoreState.connector = {
+      query: (sql: string) => {
+        storeQueries.push(sql);
+        if (sql.startsWith('DESCRIBE')) {
+          if (sql.includes('"sales_v2"')) {
+            return createQueryHandle(
+              Promise.resolve({
+                numRows: 2,
+                toArray: () => [
+                  {column_name: 'country', column_type: 'VARCHAR'},
+                  {column_name: 'revenue', column_type: 'DOUBLE'},
+                ],
+              }),
+            );
+          }
+          return createQueryHandle(
+            Promise.resolve({
+              numRows: 2,
+              toArray: () => [
+                {column_name: 'region', column_type: 'VARCHAR'},
+                {column_name: 'revenue', column_type: 'DOUBLE'},
+              ],
+            }),
+          );
+        }
+        return createQueryHandle(
+          Promise.resolve({
+            numRows: 1,
+            toArray: () => [{d_region: 'NA', m_rev: 100}],
+          }),
+        );
+      },
+    } as unknown as DuckDbConnector;
+
+    const overrideQueries: string[] = [];
+    const overrideDuckDb = {
+      query: (sql: string) => {
+        overrideQueries.push(sql);
+        if (sql.startsWith('DESCRIBE')) {
+          return createQueryHandle(
+            Promise.resolve({
+              numRows: 1,
+              toArray: () => [
+                {column_name: 'override_col', column_type: 'VARCHAR'},
+              ],
+            }),
+          );
+        }
+        return createQueryHandle(
+          Promise.resolve({numRows: 0, toArray: () => []}),
+        );
+      },
+    } as unknown as DuckDbConnector;
+
+    // 1. Metadata arrives asynchronously: connectorId must stay 'duckdb:sales'
+    const StableIdHarness: FC<{
+      tableName?: string | {schema?: string; table: string};
+      duckDb?: DuckDbConnector;
+    }> = ({tableName = 'sales', duckDb}) => {
+      const {connectorId, dataTable, handle} = useDuckDbVbiConnector({
+        tableName,
+        duckDb,
+      });
+      return (
+        <div>
+          <span data-testid="stable-id">{connectorId ?? ''}</span>
+          <span data-testid="stable-has-dt">{String(Boolean(dataTable))}</span>
+          <button
+            type="button"
+            data-testid="discover-btn"
+            onClick={() => {
+              void handle?.connector.discoverSchema();
+            }}
+          >
+            Discover
+          </button>
+        </div>
+      );
+    };
+
+    const {rerender: rerenderStable} = render(
+      <StableIdHarness tableName="sales" />,
+    );
+    expect(screen.getByTestId('stable-id')).toHaveTextContent('duckdb:sales');
+    expect(screen.getByTestId('stable-has-dt')).toHaveTextContent('false');
+
+    // Store metadata populates later -> connectorId MUST stay 'duckdb:sales'
+    mockStoreState.tables.sales = {
+      table: makeQualifiedTableName({schema: 'main', table: 'sales'}),
+      isView: false,
+      schema: 'main',
+      tableName: 'sales',
+      columns: [
+        {name: 'old_region', type: 'VARCHAR'},
+        {name: 'revenue', type: 'DOUBLE'},
+      ],
+    };
+    rerenderStable(<StableIdHarness tableName="sales" />);
+    expect(screen.getByTestId('stable-id')).toHaveTextContent('duckdb:sales');
+    expect(screen.getByTestId('stable-has-dt')).toHaveTextContent('true');
+
+    // 2. Explicit duckDb override must NOT reuse room store DataTable metadata
+    rerenderStable(
+      <StableIdHarness tableName="sales" duckDb={overrideDuckDb} />,
+    );
+    expect(screen.getByTestId('stable-has-dt')).toHaveTextContent('false');
+    fireEvent.click(screen.getByTestId('discover-btn'));
+    await waitFor(() => {
+      expect(overrideQueries.some((q) => q.startsWith('DESCRIBE'))).toBe(true);
+    });
+
+    // 3. Collision-free object target keys: {schema: 'a.b', table: 'c'} vs {schema: 'a', table: 'b.c'}
+    const handlesBySchema = new Map<string, unknown>();
+    const CollisionHarness: FC<{target: {schema: string; table: string}}> = ({
+      target,
+    }) => {
+      const {handle} = useDuckDbVbiConnector({
+        connectorId: 'duckdb:collision_test',
+        tableName: target,
+      });
+      handlesBySchema.set(target.schema, handle);
+      return null;
+    };
+    const {rerender: rerenderCollision} = render(
+      <CollisionHarness target={{schema: 'a.b', table: 'c'}} />,
+    );
+    rerenderCollision(
+      <CollisionHarness target={{schema: 'a', table: 'b.c'}} />,
+    );
+    expect(handlesBySchema.get('a.b')).toBeDefined();
+    expect(handlesBySchema.get('a')).toBeDefined();
+    expect(handlesBySchema.get('a.b')).not.toBe(handlesBySchema.get('a'));
+
+    // 4. Changing tableName while keeping the same explicit connectorId refreshes useVbiChart schema
+    const sharedVbi = createVBI();
+    const fixedBuilder = sharedVbi.chart.create({
+      connectorId: 'duckdb:swappable',
+      chartType: 'column',
+      dimensions: [
+        {id: 'd_region', field: 'region', alias: 'Region', encoding: 'xAxis'},
+      ],
+      measures: [
+        {
+          id: 'm_rev',
+          field: 'revenue',
+          alias: 'Revenue',
+          encoding: 'yAxis',
+          aggregate: {func: 'sum'},
+        },
+      ],
+      theme: 'light',
+      locale: 'en-US',
+      version: 0,
+    });
+
+    const SwapHarness: FC<{tableName: string}> = ({tableName}) => {
+      useDuckDbVbiConnector({
+        vbi: sharedVbi,
+        connectorId: 'duckdb:swappable',
+        tableName,
+      });
+      const {schema} = useVbiChart({builder: fixedBuilder, autoExecute: false});
+      return (
+        <span data-testid="swap-schema">
+          {schema.map((col) => col.name).join(',')}
+        </span>
+      );
+    };
+
+    const {rerender: rerenderSwap, unmount: unmountSwap} = render(
+      <SwapHarness tableName="sales_v1" />,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('swap-schema')).toHaveTextContent(
+        'region,revenue',
+      );
+    });
+
+    rerenderSwap(<SwapHarness tableName="sales_v2" />);
+    await waitFor(() => {
+      expect(screen.getByTestId('swap-schema')).toHaveTextContent(
+        'country,revenue',
+      );
+    });
+
+    unmountSwap();
+    fixedBuilder.undoManager.destroy();
+    fixedBuilder.doc.destroy();
+  });
+
+  it('recovers from an initial schema discovery error when a subsequent build succeeds', async () => {
+    let failDescribe = true;
+    mockStoreState.connector = {
+      query: (sql: string) => {
+        if (sql.startsWith('DESCRIBE')) {
+          if (failDescribe) {
+            return createQueryHandle(
+              Promise.reject(new Error('Temporary table not ready')),
+            );
+          }
+          return createQueryHandle(
+            Promise.resolve({
+              numRows: 2,
+              toArray: () => [
+                {column_name: 'region', column_type: 'VARCHAR'},
+                {column_name: 'revenue', column_type: 'DOUBLE'},
+              ],
+            }),
+          );
+        }
+        return createQueryHandle(
+          Promise.resolve({
+            numRows: 1,
+            toArray: () => [{d_region: 'NA', m_rev: 500}],
+          }),
+        );
+      },
+    } as unknown as DuckDbConnector;
+
+    const sharedVbi = createVBI();
+    const builder = sharedVbi.chart.create({
+      connectorId: 'duckdb:recoverable',
+      chartType: 'column',
+      dimensions: [
+        {id: 'd_region', field: 'region', alias: 'Region', encoding: 'xAxis'},
+      ],
+      measures: [
+        {
+          id: 'm_rev',
+          field: 'revenue',
+          alias: 'Revenue',
+          encoding: 'yAxis',
+          aggregate: {func: 'sum'},
+        },
+      ],
+      theme: 'light',
+      locale: 'en-US',
+      version: 0,
+    });
+
+    const RecoveryHarness: FC = () => {
+      useDuckDbVbiConnector({
+        vbi: sharedVbi,
+        connectorId: 'duckdb:recoverable',
+        tableName: 'recoverable_sales',
+      });
+      const {schema, error, vseed} = useVbiChart({builder});
+      return (
+        <div>
+          <span data-testid="rec-error">{error?.message ?? ''}</span>
+          <span data-testid="rec-schema">
+            {schema.map((c) => c.name).join(',')}
+          </span>
+          <span data-testid="rec-has-seed">{String(Boolean(vseed))}</span>
+          <button
+            type="button"
+            data-testid="rec-edit"
+            onClick={() => {
+              builder.chartType.changeChartType('bar');
+            }}
+          >
+            Edit
+          </button>
+        </div>
+      );
+    };
+
+    const {unmount} = render(<RecoveryHarness />);
+    await waitFor(() => {
+      expect(screen.getByTestId('rec-error')).toHaveTextContent(
+        'Temporary table not ready',
+      );
+    });
+
+    // Source recovers -> DSL edit triggers automatic rebuild -> clears obsolete schema error!
+    failDescribe = false;
+    fireEvent.click(screen.getByTestId('rec-edit'));
+    await waitFor(() => {
+      expect(screen.getByTestId('rec-has-seed')).toHaveTextContent('true');
+      expect(screen.getByTestId('rec-error')).toHaveTextContent('');
+      expect(screen.getByTestId('rec-schema')).toHaveTextContent(
+        'region,revenue',
+      );
+    });
+
+    unmount();
+    builder.undoManager.destroy();
+    builder.doc.destroy();
+  });
+});
+
+describe('VbiChartToolResult AI chat renderer', () => {
+  beforeEach(() => {
+    mockMountVSeed.mockClear();
+    mockRelease.mockClear();
+    mockChartEditorProps.length = 0;
+    mockStoreState.connector = {
+      query: () =>
+        createQueryHandle(
+          Promise.resolve({
+            numRows: 2,
+            toArray: () => [
+              {d_region: 'North America', m_rev: 300},
+              {d_region: 'Europe', m_rev: 210},
+            ],
+          }),
+        ),
+    } as unknown as DuckDbConnector;
+    mockStoreState.tables = {
+      sales: {
+        table: makeQualifiedTableName({schema: 'main', table: 'sales'}),
+        isView: false,
+        schema: 'main',
+        tableName: 'sales',
+        columns: [
+          {name: 'region', type: 'VARCHAR'},
+          {name: 'revenue', type: 'DOUBLE'},
+        ],
+      },
+    };
+  });
+
+  it('returns null when output is missing or unsuccessful', () => {
+    const {container} = render(
+      <ThemeProvider defaultTheme="light">
+        <VbiChartToolResult
+          output={{
+            success: false,
+            details: 'Invalid spec',
+            dsl: null,
+            error: 'Invalid spec',
+          }}
+        />
+      </ThemeProvider>,
+    );
+
+    expect(container.firstChild).toBeNull();
+  });
+
+  it('renders reasoning, live chart preview, SQL toggle, and interactive Edit <-> Done toggle', async () => {
+    render(
+      <ThemeProvider defaultTheme="light">
+        <VbiChartToolResult
+          state="output-available"
+          toolCallId="tool-1"
+          input={{
+            dsl: {
+              connectorId: 'duckdb:sales',
+              chartType: 'column',
+              dimensions: [{field: 'region', encoding: 'xAxis'}],
+              measures: [
+                {field: 'revenue', encoding: 'yAxis', aggregate: {func: 'sum'}},
+              ],
+              theme: 'light',
+              locale: 'en-US',
+              version: 0,
+            },
+            reasoning: 'Compare revenue across regions.',
+          }}
+          output={{
+            success: true,
+            details: 'Created chart.',
+            tableName: 'sales',
+            compiledSql:
+              'SELECT "region", sum("revenue") FROM "main"."sales" GROUP BY "region"',
+            dsl: {
+              uuid: 'tool-chart-1',
+              connectorId: 'duckdb:sales',
+              chartType: 'column',
+              dimensions: [
+                {
+                  id: 'd_region',
+                  field: 'region',
+                  alias: 'Region',
+                  encoding: 'xAxis',
+                },
+              ],
+              measures: [
+                {
+                  id: 'm_rev',
+                  field: 'revenue',
+                  alias: 'Revenue',
+                  encoding: 'yAxis',
+                  aggregate: {func: 'sum'},
+                },
+              ],
+              whereFilter: {id: 'root', op: 'and', conditions: []},
+              havingFilter: {id: 'root', op: 'and', conditions: []},
+              theme: 'light',
+              locale: 'en-US',
+              version: 0,
+            },
+          }}
+        />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByTestId('vbi-tool-result')).toHaveTextContent(
+      'Compare revenue across regions.',
+    );
+    expect(screen.getByTestId('vbi-tool-chart-type')).toHaveTextContent(
+      'Column',
+    );
+    expect(screen.getByTestId('vbi-tool-result').textContent).not.toMatch(
+      /VBIChartDSL|CRDT|connectorId/i,
+    );
+
+    // Wait for live DuckDB query & Canvas mount
+    await waitFor(() => {
+      expect(mockMountVSeed).toHaveBeenCalled();
+    });
+
+    // Toggle SQL preview
+    fireEvent.click(screen.getByTestId('vbi-tool-sql-toggle'));
+    expect(screen.getByTestId('vbi-tool-sql-panel')).toHaveTextContent(
+      /SELECT .*sum\("revenue"\)/i,
+    );
+
+    // Switch into interactive edit mode -> lazy ChartEditor mounts
+    fireEvent.click(screen.getByTestId('vbi-tool-edit-button'));
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-vbi-chart-editor')).toBeInTheDocument();
+    });
+
+    // Mutate chart type inside edit mode, then click Done -> persists into view mode
+    fireEvent.click(screen.getByTestId('mock-switch-pivot'));
+    await waitFor(() => {
+      expect(screen.getByTestId('vbi-active-chart-type')).toHaveTextContent(
+        'Pivot Table',
+      );
+    });
+
+    fireEvent.click(screen.getByTestId('vbi-tool-done-button'));
+    expect(screen.getByTestId('vbi-tool-chart-type')).toHaveTextContent(
+      'Pivot Table',
+    );
   });
 });

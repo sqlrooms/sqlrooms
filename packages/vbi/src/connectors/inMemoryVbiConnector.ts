@@ -37,7 +37,9 @@ export interface InMemoryVbiConnectorOptions {
    * Optional Apache Arrow table. When provided with Arrow schema metadata,
    * column types are extracted directly from `table.schema.fields` and Arrow
    * `Decimal` / `Int64` / `Date` / `Timestamp` vectors are converted with full
-   * precision.
+   * precision. Numeric columns containing values outside IEEE-754 safe integer
+   * precision are automatically typed as `'string'` to preserve exact values
+   * (and therefore cannot be aggregated numerically).
    */
   arrowTable?: arrow.Table;
   /** Optional explicit VBI schema; extracted from Arrow schema or inferred from rows if omitted. */
@@ -256,6 +258,27 @@ function normalizeRowsForVQuery(
   );
 }
 
+function refineArrowSchemaForExactValues(
+  schema: VBISchema,
+  rows: Record<string, unknown>[],
+): VBISchema {
+  return schema.map((column) => {
+    if (column.type !== 'number') {
+      return column;
+    }
+    // arrowTableToVbiRows preserves unsafe >53-bit Int64 / Decimal cells as exact
+    // strings. Downgrade only columns containing such exact string values to
+    // `'string'` so VQuery does not coerce them via `Number()` and lose precision.
+    for (let i = 0; i < rows.length; i += 1) {
+      const value = rows[i]?.[column.name];
+      if (typeof value === 'string') {
+        return {...column, type: 'string'};
+      }
+    }
+    return column;
+  });
+}
+
 /**
  * Creates a Headless VBI connector backed by `@visactor/vquery`'s
  * `InMemoryQueryAdapter`, enabling full VBI aggregation, grouping, filtering,
@@ -273,7 +296,10 @@ export function createInMemoryVbiConnector(
   const resolvedSchema: VBISchema = options.schema
     ? [...options.schema]
     : !options.rows && arrowTable && hasArrowSchema(arrowTable)
-      ? extractSchemaFromArrowTable(arrowTable)
+      ? refineArrowSchemaForExactValues(
+          extractSchemaFromArrowTable(arrowTable),
+          rawRows,
+        )
       : inferSchemaFromRows(rawRows);
   const columns = toDatasetColumns(resolvedSchema);
   const normalizedRows = normalizeRowsForVQuery(rawRows, resolvedSchema);

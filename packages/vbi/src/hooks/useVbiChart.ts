@@ -12,12 +12,18 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import {
+  getConnectorRevision,
+  subscribeConnectorRevision,
+} from '../connectors/connectorRegistry';
 
 export interface UseVbiChartOptions {
   /** Headless VBI chart builder instance. */
   builder: VBIChartBuilder | null;
   /** Whether to automatically run `builder.buildVSeed()` when DSL changes. Defaults to `true`. */
   autoExecute?: boolean;
+  /** Optional external source version counter to invalidate schema & queries when a connector changes out of band. */
+  sourceVersion?: number;
 }
 
 export interface UseVbiChartResult {
@@ -118,6 +124,7 @@ function isSnapshotEqual(
 export function useVbiChart({
   builder,
   autoExecute = true,
+  sourceVersion = 0,
 }: UseVbiChartOptions): UseVbiChartResult {
   const snapshotRef = useRef<{
     builder: VBIChartBuilder | null;
@@ -209,6 +216,22 @@ export function useVbiChart({
   const connectorId = dsl?.connectorId ?? '';
   const builderInstanceKey = builder ? getBuilderInstanceKey(builder) : '';
 
+  const subscribeConnector = useCallback(
+    (onStoreChange: () => void) =>
+      subscribeConnectorRevision(connectorId, onStoreChange),
+    [connectorId],
+  );
+  const getConnectorSnapshot = useCallback(
+    () => getConnectorRevision(connectorId),
+    [connectorId],
+  );
+  const connectorRevision = useSyncExternalStore(
+    subscribeConnector,
+    getConnectorSnapshot,
+    getConnectorSnapshot,
+  );
+
+  const [schemaRetryCount, setSchemaRetryCount] = useState(0);
   const [schemaEntry, setSchemaEntry] = useState<{
     key: string;
     schema: VBISchema;
@@ -219,8 +242,15 @@ export function useVbiChart({
     error: null,
   });
 
+  const schemaEntryRef = useRef(schemaEntry);
+  useEffect(() => {
+    schemaEntryRef.current = schemaEntry;
+  }, [schemaEntry]);
+
   const schemaKey =
-    builder && connectorId ? `${builderInstanceKey}:${connectorId}` : '';
+    builder && connectorId
+      ? `${builderInstanceKey}:${connectorId}:${connectorRevision}:${sourceVersion}:${schemaRetryCount}`
+      : '';
 
   useEffect(() => {
     if (!builder || !connectorId) {
@@ -253,7 +283,7 @@ export function useVbiChart({
   const [manualRefreshCount, setManualRefreshCount] = useState(0);
   const [manualPendingKey, setManualPendingKey] = useState<string | null>(null);
   const queryKey = builder
-    ? `${builderInstanceKey}:${revision}:${manualRefreshCount}`
+    ? `${builderInstanceKey}:${revision}:${connectorRevision}:${sourceVersion}:${manualRefreshCount}`
     : '';
   const isBuilderEmpty = !builder || builder.isEmpty();
 
@@ -276,6 +306,37 @@ export function useVbiChart({
     };
   }, [builder]);
 
+  const recoverSchemaIfStale = useCallback(
+    (
+      activeBuilder: VBIChartBuilder,
+      expectedSchemaKey: string,
+      signal: AbortSignal,
+    ) => {
+      if (!expectedSchemaKey) {
+        return;
+      }
+      const current = schemaEntryRef.current;
+      if (current.key === expectedSchemaKey && !current.error) {
+        return;
+      }
+      void activeBuilder
+        .getSchema()
+        .then((discovered) => {
+          if (!signal.aborted) {
+            setSchemaEntry({
+              key: expectedSchemaKey,
+              schema: discovered,
+              error: null,
+            });
+          }
+        })
+        .catch(() => {
+          // Keep existing schemaEntry state if rediscovery still fails
+        });
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!autoExecute || !builder || isBuilderEmpty) {
       return;
@@ -294,6 +355,7 @@ export function useVbiChart({
             vseed: nextSeed as VSeed,
             error: null,
           });
+          recoverSchemaIfStale(builder, schemaKey, controller.signal);
         }
       })
       .catch((err) => {
@@ -313,11 +375,21 @@ export function useVbiChart({
     return () => {
       controller.abort();
     };
-  }, [autoExecute, builder, isBuilderEmpty, queryKey]);
+  }, [
+    autoExecute,
+    builder,
+    isBuilderEmpty,
+    queryKey,
+    schemaKey,
+    recoverSchemaIfStale,
+  ]);
 
   const refresh = useCallback(async () => {
     if (!builder) {
       return;
+    }
+    if (schemaEntryRef.current.error) {
+      setSchemaRetryCount((count) => count + 1);
     }
     if (autoExecute) {
       setManualRefreshCount((count) => count + 1);
@@ -338,6 +410,7 @@ export function useVbiChart({
       })) as VSeed;
       if (!controller.signal.aborted) {
         setQueryEntry({key: queryKey, vseed: nextSeed, error: null});
+        recoverSchemaIfStale(builder, schemaKey, controller.signal);
       }
     } catch (err) {
       if (controller.signal.aborted) {
@@ -351,7 +424,7 @@ export function useVbiChart({
     } finally {
       setManualPendingKey((current) => (current === queryKey ? null : current));
     }
-  }, [autoExecute, builder, queryKey]);
+  }, [autoExecute, builder, queryKey, schemaKey, recoverSchemaIfStale]);
 
   const undo = useCallback(() => {
     builder?.undoManager.undo();
