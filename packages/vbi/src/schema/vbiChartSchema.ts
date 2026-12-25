@@ -5,6 +5,10 @@ import {
   type ChartRequiredChannels,
   type VBIChartDSL,
   type VBIChartDSLInput,
+  type VBIHavingClause,
+  type VBIHavingGroup,
+  type VBIWhereClause,
+  type VBIWhereGroup,
 } from '@visactor/vbi';
 import {z} from 'zod';
 
@@ -22,6 +26,30 @@ export const VBI_CHART_TYPES = getAvailableChartTypes() as [
 export const VbiChartTypeSchema = z.enum(VBI_CHART_TYPES);
 
 export type VbiChartType = z.infer<typeof VbiChartTypeSchema>;
+
+/**
+ * Strict Zod v4 schema for VBI measure aggregation specifications.
+ */
+export const VbiMeasureAggregateSchema = z.discriminatedUnion('func', [
+  z.object({
+    func: z.enum([
+      'count',
+      'countDistinct',
+      'sum',
+      'avg',
+      'min',
+      'max',
+      'variance',
+      'variancePop',
+      'stddev',
+      'median',
+    ]),
+  }),
+  z.object({
+    func: z.literal('quantile'),
+    quantile: z.number().min(0).max(1).optional(),
+  }),
+]);
 
 /**
  * Strict Zod v4 schema for a VBI dimension specification.
@@ -95,36 +123,87 @@ export const VbiMeasureSpecSchema = z.object({
       'x1',
     ])
     .optional(),
-  aggregate: z
-    .discriminatedUnion('func', [
-      z.object({
-        func: z.enum([
-          'count',
-          'countDistinct',
-          'sum',
-          'avg',
-          'min',
-          'max',
-          'variance',
-          'variancePop',
-          'stddev',
-          'median',
-        ]),
-      }),
-      z.object({
-        func: z.literal('quantile'),
-        quantile: z.number().min(0).max(1).optional(),
-      }),
-    ])
-    .default({func: 'sum'}),
+  aggregate: VbiMeasureAggregateSchema.default({func: 'sum'}),
 });
+
+const VbiFilterScalarValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.null(),
+]);
+
+const VbiFilterValueSchema = z.union([
+  VbiFilterScalarValueSchema,
+  z.array(VbiFilterScalarValueSchema),
+  z.record(z.string(), z.unknown()),
+]);
+
+export const VbiWhereFilterLeafSchema = z.object({
+  id: z.string().min(1).optional(),
+  field: z.string().min(1),
+  op: z.string().min(1),
+  value: VbiFilterValueSchema.optional(),
+});
+
+export type VbiWhereFilterLeafSpec = z.infer<typeof VbiWhereFilterLeafSchema>;
+
+export interface VbiWhereGroupSpec {
+  id?: string;
+  op: 'and' | 'or';
+  conditions: Array<VbiWhereFilterLeafSpec | VbiWhereGroupSpec>;
+}
+
+/**
+ * Recursive Zod v4 schema for nested AND/OR `whereFilter` groups.
+ */
+export const VbiWhereGroupSchema: z.ZodType<VbiWhereGroupSpec> = z.lazy(() =>
+  z.object({
+    id: z.string().min(1).optional(),
+    op: z.enum(['and', 'or']),
+    conditions: z.array(
+      z.union([VbiWhereFilterLeafSchema, VbiWhereGroupSchema]),
+    ),
+  }),
+);
+
+export const VbiHavingFilterLeafSchema = z.object({
+  id: z.string().min(1).optional(),
+  field: z.string().min(1),
+  aggregate: VbiMeasureAggregateSchema,
+  op: z.string().min(1),
+  value: VbiFilterValueSchema.optional(),
+});
+
+export type VbiHavingFilterLeafSpec = z.infer<typeof VbiHavingFilterLeafSchema>;
+
+export interface VbiHavingGroupSpec {
+  id?: string;
+  op: 'and' | 'or';
+  conditions: Array<VbiHavingFilterLeafSpec | VbiHavingGroupSpec>;
+}
+
+/**
+ * Recursive Zod v4 schema for nested AND/OR `havingFilter` groups.
+ */
+export const VbiHavingGroupSchema: z.ZodType<VbiHavingGroupSpec> = z.lazy(() =>
+  z.object({
+    id: z.string().min(1).optional(),
+    op: z.enum(['and', 'or']),
+    conditions: z.array(
+      z.union([VbiHavingFilterLeafSchema, VbiHavingGroupSchema]),
+    ),
+  }),
+);
 
 /**
  * Strict, JSON-Schema-exportable Zod v4 schema for VBI chart specifications.
  *
  * Unlike `zVBIChartDSL` (which uses `z.custom<any>()` for `chartType`), this
- * schema strictly enumerates every supported VBI chart type and supports
- * `z.toJSONSchema()` for LLM structured outputs and code-editor validation.
+ * schema strictly enumerates every supported VBI chart type, supports nested
+ * AND/OR `whereFilter` / `havingFilter` trees and `queryMode`, and exports
+ * clean JSON Schema via `z.toJSONSchema()` for LLM structured outputs and
+ * code-editor validation.
  */
 export const VbiChartSpecSchema = z.object({
   uuid: z.string().optional(),
@@ -132,6 +211,9 @@ export const VbiChartSpecSchema = z.object({
   chartType: VbiChartTypeSchema,
   dimensions: z.array(VbiDimensionSpecSchema),
   measures: z.array(VbiMeasureSpecSchema),
+  whereFilter: VbiWhereGroupSchema.optional(),
+  havingFilter: VbiHavingGroupSchema.optional(),
+  queryMode: z.enum(['aggregate', 'detail']).optional(),
   theme: z.enum(['light', 'dark']).default('light'),
   locale: z.enum(['zh-CN', 'en-US']).default('en-US'),
   limit: z.number().int().min(1).optional(),
@@ -152,6 +234,51 @@ export type VbiChartValidationResult =
       missingChannels?: ChartRequiredChannels;
     };
 
+function normalizeWhereGroup(
+  group: VbiWhereGroupSpec,
+  prefix = 'where',
+): VBIWhereGroup {
+  return {
+    id: group.id ?? prefix,
+    op: group.op,
+    conditions: group.conditions.map<VBIWhereClause>((clause, index) => {
+      const nextId = `${prefix}_${index}`;
+      if ('conditions' in clause) {
+        return normalizeWhereGroup(clause, clause.id ?? nextId);
+      }
+      return {
+        id: clause.id ?? nextId,
+        field: clause.field,
+        op: clause.op,
+        ...(clause.value !== undefined ? {value: clause.value} : {}),
+      } as VBIWhereClause;
+    }),
+  };
+}
+
+function normalizeHavingGroup(
+  group: VbiHavingGroupSpec,
+  prefix = 'having',
+): VBIHavingGroup {
+  return {
+    id: group.id ?? prefix,
+    op: group.op,
+    conditions: group.conditions.map<VBIHavingClause>((clause, index) => {
+      const nextId = `${prefix}_${index}`;
+      if ('conditions' in clause) {
+        return normalizeHavingGroup(clause, clause.id ?? nextId);
+      }
+      return {
+        id: clause.id ?? nextId,
+        field: clause.field,
+        aggregate: clause.aggregate,
+        op: clause.op,
+        ...(clause.value !== undefined ? {value: clause.value} : {}),
+      };
+    }),
+  };
+}
+
 function normalizeChartSpecToDSLInput(spec: VbiChartSpec): VBIChartDSLInput {
   return {
     uuid: spec.uuid ?? '',
@@ -171,6 +298,13 @@ function normalizeChartSpecToDSLInput(spec: VbiChartSpec): VBIChartDSLInput {
       aggregate: measure.aggregate,
       ...(measure.encoding ? {encoding: measure.encoding} : {}),
     })),
+    ...(spec.whereFilter
+      ? {whereFilter: normalizeWhereGroup(spec.whereFilter, 'root')}
+      : {}),
+    ...(spec.havingFilter
+      ? {havingFilter: normalizeHavingGroup(spec.havingFilter, 'root')}
+      : {}),
+    ...(spec.queryMode !== undefined ? {queryMode: spec.queryMode} : {}),
     theme: spec.theme,
     locale: spec.locale,
     ...(spec.limit !== undefined ? {limit: spec.limit} : {}),

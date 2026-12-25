@@ -1,5 +1,6 @@
 import type {DuckDbConnector, QueryHandle} from '@sqlrooms/duckdb-core';
 import {
+  createVBI,
   createVbiChartTool,
   getVbiChartJsonSchema,
   validateVbiChartDsl,
@@ -94,6 +95,56 @@ describe('VbiChartSpecSchema & validateVbiChartDsl', () => {
     }
   });
 
+  it('preserves nested AND/OR whereFilter, havingFilter, and queryMode', () => {
+    const result = validateVbiChartDsl({
+      connectorId: 'duckdb:sales',
+      chartType: 'column',
+      dimensions: [{field: 'region', encoding: 'xAxis'}],
+      measures: [
+        {field: 'revenue', encoding: 'yAxis', aggregate: {func: 'sum'}},
+      ],
+      whereFilter: {
+        op: 'or',
+        conditions: [
+          {
+            op: 'and',
+            conditions: [
+              {field: 'region', op: 'in', value: ['North America', 'Europe']},
+              {field: 'revenue', op: 'gt', value: 25000},
+            ],
+          },
+          {field: 'category', op: 'eq', value: 'BI Visualization'},
+        ],
+      },
+      havingFilter: {
+        op: 'and',
+        conditions: [
+          {
+            field: 'revenue',
+            aggregate: {func: 'sum'},
+            op: 'gt',
+            value: 50000,
+          },
+        ],
+      },
+      queryMode: 'aggregate',
+    });
+
+    expect(result.valid).toBe(true);
+    if (result.valid) {
+      expect(result.dsl.queryMode).toBe('aggregate');
+      expect(result.dsl.whereFilter.op).toBe('or');
+      expect(result.dsl.whereFilter.conditions).toHaveLength(2);
+      const nestedGroup = result.dsl.whereFilter.conditions[0];
+      expect(nestedGroup && 'conditions' in nestedGroup).toBe(true);
+      if (nestedGroup && 'conditions' in nestedGroup) {
+        expect(nestedGroup.op).toBe('and');
+        expect(nestedGroup.conditions).toHaveLength(2);
+      }
+      expect(result.dsl.havingFilter.conditions).toHaveLength(1);
+    }
+  });
+
   it('exports a standard JSON Schema via Zod v4 z.toJSONSchema', () => {
     const jsonSchema = getVbiChartJsonSchema() as {
       type?: string;
@@ -101,6 +152,9 @@ describe('VbiChartSpecSchema & validateVbiChartDsl', () => {
         chartType?: {enum?: string[]};
         dimensions?: unknown;
         measures?: unknown;
+        whereFilter?: unknown;
+        havingFilter?: unknown;
+        queryMode?: unknown;
       };
     };
 
@@ -108,6 +162,9 @@ describe('VbiChartSpecSchema & validateVbiChartDsl', () => {
     expect(jsonSchema.properties?.chartType?.enum).toContain('pivotTable');
     expect(jsonSchema.properties?.chartType?.enum).toContain('column');
     expect(jsonSchema.properties?.chartType?.enum).toContain('dualAxis');
+    expect(jsonSchema.properties?.whereFilter).toBeDefined();
+    expect(jsonSchema.properties?.havingFilter).toBeDefined();
+    expect(jsonSchema.properties?.queryMode).toBeDefined();
     expect(
       VbiChartSpecSchema.safeParse({
         connectorId: 'c1',
@@ -236,5 +293,65 @@ describe('createVbiChartTool', () => {
       expect(output.compiledSql?.toUpperCase()).not.toContain('PIVOT ');
     }
     expect(executedSql.some((s) => s.includes('LIMIT 1'))).toBe(true);
+  });
+
+  it('does not clobber an existing registered connector under the same connectorId', async () => {
+    const vbi = createVBI();
+    const existingConnector = {
+      discoverSchema: async () => [{name: 'region', type: 'string'}],
+      query: async () => ({dataset: [{region: 'sentinel'}]}),
+    };
+    const connectorId = 'duckdb:shared_sales_connector';
+    vbi.connectors.register(connectorId, async () => existingConnector);
+
+    const mockDuckDb = {
+      query: (sql: string) => {
+        if (sql.startsWith('DESCRIBE')) {
+          return createQueryHandle(
+            Promise.resolve({
+              numRows: 2,
+              toArray: () => [
+                {column_name: 'region', column_type: 'VARCHAR'},
+                {column_name: 'revenue', column_type: 'DOUBLE'},
+              ],
+            }),
+          );
+        }
+        return createQueryHandle(
+          Promise.resolve({numRows: 1, toArray: () => [{1: 1}]}),
+        );
+      },
+    } as unknown as DuckDbConnector;
+
+    const chartTool = createVbiChartTool({
+      defaultTableName: 'sales',
+      getDuckDbConnector: () => mockDuckDb,
+    });
+
+    try {
+      const output = await chartTool.execute!(
+        {
+          dsl: {
+            connectorId,
+            chartType: 'column',
+            dimensions: [{field: 'region', encoding: 'xAxis'}],
+            measures: [
+              {field: 'revenue', encoding: 'yAxis', aggregate: {func: 'sum'}},
+            ],
+            theme: 'light',
+            locale: 'en-US',
+            version: 0,
+          },
+          reasoning: 'Validate without clobbering global connector map.',
+        },
+        {toolCallId: 'call-4', messages: []},
+      );
+
+      expect(output).toMatchObject({success: true});
+      const resolved = await vbi.connectors.get(connectorId);
+      expect(resolved).toBe(existingConnector);
+    } finally {
+      vbi.connectors.unregister(connectorId);
+    }
   });
 });

@@ -150,13 +150,15 @@ export function createVbiChartTool({
               ...(targetSql ? {sql: targetSql} : {tableName: targetTable}),
             });
             const vbi = createVBI();
-            vbi.connectors.register(
-              connectorHandle.connectorId,
-              async () => connectorHandle.connector,
-            );
             const builder = vbi.chart.create(validatedDsl);
+            let vqueryDsl: ReturnType<typeof builder.buildVQuery>;
+            try {
+              vqueryDsl = builder.buildVQuery();
+            } finally {
+              builder.undoManager.destroy();
+              builder.doc.destroy();
+            }
             const schema = await connectorHandle.connector.discoverSchema();
-            const vqueryDsl = builder.buildVQuery();
             compiledSql = connectorHandle.compileSql(vqueryDsl, schema);
 
             const checkResult = await duckDb.query(

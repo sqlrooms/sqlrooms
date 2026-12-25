@@ -29,7 +29,12 @@ export {
   VbiChartSpecSchema,
   VbiChartTypeSchema,
   VbiDimensionSpecSchema,
+  VbiHavingFilterLeafSchema,
+  VbiHavingGroupSchema,
+  VbiMeasureAggregateSchema,
   VbiMeasureSpecSchema,
+  VbiWhereFilterLeafSchema,
+  VbiWhereGroupSchema,
   zVBIChartDSL,
   type VbiChartSpec,
   type VbiChartSpecInput,
@@ -37,6 +42,10 @@ export {
   type VbiChartValidationResult,
   type VBIChartDSL,
   type VBIChartDSLInput,
+  type VbiHavingFilterLeafSpec,
+  type VbiHavingGroupSpec,
+  type VbiWhereFilterLeafSpec,
+  type VbiWhereGroupSpec,
 } from './schema/vbiChartSchema';
 
 // AI SDK Visualization Tool

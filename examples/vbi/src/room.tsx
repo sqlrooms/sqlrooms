@@ -406,7 +406,9 @@ const VbiWorkspace: FC = () => {
       if (primaryBuilder && onDocUpdate) {
         primaryBuilder.doc.off('update', onDocUpdate);
       }
+      primaryBuilder?.undoManager.destroy();
       primaryBuilder?.doc.destroy();
+      mirrorChartBuilder?.undoManager.destroy();
       mirrorChartBuilder?.doc.destroy();
       disposeConnector?.();
     };

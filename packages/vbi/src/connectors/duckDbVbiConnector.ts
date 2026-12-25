@@ -206,36 +206,55 @@ export function createDuckDbVbiConnector(
   let cachedSchema: VBISchema | null = options.schema
     ? [...options.schema]
     : null;
+  let schemaPromise: Promise<VBISchema> | null = null;
+  let schemaGeneration = 0;
   let rawColumnTypes = new Map<string, string>();
 
   const discoverSchema = async (): Promise<VBISchema> => {
     if (cachedSchema) {
       return cachedSchema;
     }
-
-    const sourceSql = sql
-      ? `SELECT * FROM (${normalizeSqlQuery(sql)}) AS ${escapeId(INTERNAL_CTE_NAME)}`
-      : `SELECT * FROM ${formatTableForDescribe(tableName!)}`;
-
-    const describeTable = await duckDb.query(`DESCRIBE ${sourceSql}`);
-    const rows = arrowTableToJson(describeTable);
-
-    const discovered: VBISchema = [];
-    const nextRawTypes = new Map<string, string>();
-    for (const row of rows) {
-      const name = String(row.column_name ?? '');
-      const rawType = String(row.column_type ?? 'VARCHAR');
-      if (!name) continue;
-      nextRawTypes.set(name, rawType);
-      discovered.push({
-        name,
-        type: mapDuckDbTypeToVbiType(rawType),
-      });
+    if (schemaPromise) {
+      return schemaPromise;
     }
 
-    rawColumnTypes = nextRawTypes;
-    cachedSchema = discovered;
-    return discovered;
+    const generation = schemaGeneration;
+    const pending = (async (): Promise<VBISchema> => {
+      const sourceSql = sql
+        ? `SELECT * FROM (${normalizeSqlQuery(sql)}) AS ${escapeId(INTERNAL_CTE_NAME)}`
+        : `SELECT * FROM ${formatTableForDescribe(tableName!)}`;
+
+      const describeTable = await duckDb.query(`DESCRIBE ${sourceSql}`);
+      const rows = arrowTableToJson(describeTable);
+
+      const discovered: VBISchema = [];
+      const nextRawTypes = new Map<string, string>();
+      for (const row of rows) {
+        const name = String(row.column_name ?? '');
+        const rawType = String(row.column_type ?? 'VARCHAR');
+        if (!name) continue;
+        nextRawTypes.set(name, rawType);
+        discovered.push({
+          name,
+          type: mapDuckDbTypeToVbiType(rawType),
+        });
+      }
+
+      if (generation === schemaGeneration) {
+        rawColumnTypes = nextRawTypes;
+        cachedSchema = discovered;
+      }
+      return discovered;
+    })();
+
+    schemaPromise = pending;
+    try {
+      return await pending;
+    } finally {
+      if (schemaPromise === pending) {
+        schemaPromise = null;
+      }
+    }
   };
 
   const compileSql = (queryDSL: VQueryDSL, schema?: VBISchema): string => {
@@ -329,6 +348,8 @@ export function createDuckDbVbiConnector(
     connector,
     compileSql,
     invalidateSchemaCache: () => {
+      schemaGeneration += 1;
+      schemaPromise = null;
       cachedSchema = options.schema ? [...options.schema] : null;
       rawColumnTypes.clear();
     },

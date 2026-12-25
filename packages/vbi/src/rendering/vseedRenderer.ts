@@ -144,7 +144,12 @@ export function mountVSeed(
 
   if (kind === 'vchart') {
     const vchart = new VChart(spec as ISpec, {dom: container});
-    vchart.renderSync();
+    try {
+      vchart.renderSync();
+    } catch (error) {
+      vchart.release();
+      throw error;
+    }
     return {
       kind,
       instance: vchart,

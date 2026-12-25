@@ -262,6 +262,45 @@ describe('createDuckDbVbiConnector', () => {
     expect(lastSql).toContain('CAST("is_active" AS VARCHAR) AS "is_active"');
   });
 
+  it('deduplicates concurrent DESCRIBE calls on a fresh connector', async () => {
+    let describeCount = 0;
+    const {duckDb} = createMockDuckDb((sql) => {
+      if (sql.startsWith('DESCRIBE')) {
+        describeCount += 1;
+        return [
+          {column_name: 'region', column_type: 'VARCHAR'},
+          {column_name: 'revenue', column_type: 'DOUBLE'},
+        ];
+      }
+      return [{region: 'North America', total: 100}];
+    });
+
+    const handle = createDuckDbVbiConnector({
+      duckDb,
+      tableName: 'sales',
+    });
+
+    const [s1, s2, q] = await Promise.all([
+      handle.connector.discoverSchema(),
+      handle.connector.discoverSchema(),
+      handle.connector.query({
+        connectorId: handle.connectorId,
+        schema: [],
+        queryDSL: {
+          select: [
+            {field: 'region'},
+            {field: 'revenue', alias: 'total', aggr: {func: 'sum'}},
+          ],
+          groupBy: ['region'],
+        },
+      }),
+    ]);
+
+    expect(describeCount).toBe(1);
+    expect(s1).toEqual(s2);
+    expect(q.dataset).toEqual([{region: 'North America', total: 100}]);
+  });
+
   it('respects AbortSignal before running queries', async () => {
     const {duckDb, queries} = createMockDuckDb(() => []);
     const handle = createDuckDbVbiConnector({
