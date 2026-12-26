@@ -43,6 +43,19 @@ import {
  */
 export const DEFAULT_MOSAIC_PREAGG_SCHEMA = '__sqlrooms_mosaic';
 
+const MOSAIC_BUILTIN_PREAGG_SCHEMA = 'mosaic';
+
+/**
+ * Tracks the last explicit `preagg.schema` configured via a DuckDB-backed
+ * `MosaicSlice` per coordinator so an unconfigured room sharing the same
+ * coordinator and DuckDB connector does not overwrite an explicit `'mosaic'`
+ * setting with {@link DEFAULT_MOSAIC_PREAGG_SCHEMA}.
+ */
+const explicitSchemaByCoordinator = new WeakMap<
+  Coordinator,
+  {connector: DuckDbConnector; schema: string}
+>();
+
 export const MosaicSliceConfig = z.object({});
 export type MosaicSliceConfig = z.infer<typeof MosaicSliceConfig>;
 
@@ -223,10 +236,33 @@ export function createMosaicSlice(props: CreateMosaicSliceProps = {}) {
                   connection: dbConnector.getConnection(),
                 })
               : createDuckDbMosaicConnector(dbConnector);
-            applyMosaicPreAggregateOptions(resolvedCoordinator, {
-              ...props.preagg,
-              schema: props.preagg?.schema ?? DEFAULT_MOSAIC_PREAGG_SCHEMA,
-            });
+            const explicitSchema = props.preagg?.schema;
+            if (explicitSchema !== undefined) {
+              explicitSchemaByCoordinator.set(resolvedCoordinator, {
+                connector: dbConnector,
+                schema: explicitSchema,
+              });
+            }
+            const explicitSchemaEntry =
+              explicitSchemaByCoordinator.get(resolvedCoordinator);
+            const hasExplicitSchemaForConnector =
+              explicitSchemaEntry?.connector === dbConnector &&
+              explicitSchemaEntry.schema ===
+                resolvedCoordinator.preaggregator.schema;
+            const shouldApplyDefaultSchema =
+              explicitSchema === undefined &&
+              !hasExplicitSchemaForConnector &&
+              resolvedCoordinator.preaggregator.schema ===
+                MOSAIC_BUILTIN_PREAGG_SCHEMA;
+            applyMosaicPreAggregateOptions(
+              resolvedCoordinator,
+              shouldApplyDefaultSchema
+                ? {
+                    ...props.preagg,
+                    schema: DEFAULT_MOSAIC_PREAGG_SCHEMA,
+                  }
+                : props.preagg,
+            );
             resolvedCoordinator.databaseConnector(mosaicConnector);
           }
         } catch (error) {

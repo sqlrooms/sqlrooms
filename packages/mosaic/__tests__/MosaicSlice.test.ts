@@ -33,8 +33,8 @@ function createTestStore(
   }));
 }
 
-function createDuckDbTestStore(preagg?: MosaicPreAggregateOptions) {
-  const stubConnector = {
+function createStubDuckDbConnector(): DuckDbConnector {
+  return {
     type: 'stub',
     initialize: async () => {},
     destroy: async () => {},
@@ -51,7 +51,12 @@ function createDuckDbTestStore(preagg?: MosaicPreAggregateOptions) {
     loadArrow: async () => {},
     loadObjects: async () => {},
   } as unknown as DuckDbConnector;
+}
 
+function createDuckDbTestStore(
+  preagg?: MosaicPreAggregateOptions,
+  stubConnector: DuckDbConnector = createStubDuckDbConnector(),
+) {
   return createStore<
     BaseRoomStoreState & DuckDbSliceState & MosaicSliceState
   >()((...args) => ({
@@ -167,6 +172,53 @@ describe('MosaicSlice', () => {
     await store.getState().mosaic.initialize();
 
     expect(defaultCoordinator().preaggregator.schema).toBe('custom_mosaic');
+  });
+
+  it('preserves another room explicit cache schema on the shared coordinator', async () => {
+    const sharedConnector = createStubDuckDbConnector();
+    const roomA = createDuckDbTestStore(
+      {schema: '__sqlrooms_mosaic_cache.mosaic'},
+      sharedConnector,
+    );
+    const roomB = createDuckDbTestStore(undefined, sharedConnector);
+    const roomC = createDuckDbTestStore({enabled: false}, sharedConnector);
+
+    await roomA.getState().mosaic.initialize();
+    await roomB.getState().mosaic.initialize();
+
+    expect(defaultCoordinator().preaggregator.schema).toBe(
+      '__sqlrooms_mosaic_cache.mosaic',
+    );
+    expect(defaultCoordinator().preaggregator.enabled).toBe(true);
+
+    await roomC.getState().mosaic.initialize();
+
+    expect(defaultCoordinator().preaggregator.schema).toBe(
+      '__sqlrooms_mosaic_cache.mosaic',
+    );
+    expect(defaultCoordinator().preaggregator.enabled).toBe(false);
+  });
+
+  it('preserves an explicit mosaic schema for another unconfigured room on the same connector', async () => {
+    const sharedConnector = createStubDuckDbConnector();
+    const roomA = createDuckDbTestStore({schema: 'mosaic'}, sharedConnector);
+    const roomB = createDuckDbTestStore(undefined, sharedConnector);
+
+    await roomA.getState().mosaic.initialize();
+    await roomB.getState().mosaic.initialize();
+
+    expect(defaultCoordinator().preaggregator.schema).toBe('mosaic');
+  });
+
+  it('preserves an externally configured schema on the shared coordinator', async () => {
+    defaultCoordinator().preaggregator.schema = 'external_cache.mosaic';
+    const store = createDuckDbTestStore();
+
+    await store.getState().mosaic.initialize();
+
+    expect(defaultCoordinator().preaggregator.schema).toBe(
+      'external_cache.mosaic',
+    );
   });
 
   it('hides DEFAULT_MOSAIC_PREAGG_SCHEMA under default DuckDB schema filters', () => {

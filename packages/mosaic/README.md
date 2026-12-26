@@ -74,11 +74,13 @@ otherwise reports a configuration error.
 Mosaic's pre-aggregation optimization creates `preagg_*` cache tables lazily
 when users interact with cross-filtered selections. When backed by the room's
 DuckDB slice, `createMosaicSlice` defaults `preagg.schema` to
-`DEFAULT_MOSAIC_PREAGG_SCHEMA` (`'__sqlrooms_mosaic'`) so `@sqlrooms/duckdb`'s
-default catalog and schema filters hide internal cache tables automatically (a
-caller-supplied `coordinator` keeps its own schema unless `preagg.schema` is
-specified). If the DuckDB database is a user project file, point pre-aggregates
-at an attached cache database or disable them:
+`DEFAULT_MOSAIC_PREAGG_SCHEMA` (`'__sqlrooms_mosaic'`) when the shared default
+coordinator still uses Mosaic's built-in `'mosaic'` schema, so
+`@sqlrooms/duckdb`'s default catalog and schema filters hide internal cache
+tables automatically without overwriting an explicit schema configured by
+another room (a caller-supplied `coordinator` keeps its own schema unless
+`preagg.schema` is specified). If the DuckDB database is a user project file,
+point pre-aggregates at an attached cache database or disable them:
 
 ```tsx
 const mosaicCacheDatabase = '__sqlrooms_mosaic_cache';
