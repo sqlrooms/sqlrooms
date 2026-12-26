@@ -77,6 +77,30 @@ function UserList() {
 
 For more information and examples on using the `useSql` hook, see the [useSql API documentation](/api/duckdb/functions/useSql).
 
+### Reacting to Data Updates (`db.dataVersion`)
+
+`db.tables` and `db.schemaTrees` only update their references when the schema
+changes, so replacing or mutating rows in a table with the same columns leaves
+them unchanged. `db.dataVersion` is a monotonic counter incremented every time
+`db.refreshTableSchemas()` completes successfully. Pass it as `version` to
+`useSql()` (or subscribe to it directly) to re-run queries whenever table data
+may have changed:
+
+```tsx
+import {useSql} from '@sqlrooms/duckdb';
+import {useRoomStore} from './store';
+
+function RowCount() {
+  const dataVersion = useRoomStore((state) => state.db.dataVersion);
+  const {data} = useSql<{count: number}>({
+    query: 'SELECT COUNT(*)::INT AS count FROM users',
+    version: dataVersion,
+  });
+
+  return <span>{data?.getRow(0)?.count ?? 0}</span>;
+}
+```
+
 ### Table visibility and catalog inspection
 
 `createDuckDbSlice({loadTableSchemasFilter})` filters `db.tables` and

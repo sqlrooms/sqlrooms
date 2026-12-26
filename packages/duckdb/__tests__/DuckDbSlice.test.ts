@@ -905,4 +905,83 @@ describe('DuckDbSlice', () => {
       expect(exists).toBe(true);
     });
   });
+
+  describe('dataVersion', () => {
+    it('starts at 0 and increments on refreshTableSchemas even when schemas are unchanged', async () => {
+      const freshStore = createStore<BaseRoomStoreState & DuckDbSliceState>()(
+        (set, get, api) => ({
+          ...createBaseRoomSlice()(set, get, api),
+          ...createDuckDbSlice({
+            connector: createNodeDuckDbConnector(),
+          })(set, get, api),
+        }),
+      );
+
+      try {
+        expect(freshStore.getState().db.dataVersion).toBe(0);
+
+        const connector = await freshStore.getState().db.getConnector();
+        await connector.query(
+          'CREATE TABLE metrics AS SELECT 1::INT AS id, 10.0::DOUBLE AS val',
+        );
+        await freshStore.getState().db.refreshTableSchemas();
+
+        const versionAfterCreate = freshStore.getState().db.dataVersion;
+        const tablesAfterCreate = freshStore.getState().db.tables;
+        const treesAfterCreate = freshStore.getState().db.schemaTrees;
+        expect(versionAfterCreate).toBe(1);
+
+        // Mutate values while keeping identical schema and row count
+        await connector.query('UPDATE metrics SET val = 42.0');
+        await freshStore.getState().db.refreshTableSchemas();
+
+        expect(freshStore.getState().db.dataVersion).toBe(
+          versionAfterCreate + 1,
+        );
+        // References stay stable when schemas and metadata did not change
+        expect(freshStore.getState().db.tables).toBe(tablesAfterCreate);
+        expect(freshStore.getState().db.schemaTrees).toBe(treesAfterCreate);
+      } finally {
+        await freshStore.getState().db.destroy();
+      }
+    });
+
+    it('does not increment dataVersion when refreshTableSchemas fails', async () => {
+      const captured: unknown[] = [];
+      const captureException = (err: unknown) => {
+        captured.push(err);
+      };
+      const failingConnector = {
+        type: 'stub',
+        initialize: async () => {},
+        destroy: async () => {},
+        execute: () => {
+          throw new Error('boom');
+        },
+        query: () => {
+          throw new Error('boom');
+        },
+        queryJson: () => {
+          throw new Error('boom');
+        },
+        loadFile: async () => {},
+        loadArrow: async () => {},
+        loadObjects: async () => {},
+      };
+
+      const failingStore = createStore<BaseRoomStoreState & DuckDbSliceState>()(
+        (set, get, api) => ({
+          ...createBaseRoomSlice({captureException})(set, get, api),
+          ...createDuckDbSlice({
+            connector: failingConnector as never,
+          })(set, get, api),
+        }),
+      );
+
+      await failingStore.getState().db.refreshTableSchemas();
+
+      expect(captured).toHaveLength(1);
+      expect(failingStore.getState().db.dataVersion).toBe(0);
+    });
+  });
 });
