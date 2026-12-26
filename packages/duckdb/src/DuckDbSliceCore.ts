@@ -188,9 +188,11 @@ export type DuckDbSliceState = {
      */
     isRefreshingTableSchemas: boolean;
     /**
-     * Monotonically incremented each time `refreshTableSchemas()` completes
-     * successfully, even when table schemas are unchanged (for example after
-     * `CREATE OR REPLACE TABLE` or row-level mutations with the same columns).
+     * Monotonic counter incremented once per successful schema refresh, even
+     * when the loaded metadata is unchanged (for example after an `UPDATE`).
+     * Overlapping `refreshTableSchemas()` calls share one refresh. Writes that
+     * do not refresh, such as `createTableFromQuery()` or direct connector
+     * queries, must be followed by `refreshTableSchemas()`.
      * Pass this to `useSql({query, version: dataVersion})` or subscribe to it
      * to react to table data updates.
      */

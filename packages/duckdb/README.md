@@ -79,12 +79,13 @@ For more information and examples on using the `useSql` hook, see the [useSql AP
 
 ### Reacting to Data Updates (`db.dataVersion`)
 
-`db.tables` and `db.schemaTrees` only update their references when the schema
-changes, so replacing or mutating rows in a table with the same columns leaves
-them unchanged. `db.dataVersion` is a monotonic counter incremented every time
-`db.refreshTableSchemas()` completes successfully. Pass it as `version` to
-`useSql()` (or subscribe to it directly) to re-run queries whenever table data
-may have changed:
+`db.tables` and `db.schemaTrees` keep their references while the loaded table
+metadata is unchanged. That metadata includes columns and the estimated
+`rowCount`, but not cell values, so an `UPDATE` can leave both unchanged.
+`db.dataVersion` is a monotonic counter that each successful schema refresh
+increments once; overlapping `db.refreshTableSchemas()` calls share one refresh.
+Pass it as `version` to `useSql()` (or subscribe to it directly) to re-run
+queries whenever table data may have changed:
 
 ```tsx
 import {useSql} from '@sqlrooms/duckdb';
@@ -92,13 +93,31 @@ import {useRoomStore} from './store';
 
 function RowCount() {
   const dataVersion = useRoomStore((state) => state.db.dataVersion);
-  const {data} = useSql<{count: number}>({
+  const {data, error} = useSql<{count: number}>({
     query: 'SELECT COUNT(*)::INT AS count FROM users',
     version: dataVersion,
   });
 
-  return <span>{data?.getRow(0)?.count ?? 0}</span>;
+  if (error) return <span>Error: {error.message}</span>;
+  // Previous data stays available while a new version loads
+  if (!data) return <span>Loading...</span>;
+  return <span>{data.getRow(0).count}</span>;
 }
+```
+
+`db.createTableFromQuery()` and direct connector writes do not refresh the
+schemas themselves. Await `db.refreshTableSchemas()` after them, otherwise
+`db.dataVersion` does not change and the queries keep their old results:
+
+```tsx
+const {db} = roomStore.getState();
+
+await db.createTableFromQuery('users', 'SELECT * FROM staged_users');
+await db.refreshTableSchemas();
+
+const connector = await db.getConnector();
+await connector.query('UPDATE users SET active = true');
+await db.refreshTableSchemas();
 ```
 
 ### Table visibility and catalog inspection

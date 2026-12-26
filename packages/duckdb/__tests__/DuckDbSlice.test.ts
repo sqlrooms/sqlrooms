@@ -1004,42 +1004,35 @@ describe('DuckDbSlice', () => {
       }
     });
 
-    it('does not increment dataVersion when refreshTableSchemas fails', async () => {
+    it('does not increment when a refresh fails, and recovers on the next one', async () => {
       const captured: unknown[] = [];
-      const captureException = (err: unknown) => {
-        captured.push(err);
+      const connector = createNodeDuckDbConnector({dbPath: ':memory:'});
+      let shouldFail = true;
+      const query: DuckDbConnector['query'] = (queryStr, options) => {
+        if (shouldFail) {
+          shouldFail = false;
+          throw new Error('boom');
+        }
+        return connector.query(queryStr, options);
       };
-      const failingConnector = {
-        type: 'stub',
-        initialize: async () => {},
-        destroy: async () => {},
-        execute: () => {
-          throw new Error('boom');
-        },
-        query: () => {
-          throw new Error('boom');
-        },
-        queryJson: () => {
-          throw new Error('boom');
-        },
-        loadFile: async () => {},
-        loadArrow: async () => {},
-        loadObjects: async () => {},
-      };
+      const failOnceStore = createStore<TestStoreState>()((...args) => ({
+        ...createBaseRoomSlice({
+          captureException: (err) => captured.push(err),
+        })(...args),
+        ...createDuckDbSlice({connector: {...connector, query}})(...args),
+      }));
 
-      const failingStore = createStore<BaseRoomStoreState & DuckDbSliceState>()(
-        (set, get, api) => ({
-          ...createBaseRoomSlice({captureException})(set, get, api),
-          ...createDuckDbSlice({
-            connector: failingConnector as never,
-          })(set, get, api),
-        }),
-      );
+      try {
+        await failOnceStore.getState().db.refreshTableSchemas();
+        expect(captured).toHaveLength(1);
+        expect(failOnceStore.getState().db.dataVersion).toBe(0);
 
-      await failingStore.getState().db.refreshTableSchemas();
-
-      expect(captured).toHaveLength(1);
-      expect(failingStore.getState().db.dataVersion).toBe(0);
+        await failOnceStore.getState().db.refreshTableSchemas();
+        expect(captured).toHaveLength(1);
+        expect(failOnceStore.getState().db.dataVersion).toBe(1);
+      } finally {
+        await failOnceStore.getState().db.destroy();
+      }
     });
   });
 });
