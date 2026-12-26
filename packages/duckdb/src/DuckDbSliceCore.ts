@@ -283,6 +283,8 @@ export type DuckDbSliceState = {
     /**
      * Execute a query with query handle (not result) caching and deduplication
      * @param query - The SQL query to execute
+     * @param version - Only running queries with the same version are
+     *   deduplicated. Change it to re-run a query whose data has changed.
      * @returns The QueryHandle for the query or null if disabled
      */
     executeSql: (
@@ -985,9 +987,12 @@ export function createDuckDbSlice({
             return JSON.parse(parsedQuery);
           },
 
-          async executeSql(query: string): Promise<QueryHandle | null> {
+          async executeSql(
+            query: string,
+            version?: number,
+          ): Promise<QueryHandle | null> {
             // Create a unique key for this query
-            const queryKey = `${query}`;
+            const queryKey = `${version ?? ''}:${query}`;
             const connector = await get().db.getConnector();
 
             // Check if we already have a cached query for this key

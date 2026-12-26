@@ -709,6 +709,64 @@ describe('DuckDbSlice', () => {
 
       expect(result.numRows).toBe(1);
     });
+
+    it('re-runs an in-flight query when the version changes', async () => {
+      const sql = 'SELECT val FROM metrics';
+      const connector = createNodeDuckDbConnector({dbPath: ':memory:'});
+      let runs = 0;
+      let markFirstRunRead = () => {};
+      const firstRunRead = new Promise<void>((resolve) => {
+        markFirstRunRead = resolve;
+      });
+      let finishFirstRun = () => {};
+      const firstRunGate = new Promise<void>((resolve) => {
+        finishFirstRun = resolve;
+      });
+      // The first run reads its rows before the UPDATE but settles after it,
+      // like a slow SELECT on its own Wasm connection.
+      const query: DuckDbConnector['query'] = (queryStr, options) => {
+        const handle = connector.query(queryStr, options);
+        if (queryStr !== sql || ++runs > 1) return handle;
+        const result = handle.result.then(async (table) => {
+          markFirstRunRead();
+          await firstRunGate;
+          return table;
+        });
+        return Object.assign(result, {
+          result,
+          signal: handle.signal,
+          cancel: handle.cancel,
+        });
+      };
+      const slowStore = createStore<TestStoreState>()((...args) => ({
+        ...createBaseRoomSlice()(...args),
+        ...createDuckDbSlice({connector: {...connector, query}})(...args),
+      }));
+      const {db} = slowStore.getState();
+
+      try {
+        await db.connector.initialize();
+        await connector.query('CREATE TABLE metrics AS SELECT 10 AS val');
+
+        const first = db.executeSql(sql, 1);
+        await firstRunRead;
+        await connector.query('UPDATE metrics SET val = 42');
+        const second = db.executeSql(sql, 2);
+        const sameVersion = db.executeSql(sql, 2);
+        // Let both calls look up the cache while the first run is in flight
+        await new Promise((resolve) => setTimeout(resolve));
+        finishFirstRun();
+
+        const tables = await Promise.all([first, second, sameVersion]);
+        expect(tables.map((t) => t?.getChild('val')?.get(0))).toEqual([
+          10, 42, 42,
+        ]);
+        expect(runs).toBe(2);
+      } finally {
+        finishFirstRun();
+        await db.destroy();
+      }
+    });
   });
 
   describe('sqlSelectToJson', () => {
