@@ -27,6 +27,17 @@ export interface WebSocketDuckDbConnectorOptions {
   /** SQL to run after initialization */
   initializationQuery?: string;
 
+  /**
+   * Optional hook invoked once per `initialize()` lifecycle (reset on
+   * `destroy()`), after the socket is connected and `initializationQuery` has
+   * completed.
+   *
+   * Does not re-run on `reconnect()`; use `initializationQuery` or
+   * `onConnectionStatusChange` for work that must run on every reconnect.
+   * Do not call `connector.initialize()` inside this hook.
+   */
+  onInitialized?: (connector: WebSocketDuckDbConnector) => Promise<void> | void;
+
   /** Optional handler for server notifications `{ type: 'notify', payload }` */
   onNotification?: (payload: any) => void;
 
@@ -69,8 +80,8 @@ export interface WebSocketDuckDbConnector extends DuckDbConnector {
   ): () => void;
 
   /**
-   * Reopen the persistent WebSocket and rerun connector initialization SQL
-   * without destroying the connector instance.
+   * Reopen the persistent WebSocket and rerun `initializationQuery` without
+   * destroying the connector instance (does not re-run `onInitialized`).
    */
   reconnect(): Promise<void>;
 }
@@ -98,6 +109,7 @@ export function createWebSocketDuckDbConnector(
   const {
     wsUrl = 'ws://localhost:4000',
     initializationQuery = '',
+    onInitialized,
     subscribeChannels,
     authToken,
   } = options;
@@ -522,11 +534,14 @@ export function createWebSocketDuckDbConnector(
   };
 
   const base = createBaseDuckDbConnector(
-    {initializationQuery: initializationQuery},
+    {
+      initializationQuery: initializationQuery,
+      onInitialized: onInitialized ? () => onInitialized(connector) : undefined,
+    },
     impl,
   );
 
-  return {
+  const connector: WebSocketDuckDbConnector = {
     ...base,
     get type() {
       return 'ws' as const;
@@ -550,4 +565,6 @@ export function createWebSocketDuckDbConnector(
       }
     },
   };
+
+  return connector;
 }

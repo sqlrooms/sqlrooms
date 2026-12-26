@@ -61,6 +61,7 @@ Creates a new Node.js DuckDB connector.
 
 - `dbPath` - Path to database file or `:memory:` (default: `:memory:`)
 - `initializationQuery` - SQL to run after initialization
+- `onInitialized` - Optional async/sync hook `(connector: NodeDuckDbConnector) => Promise<void> | void` invoked once per `initialize()` lifecycle after `initializationQuery` completes (reset on `destroy()`)
 - `config` - DuckDB configuration options
 
 **Returns:** `NodeDuckDbConnector`

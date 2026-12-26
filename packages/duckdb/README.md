@@ -99,8 +99,39 @@ accepted by `loadTableSchemasFilter` from `db.tables`.
 `createWebSocketDuckDbConnector()` exposes the persistent WebSocket lifecycle
 through `connectionStatus`, `subscribeConnectionStatus()`, and the optional
 `onConnectionStatusChange` callback. Use this for live UI affordances such as
-lost-connection dialogs. Call `reconnect()` to reopen the socket and rerun the
-connector initialization SQL without destroying the connector instance.
+lost-connection dialogs. Call `reconnect()` to reopen the socket and rerun
+`initializationQuery` without destroying the connector instance (it does not
+re-run `onInitialized`).
+
+### Post-Initialization Hook (`onInitialized`)
+
+All connectors accept an optional `onInitialized(connector)` hook that runs once
+per `initialize()` lifecycle (after the connection is open and
+`initializationQuery` finishes, and before `initialize()` resolves). Use it for
+multi-statement setup that needs per-statement error handling (such as loading
+optional extensions or running migrations) or direct access to the concrete
+connector (such as `connector.getDb()` and `connector.getConnection()` on
+`WasmDuckDbConnector`).
+
+If `onInitialized` throws, the underlying connection stays open and the next
+`initialize()` call retries only `onInitialized`. Calling `destroy()` resets
+both stages so the next `initialize()` runs from scratch. Do not call
+`connector.initialize()` inside `onInitialized`.
+
+```ts
+import {createWasmDuckDbConnector} from '@sqlrooms/duckdb';
+
+const connector = createWasmDuckDbConnector({
+  initializationQuery: 'CREATE TABLE IF NOT EXISTS notes (id INT, body TEXT)',
+  onInitialized: async (conn) => {
+    try {
+      await conn.query('LOAD spatial');
+    } catch (err) {
+      console.warn('spatial extension unavailable:', err);
+    }
+  },
+});
+```
 
 ```tsx
 import {createWebSocketDuckDbConnector} from '@sqlrooms/duckdb';

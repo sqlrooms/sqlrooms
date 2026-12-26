@@ -691,4 +691,80 @@ describe('NodeDuckDbConnector', () => {
       // Should not throw
     });
   });
+
+  describe('onInitialized hook', () => {
+    it('passes the concrete NodeDuckDbConnector, runs after initializationQuery, and survives per-statement errors', async () => {
+      const seen: Array<{hasInstance: boolean; hasConnection: boolean}> = [];
+      const hookConnector = createNodeDuckDbConnector({
+        dbPath: ':memory:',
+        initializationQuery: 'CREATE TABLE boot_t (id INT)',
+        onInitialized: async (conn) => {
+          seen.push({
+            hasInstance: Boolean(conn.getInstance()),
+            hasConnection: Boolean(conn.getConnection()),
+          });
+          await conn.query('INSERT INTO boot_t VALUES (1)');
+          try {
+            await conn.query('SELECT * FROM nonexistent_optional_table');
+          } catch {
+            // Optional step fails without rolling back prior statements
+          }
+          await conn.query('INSERT INTO boot_t VALUES (2)');
+        },
+      });
+
+      try {
+        await Promise.all([
+          hookConnector.initialize(),
+          hookConnector.initialize(),
+        ]);
+        await hookConnector.initialize();
+
+        expect(seen).toEqual([{hasInstance: true, hasConnection: true}]);
+        const result = await hookConnector.query(
+          'SELECT COUNT(*)::INT AS c FROM boot_t',
+        );
+        expect(result.getChild('c')?.get(0)).toBe(2);
+      } finally {
+        await hookConnector.destroy();
+      }
+    });
+
+    it('retries only onInitialized on transient failure and re-runs after destroy()', async () => {
+      let attempts = 0;
+      const hookConnector = createNodeDuckDbConnector({
+        dbPath: ':memory:',
+        initializationQuery: 'CREATE TABLE retry_t (n INT)',
+        onInitialized: async (conn) => {
+          attempts += 1;
+          if (attempts === 1) {
+            throw new Error('transient init error');
+          }
+          await conn.query(`INSERT INTO retry_t VALUES (${attempts})`);
+        },
+      });
+
+      try {
+        await expect(hookConnector.initialize()).rejects.toThrow(
+          'transient init error',
+        );
+        // Retry should not re-run CREATE TABLE (which would fail if re-run)
+        await hookConnector.initialize();
+        expect(attempts).toBe(2);
+
+        const res1 = await hookConnector.query('SELECT n FROM retry_t');
+        expect(res1.getChild('n')?.get(0)).toBe(2);
+
+        // destroy() resets both stages; next initialize() runs fresh
+        await hookConnector.destroy();
+        await hookConnector.initialize();
+        expect(attempts).toBe(3);
+
+        const res2 = await hookConnector.query('SELECT n FROM retry_t');
+        expect(res2.getChild('n')?.get(0)).toBe(3);
+      } finally {
+        await hookConnector.destroy();
+      }
+    });
+  });
 });

@@ -48,6 +48,16 @@ export interface WasmDuckDbConnectorOptions extends duckdb.DuckDBConfig {
   /** @deprecated use `path` instead */
   dbPath?: string;
   initializationQuery?: string;
+  /**
+   * Optional hook invoked once per connector initialization lifecycle, after
+   * the DuckDB-Wasm instance is open and `initializationQuery` has completed,
+   * and before `initialize()` resolves.
+   *
+   * Receives the initialized `WasmDuckDbConnector` (with `getDb()` and
+   * `getConnection()` available). Do not call `connector.initialize()` inside
+   * this hook.
+   */
+  onInitialized?: (connector: WasmDuckDbConnector) => Promise<void> | void;
   logging?: boolean;
   /**
    * DuckDB bundles to use. Defaults to jsDelivr bundles. To use locally
@@ -77,6 +87,7 @@ export function createWasmDuckDbConnector(
   const {
     logging = false,
     initializationQuery = '',
+    onInitialized,
     dbPath = ':memory:',
     bundles = duckdb.getJsDelivrBundles(),
     ...restConfig
@@ -326,7 +337,14 @@ export function createWasmDuckDbConnector(
     },
   };
 
-  const base = createBaseDuckDbConnector({dbPath, initializationQuery}, impl);
+  const base = createBaseDuckDbConnector(
+    {
+      dbPath,
+      initializationQuery,
+      onInitialized: onInitialized ? () => onInitialized(connector) : undefined,
+    },
+    impl,
+  );
 
   async function withTempRegisteredFile(
     file: string | File,
@@ -359,7 +377,7 @@ export function createWasmDuckDbConnector(
     }
   }
 
-  return {
+  const connector: WasmDuckDbConnector = {
     ...base,
     getDb() {
       if (!db) {
@@ -377,4 +395,6 @@ export function createWasmDuckDbConnector(
       return 'wasm' as const;
     },
   };
+
+  return connector;
 }

@@ -21,6 +21,18 @@ export function isWasmMotherDuckDbConnector(
 
 export interface WasmMotherDuckDbConnectorOptions extends MDConnectionParams {
   initializationQuery?: string;
+  /**
+   * Optional hook invoked once per connector initialization lifecycle, after
+   * the MotherDuck connection is ready and `initializationQuery` has completed,
+   * and before `initialize()` resolves.
+   *
+   * Receives the initialized `WasmMotherDuckDbConnector` (with
+   * `getConnection()` available). Do not call `connector.initialize()` inside
+   * this hook.
+   */
+  onInitialized?: (
+    connector: WasmMotherDuckDbConnector,
+  ) => Promise<void> | void;
 }
 
 export interface WasmMotherDuckDbConnector extends DuckDbConnector {
@@ -31,7 +43,7 @@ export interface WasmMotherDuckDbConnector extends DuckDbConnector {
 export function createWasmMotherDuckDbConnector(
   options: WasmMotherDuckDbConnectorOptions,
 ): WasmMotherDuckDbConnector {
-  const {initializationQuery = '', ...params} = options;
+  const {initializationQuery = '', onInitialized, ...params} = options;
   let connection: MDConnection | null = null;
 
   const impl: BaseDuckDbConnectorImpl = {
@@ -83,9 +95,15 @@ export function createWasmMotherDuckDbConnector(
     },
   };
 
-  const base = createBaseDuckDbConnector({initializationQuery}, impl);
+  const base = createBaseDuckDbConnector(
+    {
+      initializationQuery,
+      onInitialized: onInitialized ? () => onInitialized(connector) : undefined,
+    },
+    impl,
+  );
 
-  return {
+  const connector: WasmMotherDuckDbConnector = {
     ...base,
     getConnection() {
       if (!connection) {
@@ -97,4 +115,6 @@ export function createWasmMotherDuckDbConnector(
       return 'wasm-motherduck' as const;
     },
   };
+
+  return connector;
 }

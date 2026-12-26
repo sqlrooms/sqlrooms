@@ -4,7 +4,10 @@ import {
   WasmDuckDbConnector,
   WasmDuckDbConnectorOptions,
 } from './WasmDuckDbConnector';
-import {createWebSocketDuckDbConnector} from './WebSocketDuckDbConnector';
+import {
+  createWebSocketDuckDbConnector,
+  WebSocketDuckDbConnectorOptions,
+} from './WebSocketDuckDbConnector';
 
 export type DuckDbConnectorType = 'wasm' | 'ws';
 
@@ -21,19 +24,28 @@ export type DuckDbConnectorOptions =
       wsUrl?: string;
       /** SQL to run after connection */
       initializationQuery?: string;
+      /** Optional hook invoked once per `initialize()` lifecycle */
+      onInitialized?: WebSocketDuckDbConnectorOptions['onInitialized'];
     };
 
 export function createDuckDbConnector(
   options: DuckDbConnectorOptions,
 ): DuckDbConnector {
-  const {type, ...rest} = options;
-  switch (type) {
-    case 'wasm':
+  switch (options.type) {
+    case 'wasm': {
+      const {type, ...rest} = options;
+      void type;
       return createWasmDuckDbConnector(rest);
-    case 'ws':
+    }
+    case 'ws': {
+      const {type, ...rest} = options;
+      void type;
       return createWebSocketDuckDbConnector(rest);
+    }
     default:
-      throw new Error(`Unsupported DuckDB connector type: ${type}`);
+      throw new Error(
+        `Unsupported DuckDB connector type: ${(options as {type: string}).type}`,
+      );
   }
 }
 

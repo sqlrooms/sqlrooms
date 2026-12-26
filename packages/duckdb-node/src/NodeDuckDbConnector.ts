@@ -33,6 +33,17 @@ export interface NodeDuckDbConnectorOptions {
   initializationQuery?: string;
 
   /**
+   * Optional hook invoked once per connector initialization lifecycle, after
+   * the DuckDB instance is open and `initializationQuery` has completed, and
+   * before `initialize()` resolves.
+   *
+   * Receives the initialized `NodeDuckDbConnector` (with `getInstance()` and
+   * `getConnection()` available). Do not call `connector.initialize()` inside
+   * this hook.
+   */
+  onInitialized?: (connector: NodeDuckDbConnector) => Promise<void> | void;
+
+  /**
    * Configuration options passed to DuckDB instance.
    */
   config?: Record<string, string>;
@@ -74,7 +85,12 @@ export interface NodeDuckDbConnector extends DuckDbConnector {
 export function createNodeDuckDbConnector(
   options: NodeDuckDbConnectorOptions = {},
 ): NodeDuckDbConnector {
-  const {dbPath = ':memory:', initializationQuery = '', config = {}} = options;
+  const {
+    dbPath = ':memory:',
+    initializationQuery = '',
+    onInitialized,
+    config = {},
+  } = options;
 
   let instance: DuckDBInstance | null = null;
   let connection: DuckDBConnection | null = null;
@@ -211,7 +227,11 @@ export function createNodeDuckDbConnector(
   };
 
   const baseConnector = createBaseDuckDbConnector(
-    {dbPath, initializationQuery},
+    {
+      dbPath,
+      initializationQuery,
+      onInitialized: onInitialized ? () => onInitialized(connector) : undefined,
+    },
     impl,
   );
 
@@ -232,7 +252,7 @@ export function createNodeDuckDbConnector(
     return destroyPromise;
   };
 
-  return {
+  const connector: NodeDuckDbConnector = {
     ...baseConnector,
     initialize,
     destroy,
@@ -246,4 +266,6 @@ export function createNodeDuckDbConnector(
       return ensureConnection();
     },
   };
+
+  return connector;
 }
