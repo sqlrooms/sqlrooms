@@ -34,6 +34,15 @@ import {
   toArrowClientResult,
 } from './tableInterop';
 
+/**
+ * Default DuckDB schema for Mosaic pre-aggregation tables when `MosaicSlice`
+ * creates a coordinator backed by the room's DuckDB slice.
+ *
+ * Uses the `__sqlrooms` prefix so `@sqlrooms/duckdb`'s default catalog and
+ * schema filters automatically hide internal `preagg_*` tables.
+ */
+export const DEFAULT_MOSAIC_PREAGG_SCHEMA = '__sqlrooms_mosaic';
+
 export const MosaicSliceConfig = z.object({});
 export type MosaicSliceConfig = z.infer<typeof MosaicSliceConfig>;
 
@@ -214,7 +223,10 @@ export function createMosaicSlice(props: CreateMosaicSliceProps = {}) {
                   connection: dbConnector.getConnection(),
                 })
               : createDuckDbMosaicConnector(dbConnector);
-            applyMosaicPreAggregateOptions(resolvedCoordinator, props.preagg);
+            applyMosaicPreAggregateOptions(resolvedCoordinator, {
+              ...props.preagg,
+              schema: props.preagg?.schema ?? DEFAULT_MOSAIC_PREAGG_SCHEMA,
+            });
             resolvedCoordinator.databaseConnector(mosaicConnector);
           }
         } catch (error) {

@@ -1,11 +1,21 @@
-import {Coordinator} from '@uwdata/mosaic-core';
-import {createStore} from 'zustand';
+import {
+  defaultLoadSchemaCatalogFilter,
+  defaultLoadTableSchemasFilter,
+  type DuckDbConnector,
+  type DuckDbSliceState,
+} from '@sqlrooms/duckdb';
 import {
   createBaseRoomSlice,
   type BaseRoomStoreState,
 } from '@sqlrooms/room-store';
 import {
+  Coordinator,
+  coordinator as defaultCoordinator,
+} from '@uwdata/mosaic-core';
+import {createStore} from 'zustand';
+import {
   createMosaicSlice,
+  DEFAULT_MOSAIC_PREAGG_SCHEMA,
   type MosaicPreAggregateOptions,
   type MosaicSliceState,
 } from '../src/MosaicSlice';
@@ -23,7 +33,45 @@ function createTestStore(
   }));
 }
 
+function createDuckDbTestStore(preagg?: MosaicPreAggregateOptions) {
+  const stubConnector = {
+    type: 'stub',
+    initialize: async () => {},
+    destroy: async () => {},
+    execute: () => {
+      throw new Error('Not implemented');
+    },
+    query: () => {
+      throw new Error('Not implemented');
+    },
+    queryJson: () => {
+      throw new Error('Not implemented');
+    },
+    loadFile: async () => {},
+    loadArrow: async () => {},
+    loadObjects: async () => {},
+  } as unknown as DuckDbConnector;
+
+  return createStore<
+    BaseRoomStoreState & DuckDbSliceState & MosaicSliceState
+  >()((...args) => ({
+    ...createBaseRoomSlice()(...args),
+    db: {
+      getConnector: async () => stubConnector,
+    } as unknown as DuckDbSliceState['db'],
+    ...createMosaicSlice({
+      preagg,
+    })(...args),
+  }));
+}
+
 describe('MosaicSlice', () => {
+  afterEach(() => {
+    const mc = defaultCoordinator();
+    mc.preaggregator.schema = 'mosaic';
+    mc.preaggregator.enabled = true;
+  });
+
   it('initializes a supplied coordinator without a DuckDB slice', async () => {
     const coordinator = new Coordinator();
     const store = createTestStore(coordinator);
@@ -89,5 +137,52 @@ describe('MosaicSlice', () => {
 
     expect(coordinator.preaggregator.schema).toBe('mosaic');
     expect(coordinator.preaggregator.enabled).toBe(true);
+  });
+
+  it('defaults DuckDB-backed pre-aggregate schema to __sqlrooms_mosaic', async () => {
+    const store = createDuckDbTestStore();
+
+    await store.getState().mosaic.initialize();
+
+    expect(defaultCoordinator().preaggregator.schema).toBe(
+      DEFAULT_MOSAIC_PREAGG_SCHEMA,
+    );
+    expect(defaultCoordinator().preaggregator.enabled).toBe(true);
+  });
+
+  it('keeps __sqlrooms_mosaic when DuckDB-backed preagg only sets enabled or undefined schema', async () => {
+    const store = createDuckDbTestStore({schema: undefined, enabled: false});
+
+    await store.getState().mosaic.initialize();
+
+    expect(defaultCoordinator().preaggregator.schema).toBe(
+      DEFAULT_MOSAIC_PREAGG_SCHEMA,
+    );
+    expect(defaultCoordinator().preaggregator.enabled).toBe(false);
+  });
+
+  it('allows overriding the DuckDB-backed pre-aggregate schema', async () => {
+    const store = createDuckDbTestStore({schema: 'custom_mosaic'});
+
+    await store.getState().mosaic.initialize();
+
+    expect(defaultCoordinator().preaggregator.schema).toBe('custom_mosaic');
+  });
+
+  it('hides DEFAULT_MOSAIC_PREAGG_SCHEMA under default DuckDB schema filters', () => {
+    expect(
+      defaultLoadTableSchemasFilter({
+        database: 'memory',
+        schema: DEFAULT_MOSAIC_PREAGG_SCHEMA,
+        table: 'preagg_123',
+      }),
+    ).toBe(false);
+    expect(
+      defaultLoadSchemaCatalogFilter({
+        type: 'schema',
+        database: 'memory',
+        schema: DEFAULT_MOSAIC_PREAGG_SCHEMA,
+      }),
+    ).toBe(false);
   });
 });
