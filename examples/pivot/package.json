@@ -21,7 +21,7 @@
     "@sqlrooms/sql-editor": "workspace:*",
     "@sqlrooms/ui": "workspace:*",
     "@sqlrooms/utils": "workspace:*",
-    "lucide-react": "0.544.0",
+    "lucide-react": "0.577.0",
     "zod": "^4.1.8"
   },
   "devDependencies": {
