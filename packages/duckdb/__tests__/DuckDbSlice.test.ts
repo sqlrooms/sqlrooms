@@ -709,6 +709,64 @@ describe('DuckDbSlice', () => {
 
       expect(result.numRows).toBe(1);
     });
+
+    it('re-runs an in-flight query when the version changes', async () => {
+      const sql = 'SELECT val FROM metrics';
+      const connector = createNodeDuckDbConnector({dbPath: ':memory:'});
+      let runs = 0;
+      let markFirstRunRead = () => {};
+      const firstRunRead = new Promise<void>((resolve) => {
+        markFirstRunRead = resolve;
+      });
+      let finishFirstRun = () => {};
+      const firstRunGate = new Promise<void>((resolve) => {
+        finishFirstRun = resolve;
+      });
+      // The first run reads its rows before the UPDATE but settles after it,
+      // like a slow SELECT on its own Wasm connection.
+      const query: DuckDbConnector['query'] = (queryStr, options) => {
+        const handle = connector.query(queryStr, options);
+        if (queryStr !== sql || ++runs > 1) return handle;
+        const result = handle.result.then(async (table) => {
+          markFirstRunRead();
+          await firstRunGate;
+          return table;
+        });
+        return Object.assign(result, {
+          result,
+          signal: handle.signal,
+          cancel: handle.cancel,
+        });
+      };
+      const slowStore = createStore<TestStoreState>()((...args) => ({
+        ...createBaseRoomSlice()(...args),
+        ...createDuckDbSlice({connector: {...connector, query}})(...args),
+      }));
+      const {db} = slowStore.getState();
+
+      try {
+        await db.connector.initialize();
+        await connector.query('CREATE TABLE metrics AS SELECT 10 AS val');
+
+        const first = db.executeSql(sql, 1);
+        await firstRunRead;
+        await connector.query('UPDATE metrics SET val = 42');
+        const second = db.executeSql(sql, 2);
+        const sameVersion = db.executeSql(sql, 2);
+        // Let both calls look up the cache while the first run is in flight
+        await new Promise((resolve) => setTimeout(resolve));
+        finishFirstRun();
+
+        const tables = await Promise.all([first, second, sameVersion]);
+        expect(tables.map((t) => t?.getChild('val')?.get(0))).toEqual([
+          10, 42, 42,
+        ]);
+        expect(runs).toBe(2);
+      } finally {
+        finishFirstRun();
+        await db.destroy();
+      }
+    });
   });
 
   describe('sqlSelectToJson', () => {
@@ -903,6 +961,85 @@ describe('DuckDbSlice', () => {
       });
 
       expect(exists).toBe(true);
+    });
+  });
+
+  describe('dataVersion', () => {
+    it('starts at 0 and increments on refreshTableSchemas even when schemas are unchanged', async () => {
+      const freshStore = createStore<BaseRoomStoreState & DuckDbSliceState>()(
+        (set, get, api) => ({
+          ...createBaseRoomSlice()(set, get, api),
+          ...createDuckDbSlice({
+            connector: createNodeDuckDbConnector(),
+          })(set, get, api),
+        }),
+      );
+
+      try {
+        expect(freshStore.getState().db.dataVersion).toBe(0);
+
+        const connector = await freshStore.getState().db.getConnector();
+        await connector.query(
+          'CREATE TABLE metrics AS SELECT 1::INT AS id, 10.0::DOUBLE AS val',
+        );
+        await freshStore.getState().db.refreshTableSchemas();
+
+        const versionAfterCreate = freshStore.getState().db.dataVersion;
+        const tablesAfterCreate = freshStore.getState().db.tables;
+        const treesAfterCreate = freshStore.getState().db.schemaTrees;
+        expect(versionAfterCreate).toBe(1);
+
+        // Mutate values while keeping identical schema and row count
+        await connector.query('UPDATE metrics SET val = 42.0');
+        await freshStore.getState().db.refreshTableSchemas();
+
+        expect(freshStore.getState().db.dataVersion).toBe(
+          versionAfterCreate + 1,
+        );
+        // References stay stable when schemas and metadata did not change
+        expect(freshStore.getState().db.tables).toBe(tablesAfterCreate);
+        expect(freshStore.getState().db.schemaTrees).toBe(treesAfterCreate);
+      } finally {
+        await freshStore.getState().db.destroy();
+      }
+    });
+
+    it('does not increment dataVersion when refreshTableSchemas fails', async () => {
+      const captured: unknown[] = [];
+      const captureException = (err: unknown) => {
+        captured.push(err);
+      };
+      const failingConnector = {
+        type: 'stub',
+        initialize: async () => {},
+        destroy: async () => {},
+        execute: () => {
+          throw new Error('boom');
+        },
+        query: () => {
+          throw new Error('boom');
+        },
+        queryJson: () => {
+          throw new Error('boom');
+        },
+        loadFile: async () => {},
+        loadArrow: async () => {},
+        loadObjects: async () => {},
+      };
+
+      const failingStore = createStore<BaseRoomStoreState & DuckDbSliceState>()(
+        (set, get, api) => ({
+          ...createBaseRoomSlice({captureException})(set, get, api),
+          ...createDuckDbSlice({
+            connector: failingConnector as never,
+          })(set, get, api),
+        }),
+      );
+
+      await failingStore.getState().db.refreshTableSchemas();
+
+      expect(captured).toHaveLength(1);
+      expect(failingStore.getState().db.dataVersion).toBe(0);
     });
   });
 });

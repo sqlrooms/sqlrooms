@@ -187,6 +187,14 @@ export type DuckDbSliceState = {
      * Whether the table schemas are being refreshed
      */
     isRefreshingTableSchemas: boolean;
+    /**
+     * Monotonically incremented each time `refreshTableSchemas()` completes
+     * successfully, even when table schemas are unchanged (for example after
+     * `CREATE OR REPLACE TABLE` or row-level mutations with the same columns).
+     * Pass this to `useSql({query, version: dataVersion})` or subscribe to it
+     * to react to table data updates.
+     */
+    dataVersion: number;
 
     /**
      * Set a new DuckDB connector
@@ -275,6 +283,8 @@ export type DuckDbSliceState = {
     /**
      * Execute a query with query handle (not result) caching and deduplication
      * @param query - The SQL query to execute
+     * @param version - Only running queries with the same version are
+     *   deduplicated. Change it to re-run a query whose data has changed.
      * @returns The QueryHandle for the query or null if disabled
      */
     executeSql: (
@@ -495,6 +505,7 @@ export function createDuckDbSlice({
           currentSchema: undefined,
           currentDatabase: undefined,
           isRefreshingTableSchemas: false,
+          dataVersion: 0,
           tables: [],
           tableRowCounts: {},
           schemaTrees: undefined,
@@ -935,17 +946,19 @@ export function createDuckDbSlice({
                   ),
                 );
 
-                if (
+                const tablesOrTreesChanged =
                   !deepEquals(newTables, currentTables) ||
-                  !deepEquals(newSchemaTrees, currentSchemaTrees)
-                ) {
-                  set((state) =>
-                    produce(state, (draft) => {
+                  !deepEquals(newSchemaTrees, currentSchemaTrees);
+
+                set((state) =>
+                  produce(state, (draft) => {
+                    if (tablesOrTreesChanged) {
                       draft.db.tables = newTables;
                       draft.db.schemaTrees = newSchemaTrees;
-                    }),
-                  );
-                }
+                    }
+                    draft.db.dataVersion += 1;
+                  }),
+                );
                 return newTables;
               } catch (err) {
                 get().room.captureException(err);
@@ -974,9 +987,12 @@ export function createDuckDbSlice({
             return JSON.parse(parsedQuery);
           },
 
-          async executeSql(query: string): Promise<QueryHandle | null> {
+          async executeSql(
+            query: string,
+            version?: number,
+          ): Promise<QueryHandle | null> {
             // Create a unique key for this query
-            const queryKey = `${query}`;
+            const queryKey = `${version ?? ''}:${query}`;
             const connector = await get().db.getConnector();
 
             // Check if we already have a cached query for this key
