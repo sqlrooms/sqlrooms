@@ -14,5 +14,4 @@ SQLRooms is organized into several key packages:
 - `@sqlrooms/data-table`: Interactive data grid component for query results
 - `@sqlrooms/duckdb`: DuckDB-WASM integration and utilities
 - `@sqlrooms/dropzone`: File upload and drag-and-drop functionality
-- `@sqlrooms/s3-browser`: S3-compatible storage browser and file manager
 - `@sqlrooms/sql-editor`: SQL query editor with syntax highlighting and autocompletion

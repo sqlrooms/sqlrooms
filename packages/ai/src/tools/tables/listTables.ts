@@ -1,4 +1,4 @@
-import type {DuckDbSliceState} from '@sqlrooms/duckdb';
+import {isHiddenCatalogName, type DuckDbSliceState} from '@sqlrooms/duckdb';
 import {tool} from 'ai';
 import {z} from 'zod';
 import type {StoreApi} from '@sqlrooms/room-shell';
@@ -104,10 +104,8 @@ export function createListTablesTool(store: StoreApi<DuckDbSliceState>) {
         filtered = filtered.filter((table) => !table.isView);
       }
 
-      // Exclude internal SQLRooms schemas
-      filtered = filtered.filter(
-        (table) => !table.table.schema?.startsWith('__sqlrooms_'),
-      );
+      // Exclude hidden SQLRooms and app objects, as the data source panel does
+      filtered = filtered.filter((table) => !isHiddenCatalogName(table.table));
 
       // Map to summary format
       const summaries = filtered.map(createTableIdentitySummary);

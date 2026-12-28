@@ -1,5 +1,6 @@
 import {
   getTableIdentity,
+  isHiddenCatalogName,
   type DataTable,
   type TableColumn,
 } from '@sqlrooms/duckdb';
@@ -127,6 +128,7 @@ function isTableInAiScope(
 
 /**
  * Filters a table catalog to the subset that should be exposed in AI context.
+ * Hidden tables (see `isHiddenCatalogName`) are left out in every scope.
  *
  * @param tables - Flat DuckDB table catalog.
  * @param currentDatabase - Name of the active database, when known.
@@ -138,8 +140,10 @@ export function getTablesForAiScope(
   currentDatabase?: string,
   options?: AiTableScopeOptions,
 ): DataTable[] {
-  return tables.filter((table) =>
-    isTableInAiScope(table, currentDatabase, options),
+  return tables.filter(
+    (table) =>
+      !isHiddenCatalogName(table.table) &&
+      isTableInAiScope(table, currentDatabase, options),
   );
 }
 

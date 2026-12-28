@@ -23,7 +23,11 @@ counts, and instructions to call
 default so apps can expose the same table discovery workflow. These tools
 search the current database `main` schema by default, and accept broader
 `schema`, `database`, and pattern filters for other visible schemas or attached
-databases.
+databases. The table context in the default instructions, `list_tables` and
+`read_table_schema` hide the same names as the data source panel: any
+database, schema or table starting with `__sqlrooms` (including app schemas
+named `__sqlrooms_app_*`) and DuckDB's `temp` database. See `isHiddenCatalogName`
+in `@sqlrooms/duckdb`.
 
 `createDefaultAiTools` also registers command-layer tools when the room store
 has a command registry:

@@ -60,12 +60,26 @@ it with `loadTableSchemasFilter`/`loadSchemaCatalogFilter`. If you read a temp
 table only through Mosaic, create it with
 `connector.getConnection().query('CREATE TEMP TABLE ...')`.
 
-### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (deprecated)
+### `@sqlrooms/duckdb`, `@sqlrooms/ai`, `@sqlrooms/mcp`: one hidden-name check
+
+The data source panel, `db.tables` and the agent table tools now share
+`isHiddenCatalogName` from `@sqlrooms/duckdb`: any database, schema or table
+whose name starts with `__sqlrooms` (now ignoring case), and DuckDB's `temp`
+database, is hidden. Previously `list_tables` in `@sqlrooms/ai` hid only schemas
+starting with `__sqlrooms_`, so with a custom or `null` table filter it could list
+`__sqlrooms*` tables and databases, `read_table_schema` could read them, and the
+table context in the default AI instructions could include them.
+
+For an app's own hidden tables, use a schema named with `HIDDEN_APP_SCHEMA_PREFIX`
+(`__sqlrooms_app_`), for example `__sqlrooms_app_myapp`.
+
+### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (breaking)
 
 The Kepler.gl integration now lives in the
 [kepler.gl repository](https://github.com/keplergl/kepler.gl/tree/master/src/sqlrooms)
 and is published as `@kepler.gl/sqlrooms`. `@sqlrooms/kepler` and
-`@sqlrooms/kepler-config` are deprecated and will not receive further updates.
+`@sqlrooms/kepler-config` have been removed from this repository. Versions already
+on npm stay available but are deprecated and will not receive further updates.
 
 Swap the dependency and update imports:
 
@@ -115,17 +129,38 @@ Otherwise Kepler-specific utilities are not generated:
 `@source` paths are relative to the stylesheet. The example assumes it is at
 `src/index.css`; adjust the `../` prefix if yours lives elsewhere.
 
-### `@sqlrooms/s3-browser` and `@sqlrooms/s3-browser-config` (deprecated)
+### `@sqlrooms/s3-browser` and `@sqlrooms/s3-browser-config` removed (breaking)
 
-Both packages are no longer maintained and have no direct replacement. Published
-versions stay available on npm, but future SQLRooms releases will stop including
-them. To keep using them with newer SQLRooms versions, copy the
+Both packages are no longer maintained and are not part of new SQLRooms releases.
+There is no direct replacement. Published versions stay available on npm, but they
+depend on the SQLRooms version they were released with. To use them with newer
+versions, copy the
 [components](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser/src)
 and [schemas](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser-config/src)
 you need into your app.
 
-If you use `@kepler.gl/sqlrooms`, keep `@sqlrooms/s3-browser` installed for as long
-as your Kepler version lists it as a peer dependency.
+`@kepler.gl/sqlrooms` versions up to at least 3.3.0-alpha.48 still need
+`@sqlrooms/s3-browser`. With those, keep all `@sqlrooms/*` packages at `0.29.0`.
+
+### `@sqlrooms/room-shell`: failed data sources keep their status
+
+A schema refresh no longer marks every data source whose table exists as
+`READY`. That used to hide a failed replacement while the previous table was
+still there, so `areDatasetsReady()` could return `true` after a failed load.
+Now only a load of the table's current source sets `READY` or `ERROR`. Sources
+with no status yet still start `READY` when their table already exists.
+
+If your code relied on a schema refresh to mark a source ready after loading its
+table yourself, set the status explicitly, for example with
+`addDataSource(dataSource, DataSourceStatus.READY)`. Adding a file or URL source
+with `addDataSource` now downloads it again even if it loaded or failed before,
+unless the same file or URL is still loading into that table.
+
+File and URL sources now replace an existing table when they load; before, the
+old table was silently kept unless `loadOptions.replace` was `true`. Set
+`loadOptions.replace` to `false` to keep the old behavior. During room
+initialization, a source whose table already exists is not loaded again. This
+includes SQL sources, whose query could previously run again at startup.
 
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
@@ -457,6 +492,17 @@ for (const t of tables) {
 }
 const trees = createDbSchemaTrees(Array.from(grouped.values()));
 ```
+
+### `@sqlrooms/duckdb`: schema filters receive the default filter
+
+`loadTableSchemasFilter` and `loadSchemaCatalogFilter` on `createDuckDbSlice`
+now get the default filter as a third argument, so a custom filter can keep the
+default hiding: `(table, metadata, defaultFilter) => defaultFilter(table, metadata) && ...`.
+The catalog filter's default applies your `loadTableSchemasFilter` to table
+entries, so a catalog filter no longer needs to repeat its table rules.
+If you pass a function that has its own optional third parameter directly,
+wrap it so it only gets the first two arguments, for example
+`(table, metadata) => myFilter(table, metadata)`.
 
 ### `@sqlrooms/duckdb-node`: query results now use DuckDB Arrow IPC (breaking)
 

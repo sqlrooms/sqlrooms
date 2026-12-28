@@ -1,4 +1,4 @@
-import type {DuckDbSliceState} from '@sqlrooms/duckdb';
+import {isHiddenCatalogName, type DuckDbSliceState} from '@sqlrooms/duckdb';
 import {getAiRunContextItems, type AiRunContext} from '@sqlrooms/ai-core';
 import {tool} from 'ai';
 import {z} from 'zod';
@@ -81,9 +81,10 @@ export function createReadTableSchemaTool(store: StoreApi<DuckDbSliceState>) {
         targetTableId = primaryTable.id;
       }
 
-      // Find the table object in the flat schema catalog
+      // Find the table object in the flat schema catalog, skipping hidden
+      // tables as list_tables does
       const {table: tableObj, ambiguousMatches} = resolveTableFromCatalog(
-        state.db.tables,
+        state.db.tables.filter((table) => !isHiddenCatalogName(table.table)),
         targetTableId,
       );
 

@@ -58,7 +58,6 @@ export default defineConfig({
       '@sqlrooms/room-config',
       '@sqlrooms/room-shell',
       '@sqlrooms/room-store',
-      '@sqlrooms/s3-browser',
       '@sqlrooms/schema-tree',
       '@sqlrooms/sql-editor',
       '@sqlrooms/sql-editor-config',

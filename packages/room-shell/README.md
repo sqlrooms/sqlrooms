@@ -100,6 +100,25 @@ A `url` data source is downloaded in the browser and then loaded into DuckDB.
   request (CORS) or was unreachable, denied access (401/403), did not find the
   file (404), or failed to load the file.
 
+### Data source status
+
+`dataSourceStates[tableName].status` follows the table's current source (file,
+URL or SQL), not just whether a table with that name exists:
+
+- A source whose table already exists when it is first seen, for example from an
+  earlier session, starts `READY`; otherwise it starts `PENDING` and is loaded.
+- Only a load of the current source sets `READY` or `ERROR`. If the source is
+  replaced while it loads, the old load's result is ignored and does not
+  overwrite the replacement's table.
+- A failed source stays `ERROR`, with its message, even while an older table
+  with its name still exists and other tables load. `areDatasetsReady()` stays
+  `false` meanwhile.
+- Adding a source with `addDataSource` loads it, even if it loaded or failed
+  before, unless that same file or URL is still loading into the table. A
+  successful load replaces the table and clears an earlier error; a failed one
+  keeps the old table. Set `loadOptions.replace` to `false` to keep an existing
+  table instead of replacing it.
+
 ## Common room actions
 
 ```tsx
@@ -144,6 +163,36 @@ function RoomActions() {
   );
 }
 ```
+
+## Hiding internal tables
+
+Apps sometimes keep tables that users should not pick from, such as a staging
+table for a pending replacement. Pass a table filter to the DuckDB slice through
+`createDbProps.duckDb`. It receives the default filter, which hides
+`__sqlrooms*` names and DuckDB's `temp` database, as its third argument; build
+on it so that hiding is kept:
+
+```ts
+createRoomShellSlice({
+  // ...
+  createDbProps: {
+    duckDb: {
+      loadTableSchemasFilter: (table, metadata, defaultFilter) =>
+        defaultFilter(table, metadata) && !table.table.startsWith('staging_'),
+    },
+  },
+})(set, get, store);
+```
+
+Matching tables disappear from `db.tables` and the data source panel after the
+next schema refresh, but stay queryable by SQL. Use `loadSchemaCatalogFilter`
+only to hide whole schemas or databases; see
+[`@sqlrooms/duckdb`](../duckdb/README.md#table-visibility-and-catalog-inspection).
+
+Unlike a temp table, a hidden table is not dropped for you. In a file-backed
+database it survives a crash or reload, keeps its name, and is hard to spot
+because it is hidden. Create it with `CREATE OR REPLACE`, and drop leftovers on
+startup.
 
 ## Persistence
 
