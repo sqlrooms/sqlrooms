@@ -153,6 +153,24 @@ describe('room extensions', () => {
     expect(store.getState().room.extensionErrors).toEqual({});
   });
 
+  test('runs a query once if another source is added while loading', async () => {
+    const {store, calls} = createTestStore({
+      config: {extensions: [h3]},
+      execute: () => new Promise((resolve) => setTimeout(resolve, 5)),
+    });
+    const {room} = store.getState();
+
+    await Promise.all([
+      room.addDataSource(sqlDataSource),
+      room.addDataSource({...sqlDataSource, tableName: 'other'}),
+    ]);
+
+    expect(calls.filter((sql) => sql.startsWith('CREATE')).sort()).toEqual([
+      'CREATE cells AS SELECT 1',
+      'CREATE other AS SELECT 1',
+    ]);
+  });
+
   test('cancels loading without recording an error', async () => {
     const {store, calls} = createTestStore({
       config: {extensions: [h3]},

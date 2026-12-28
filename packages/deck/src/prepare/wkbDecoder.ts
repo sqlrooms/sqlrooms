@@ -16,12 +16,14 @@ import type {
   ResolvedGeometryEncoding,
 } from './types';
 import {
+  parseWKBGeometryCollection,
   parseWKBHeader,
   readWKBLineStringXY,
   readWKBMultiLineStringXY,
   readWKBPointXY,
   visitWKBMultiPolygonCoordinates,
   visitWKBPolygonCoordinates,
+  WKB_GEOMETRYCOLLECTION,
   WKB_LINESTRING,
   WKB_MULTILINESTRING,
   WKB_MULTIPOLYGON,
@@ -122,8 +124,14 @@ function parseGeometryValue(
       );
     }
 
+    const buf = toArrayBuffer(value);
+    const header = parseWKBHeader(buf);
+    if (header?.geomType === WKB_GEOMETRYCOLLECTION) {
+      return parseWKBGeometryCollection(buf);
+    }
+
     return (
-      WKBLoader.parseSync?.(toArrayBuffer(value), {
+      WKBLoader.parseSync?.(buf, {
         wkb: {shape: 'geojson-geometry'},
       }) ?? null
     );

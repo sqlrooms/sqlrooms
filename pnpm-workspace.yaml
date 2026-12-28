@@ -13,7 +13,7 @@ overrides:
   '@duckdb/duckdb-wasm': 1.32.0
   # deck.gl throws when more than one @deck.gl/core is loaded; Kepler's
   # prerelease ranges otherwise pull in older cores next to ours.
-  '@deck.gl/core': 9.4.2
+  '@deck.gl/core': 9.4.3
   '@hono/node-server@>=2.0.0 <2.1.6': 2.1.11
   # One jest for the whole workspace. Packages without their own jest dep run the
   # hoisted bin, which otherwise resolves to a newer jest pulled in via ts-jest's
@@ -30,10 +30,13 @@ overrides:
   '@loaders.gl/wms': 4.4.2
   '@loaders.gl/xml': 4.4.2
   # Keep the complete luma.gl rendering stack aligned with Kepler and Deck.
+  # The kepler, deckgl and deckgl-mosaic examples mirror the deck.gl and luma.gl
+  # versions in npm `overrides` in their package.json, because the synced standalone
+  # examples are installed without this file.
   '@luma.gl/constants': 9.4.2
-  '@luma.gl/core': 9.4.2
+  '@luma.gl/core': 9.4.3
   '@luma.gl/effects': 9.4.2
-  '@luma.gl/engine': 9.4.2
+  '@luma.gl/engine': 9.4.3
   '@luma.gl/gltf': 9.4.2
   '@luma.gl/shadertools': 9.4.2
   '@luma.gl/webgl': 9.4.2

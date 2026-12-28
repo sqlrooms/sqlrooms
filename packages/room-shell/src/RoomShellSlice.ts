@@ -231,16 +231,24 @@ const INIT_DB_TASK = 'init-db';
 const INIT_ROOM_TASK = 'init-room';
 const ROOM_SHELL_COMMAND_OWNER = '@sqlrooms/room-shell';
 
-/** True if `a` and `b` load the same file or URL. */
-function isSameFileOrUrlSource(
-  a: DataSource,
-  b: FileDataSource | UrlDataSource,
-): boolean {
+/** True if `a` and `b` load the same file, URL or SQL query. */
+function isSameSource(a: DataSource, b: DataSource): boolean {
   if (isUrlDataSource(a) && isUrlDataSource(b)) return a.url === b.url;
   if (isFileDataSource(a) && isFileDataSource(b)) {
     return a.fileName === b.fileName;
   }
+  if (isSqlQueryDataSource(a) && isSqlQueryDataSource(b)) {
+    return a.sqlQuery === b.sqlQuery;
+  }
   return false;
+}
+
+/** Identifies the load of a file or URL into a table. */
+function getLoadKey(ds: FileDataSource | UrlDataSource): string {
+  return JSON.stringify([
+    ds.tableName,
+    isFileDataSource(ds) ? ds.fileName : ds.url,
+  ]);
 }
 
 /**
@@ -355,6 +363,11 @@ export function createRoomShellSlice(
     const roomSliceState = createBaseRoomSlice({
       captureException,
     })(set, get, store);
+    // File and URL loads in progress (see getLoadKey), so that a source is loaded
+    // into its table once at a time.
+    const activeLoads = new Set<string>();
+    // The last queued write to each table, see writeTableIfCurrent.
+    const tableWrites = new Map<string, Promise<void>>();
 
     const sliceState: RoomShellSliceState = {
       ...roomSliceState,
@@ -419,6 +432,12 @@ export function createRoomShellSlice(
             });
 
             await loadRoomExtensions();
+            if (get().room.config.dataSources.length > 0) {
+              // db.initialize() doesn't wait for the table schemas. Without them
+              // a table from an earlier session looks missing, and its source
+              // would be loaded again, replacing the table.
+              await get().db.refreshTableSchemas();
+            }
             await updateReadyDataSources();
             await maybeDownloadDataSources();
 
@@ -739,38 +758,96 @@ export function createRoomShellSlice(
 
     return sliceState;
 
+    /**
+     * Gives data sources that have no status yet one from the current tables:
+     * READY if the table exists (for example, from an earlier session), else
+     * PENDING. Loads set every later status themselves, so an older table that
+     * still exists never overrides a failed or unfinished load.
+     */
     async function updateReadyDataSources() {
       const {tables} = get().db;
-      const {dataSourceStates} = get().room;
-      const {config} = get().room;
+      const {config, dataSourceStates} = get().room;
       if (!config) {
         return;
       }
-      const {dataSources} = config;
+      const withoutStatus = config.dataSources.filter(
+        (ds) => !dataSourceStates[ds.tableName]?.status,
+      );
+      if (!withoutStatus.length) {
+        return;
+      }
       set((state) =>
         produce(state, (draft) => {
-          for (const ds of dataSources) {
-            const tableName = ds.tableName;
-            const table = tables.find((t) => t.tableName === tableName);
-            if (table) {
-              draft.room.dataSourceStates[tableName] = {
-                status: DataSourceStatus.READY,
-              };
-            } else {
-              // Prev status could be ERROR or PENDING, don't change it then
-              if (!dataSourceStates[tableName]?.status) {
-                draft.room.dataSourceStates[tableName] = {
-                  status: DataSourceStatus.PENDING,
-                };
-              }
-            }
+          for (const {tableName} of withoutStatus) {
+            draft.room.dataSourceStates[tableName] = {
+              status: tables.some((t) => t.tableName === tableName)
+                ? DataSourceStatus.READY
+                : DataSourceStatus.PENDING,
+            };
           }
         }),
       );
     }
 
+    /** True if `ds` is still the source configured for its table. */
+    function isCurrentSource(ds: DataSource): boolean {
+      const current = get().room.config.dataSources.find(
+        (d) => d.tableName === ds.tableName,
+      );
+      return Boolean(current && isSameSource(current, ds));
+    }
+
+    /**
+     * Runs `write`, which creates `ds`'s table, after earlier writes to that
+     * table have finished. Skips it if the table has been given another source
+     * by then, so an obsolete load never overwrites a newer source's table.
+     */
+    async function writeTableIfCurrent(
+      ds: DataSource,
+      write: () => Promise<void>,
+    ) {
+      const {tableName} = ds;
+      const writeIfCurrent = async () => {
+        if (isCurrentSource(ds)) await write();
+      };
+      // With nothing to wait for, start now: a SQL source must leave PENDING
+      // before another call can pick it up too.
+      const previous = tableWrites.get(tableName);
+      const current = previous
+        ? previous.then(writeIfCurrent)
+        : writeIfCurrent();
+      // A failed write must not block the next one.
+      const settled = current.catch(() => {});
+      tableWrites.set(tableName, settled);
+      try {
+        await current;
+      } finally {
+        if (tableWrites.get(tableName) === settled) {
+          tableWrites.delete(tableName);
+        }
+      }
+    }
+
+    /**
+     * Sets the status of `ds`'s table, unless the table has been given another
+     * source since `ds` started loading.
+     */
+    function setStatusIfCurrent(
+      ds: DataSource,
+      dataSourceState: DataSourceState,
+    ) {
+      if (!isCurrentSource(ds)) {
+        return;
+      }
+      set((state) =>
+        produce(state, (draft) => {
+          draft.room.dataSourceStates[ds.tableName] = dataSourceState;
+        }),
+      );
+    }
+
     async function maybeDownloadDataSources() {
-      const {roomFilesProgress, dataSourceStates} = get().room;
+      const {dataSourceStates} = get().room;
       const {dataSources} = get().room.config;
       const pendingDataSources = dataSources.filter(
         (ds) =>
@@ -778,15 +855,13 @@ export function createRoomShellSlice(
           dataSourceStates[ds.tableName]?.status === DataSourceStatus.PENDING,
       );
 
-      const filesToDownload = pendingDataSources.filter((ds) => {
-        if (isFileDataSource(ds)) {
-          return !roomFilesProgress[ds.fileName];
-        }
-        if (isUrlDataSource(ds)) {
-          return !roomFilesProgress[ds.url];
-        }
-        return false;
-      }) as (FileDataSource | UrlDataSource)[];
+      // A pending source is loaded again even if an earlier load of it finished
+      // or failed: it was re-added, and only a load sets its final status.
+      const filesToDownload = pendingDataSources.filter(
+        (ds) =>
+          (isFileDataSource(ds) || isUrlDataSource(ds)) &&
+          !activeLoads.has(getLoadKey(ds)),
+      ) as (FileDataSource | UrlDataSource)[];
 
       if (filesToDownload.length > 0) {
         await downloadRoomFiles(filesToDownload);
@@ -816,6 +891,7 @@ export function createRoomShellSlice(
         get().room;
       filesToDownload.forEach((ds) => {
         const fileName = isFileDataSource(ds) ? ds.fileName : ds.url;
+        activeLoads.add(getLoadKey(ds));
         set((state) =>
           produce(state, (draft) => {
             const info = {
@@ -878,19 +954,26 @@ export function createRoomShellSlice(
             const {db} = get();
             // The content type travels as File.type, which the connector uses
             // for format detection when loadOptions has no method.
-            await db.connector.loadFile(
+            const file =
               downloadedFile instanceof File
                 ? downloadedFile
                 : new File([new Uint8Array(downloadedFile)], fileName, {
                     type: contentType,
-                  }),
-              ds.tableName,
-              ds.loadOptions,
-            );
-            setTableRowCount(
-              ds.tableName,
-              await db.getTableRowCount(ds.tableName),
-            );
+                  });
+            // Without `replace` an existing table would silently be kept.
+            // `method` stays unset if omitted: the connector then picks one.
+            const loadOptions = {
+              replace: true,
+              ...ds.loadOptions,
+            } as LoadFileOptions;
+            await writeTableIfCurrent(ds, async () => {
+              await db.connector.loadFile(file, ds.tableName, loadOptions);
+              setTableRowCount(
+                ds.tableName,
+                await db.getTableRowCount(ds.tableName),
+              );
+            });
+            setStatusIfCurrent(ds, {status: DataSourceStatus.READY});
           } catch (err) {
             captureException(err);
             console.error(err);
@@ -900,22 +983,9 @@ export function createRoomShellSlice(
             // FileDataSourceCard shows this message; dataSourceStates carries
             // it to UIs that list data sources by table.
             setRoomFileProgress(fileName, {status: 'error', message});
-            // The table may have been given another source while this one was
-            // downloading; don't mark the replacement as failed.
-            const current = get().room.config.dataSources.find(
-              (d) => d.tableName === ds.tableName,
-            );
-            if (current && isSameFileOrUrlSource(current, ds)) {
-              set((state) =>
-                produce(state, (draft) => {
-                  draft.room.dataSourceStates[ds.tableName] = {
-                    status: DataSourceStatus.ERROR,
-                    message,
-                  };
-                }),
-              );
-            }
+            setStatusIfCurrent(ds, {status: DataSourceStatus.ERROR, message});
           } finally {
+            activeLoads.delete(getLoadKey(ds));
             setTaskProgress(DOWNLOAD_DATA_SOURCES_TASK, undefined);
           }
         }),
@@ -1009,53 +1079,49 @@ export function createRoomShellSlice(
             }) => Promise<{relationName?: string}>;
           }
         | undefined;
-      await loadRoomExtensions();
+      let extensionsLoaded: Promise<void> | undefined;
       for (const ds of queries) {
         try {
           const {tableName, sqlQuery} = ds;
-          set((state) =>
-            produce(state, (draft) => {
-              draft.room.dataSourceStates[tableName] = {
-                status: DataSourceStatus.FETCHING,
-              };
-            }),
-          );
-          let rowCount: number | undefined;
-          if (dbConnectors?.runQuery) {
-            const routed = await dbConnectors.runQuery({
-              sql: sqlQuery,
-              queryType: 'arrow',
-              materialize: true,
-              materializedName: tableName,
-            });
-            const relation = routed.relationName || tableName;
-            rowCount = await get().db.getTableRowCount(relation as string);
-          } else {
-            const created = await get().db.createTableFromQuery(
-              tableName,
-              sqlQuery,
+          // Skipped if this source was replaced while an earlier query ran.
+          await writeTableIfCurrent(ds, async () => {
+            set((state) =>
+              produce(state, (draft) => {
+                draft.room.dataSourceStates[tableName] = {
+                  status: DataSourceStatus.FETCHING,
+                };
+              }),
             );
-            rowCount = created.rowCount;
-          }
-          if (rowCount !== undefined) {
-            get().db.setTableRowCount(tableName, rowCount);
-          }
-          set((state) =>
-            produce(state, (draft) => {
-              draft.room.dataSourceStates[tableName] = {
-                status: DataSourceStatus.READY,
-              };
-            }),
-          );
+            // Not before the first source has left PENDING, see
+            // writeTableIfCurrent.
+            await (extensionsLoaded ??= loadRoomExtensions());
+            let rowCount: number | undefined;
+            if (dbConnectors?.runQuery) {
+              const routed = await dbConnectors.runQuery({
+                sql: sqlQuery,
+                queryType: 'arrow',
+                materialize: true,
+                materializedName: tableName,
+              });
+              const relation = routed.relationName || tableName;
+              rowCount = await get().db.getTableRowCount(relation as string);
+            } else {
+              const created = await get().db.createTableFromQuery(
+                tableName,
+                sqlQuery,
+              );
+              rowCount = created.rowCount;
+            }
+            if (rowCount !== undefined) {
+              get().db.setTableRowCount(tableName, rowCount);
+            }
+          });
+          setStatusIfCurrent(ds, {status: DataSourceStatus.READY});
         } catch (err) {
-          set((state) =>
-            produce(state, (draft) => {
-              draft.room.dataSourceStates[ds.tableName] = {
-                status: DataSourceStatus.ERROR,
-                message: `${err}`,
-              };
-            }),
-          );
+          setStatusIfCurrent(ds, {
+            status: DataSourceStatus.ERROR,
+            message: `${err}`,
+          });
           // TODO: Make sure the errors are shown
         }
       }
