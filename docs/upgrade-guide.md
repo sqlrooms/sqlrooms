@@ -117,8 +117,9 @@ Otherwise Kepler-specific utilities are not generated:
 
 ### `@sqlrooms/s3-browser` and `@sqlrooms/s3-browser-config` (deprecated)
 
-Both packages are deprecated and will be removed in a future release. There is no
-direct replacement. If your app uses them, copy the
+Both packages are no longer maintained and have no direct replacement. Published
+versions stay available on npm, but future SQLRooms releases will stop including
+them. To keep using them with newer SQLRooms versions, copy the
 [components](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser/src)
 and [schemas](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser-config/src)
 you need into it.

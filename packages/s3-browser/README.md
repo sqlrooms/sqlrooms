@@ -3,9 +3,9 @@ This package is part of the SQLRooms framework.
 # S3 Browser
 
 > [!WARNING]
-> **Deprecated:** `@sqlrooms/s3-browser` will be removed in a future release and
-> has no direct replacement. If you still need it, copy the components you use
-> into your app.
+> **Deprecated:** `@sqlrooms/s3-browser` is no longer maintained and has no direct
+> replacement. Published versions stay available on npm. To keep using it with
+> newer SQLRooms versions, copy the components you need into your app.
 
 A React component library for browsing and interacting with S3-compatible storage services.
 
