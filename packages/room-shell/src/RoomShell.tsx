@@ -88,7 +88,7 @@ export function RoomShellBase<RS extends RoomShellBaseState>({
           <Suspense fallback={<SpinnerPane h="100%" />}>
             <TooltipProvider>{children}</TooltipProvider>
             <Toaster />
-            <ExtensionWarnings />
+            {roomStore ? <ExtensionWarnings /> : null}
           </Suspense>
         </CustomErrorBoundary>
       </div>

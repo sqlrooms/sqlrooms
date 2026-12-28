@@ -347,9 +347,6 @@ export function createRoomShellSlice(
       ...restProps
     } = props;
 
-    /** Extensions already loaded on each connector, as `name:repository`. */
-    const loadedExtensions = new WeakMap<DuckDbConnector, Set<string>>();
-
     const createLayoutProps: CreateLayoutSliceProps = {
       ...layoutProps,
       config: layoutProps?.config ?? configProps?.layout,
@@ -560,7 +557,7 @@ export function createRoomShellSlice(
         ) {
           const {schema} = get().db;
           const {db} = get();
-          await loadRoomExtensions();
+          await loadRoomExtensions(abortSignal);
           const dbConnectors = get().db.connectors;
           const newTableName =
             tableName !== oldTableName
@@ -928,40 +925,57 @@ export function createRoomShellSlice(
       }
     }
 
-    /** Loads an extension once per connector, or throws if it is not allowed. */
-    async function loadExtension(extension: DuckDbExtension) {
+    /**
+     * Loads an extension, or throws if it is not allowed. Repeating this for a
+     * loaded extension is cheap, so loaded extensions are not tracked: that
+     * would go stale when the database is closed and opened again.
+     */
+    async function loadExtension(
+      extension: DuckDbExtension,
+      signal?: AbortSignal,
+    ) {
       const connector = await get().db.getConnector();
       const spec = resolveDuckDbExtension(
         extension,
         connector,
         extensionRepositories,
       );
-      const loaded = loadedExtensions.get(connector) ?? new Set<string>();
-      loadedExtensions.set(connector, loaded);
-      const key = `${spec.name.toLowerCase()}:${spec.repository}`;
-      if (loaded.has(key)) return;
-      await loadDuckDbExtensions(connector, [spec]);
-      loaded.add(key);
+      await loadDuckDbExtensions(connector, [spec], {signal});
     }
 
     /**
-     * Loads the extensions in the room config that are not loaded yet. Failures
-     * are recorded in `extensionErrors` rather than thrown.
+     * Loads the extensions in the room config. Failures are recorded in
+     * `extensionErrors` rather than thrown, except for cancellation.
      */
-    async function loadRoomExtensions() {
-      const errors: Record<string, string> = {};
+    async function loadRoomExtensions(signal?: AbortSignal) {
+      const failures: {extension: DuckDbExtension; message: string}[] = [];
       for (const extension of get().room.config.extensions ?? []) {
+        signal?.throwIfAborted();
         try {
-          await loadExtension(extension);
+          await loadExtension(extension, signal);
         } catch (error) {
-          errors[extension.name] = getErrorMessage(error);
+          signal?.throwIfAborted();
+          failures.push({extension, message: getErrorMessage(error)});
         }
       }
-      const current = get().room.extensionErrors;
+      const {config, extensionErrors} = get().room;
+      // Skip extensions that were removed or replaced in the meantime.
+      // `fromEntries` is also safe for names such as `__proto__`.
+      const errors = Object.fromEntries(
+        failures
+          .filter(({extension}) =>
+            config.extensions?.some(
+              (e) =>
+                e.name === extension.name &&
+                e.repository === extension.repository,
+            ),
+          )
+          .map(({extension, message}) => [extension.name, message]),
+      );
       const names = Object.keys(errors);
       if (
-        names.length === Object.keys(current).length &&
-        names.every((name) => errors[name] === current[name])
+        names.length === Object.keys(extensionErrors).length &&
+        names.every((name) => errors[name] === extensionErrors[name])
       ) {
         return;
       }

@@ -12,21 +12,23 @@ type SliceProps = Parameters<typeof createRoomShellSlice>[0];
 function createTestStore({
   type = 'wasm',
   failOn,
+  execute = async () => undefined,
   ...props
 }: Pick<SliceProps, 'extensionRepositories' | 'config'> & {
   type?: string;
   failOn?: string;
+  execute?: (sql: string, signal?: AbortSignal) => Promise<unknown>;
 } = {}) {
   const calls: string[] = [];
   const connector = {
     type,
-    execute: (sql: string) => {
+    execute: (sql: string, options?: {signal?: AbortSignal}) => {
       calls.push(sql);
       return {
         result:
           sql === failOn
             ? Promise.reject(new Error('Download failed'))
-            : Promise.resolve(),
+            : execute(sql, options?.signal),
       };
     },
   } as unknown as DuckDbConnector;
@@ -67,7 +69,7 @@ const sqlDataSource = {
 };
 
 describe('room extensions', () => {
-  test('loads saved extensions once, before data source queries', async () => {
+  test('loads saved extensions before data source queries', async () => {
     const {store, calls} = createTestStore({
       config: {
         extensions: [{name: 'spatial'}, h3],
@@ -76,17 +78,15 @@ describe('room extensions', () => {
     });
 
     await store.getState().room.initialize();
-    await store
-      .getState()
-      .room.addOrUpdateSqlQueryDataSource('more', 'SELECT 2');
+    const loadAll = ['INSTALL spatial FROM core', 'LOAD spatial', ...LOAD_H3];
+    expect(calls.slice(0, 4)).toEqual(loadAll);
+    expect(calls.at(-1)).toBe('CREATE cells AS SELECT 1');
 
-    expect(calls).toEqual([
-      'INSTALL spatial FROM core',
-      'LOAD spatial',
-      ...LOAD_H3,
-      'CREATE cells AS SELECT 1',
-      'CREATE more AS SELECT 2',
-    ]);
+    // Also when the database was closed and is opened again.
+    await store.getState().room.destroy();
+    calls.length = 0;
+    await store.getState().room.initialize();
+    expect(calls).toEqual(loadAll);
     expect(store.getState().room.extensionErrors).toEqual({});
   });
 
@@ -110,7 +110,6 @@ describe('room extensions', () => {
     expect(getExtensions()).toEqual([h3]);
 
     await room.addExtension({name: 'H3', repository: 'community'});
-    expect(calls).toEqual(LOAD_H3);
     expect(getExtensions()).toEqual([{name: 'H3', repository: 'community'}]);
 
     room.removeExtension('h3');
@@ -135,6 +134,77 @@ describe('room extensions', () => {
 
     store.getState().room.removeExtension('broken');
     expect(store.getState().room.extensionErrors).toEqual({});
+  });
+
+  test('ignores the failure of an extension removed while loading', async () => {
+    let fail = (_error: Error) => {};
+    const pending = new Promise((_, reject) => (fail = reject));
+    const {store} = createTestStore({
+      config: {extensions: [h3]},
+      execute: () => pending,
+    });
+
+    const initialized = store.getState().room.initialize();
+    await new Promise((resolve) => setTimeout(resolve));
+    store.getState().room.removeExtension('h3');
+    fail(new Error('Download failed'));
+    await initialized;
+
+    expect(store.getState().room.extensionErrors).toEqual({});
+  });
+
+  test('cancels loading without recording an error', async () => {
+    const {store, calls} = createTestStore({
+      config: {extensions: [h3]},
+      execute: (_, signal) =>
+        new Promise((_, reject) =>
+          signal?.addEventListener('abort', () => reject(signal.reason)),
+        ),
+    });
+    const controller = new AbortController();
+
+    const added = store
+      .getState()
+      .room.addOrUpdateSqlQueryDataSource(
+        'cells',
+        'SELECT 1',
+        undefined,
+        controller.signal,
+      );
+    await new Promise((resolve) => setTimeout(resolve));
+    controller.abort();
+
+    await expect(added).rejects.toThrow('abort');
+    expect(calls).toEqual(['INSTALL h3 FROM community']);
+    expect(store.getState().room.extensionErrors).toEqual({});
+  });
+
+  test('reports an error for any valid extension name', async () => {
+    const {store} = createTestStore({
+      config: {extensions: [{name: '__proto__', repository: 'acme'}]},
+    });
+    await store.getState().room.initialize();
+    expect(Object.keys(store.getState().room.extensionErrors)).toEqual([
+      '__proto__',
+    ]);
+  });
+
+  test('keeps the error of a failed query if its old table exists', async () => {
+    const {store} = createTestStore();
+    store.setState((state) => ({
+      db: {
+        ...state.db,
+        tables: [{tableName: 'cells'}],
+        createTableFromQuery: async () => {
+          throw new Error('Function h3 does not exist');
+        },
+      } as unknown as RoomShellSliceState['db'],
+    }));
+
+    await store.getState().room.addDataSource(sqlDataSource);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(store.getState().room.dataSourceStates.cells?.status).toBe('ERROR');
   });
 });
 
