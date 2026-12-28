@@ -60,12 +60,13 @@ it with `loadTableSchemasFilter`/`loadSchemaCatalogFilter`. If you read a temp
 table only through Mosaic, create it with
 `connector.getConnection().query('CREATE TEMP TABLE ...')`.
 
-### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (deprecated)
+### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (breaking)
 
 The Kepler.gl integration now lives in the
 [kepler.gl repository](https://github.com/keplergl/kepler.gl/tree/master/src/sqlrooms)
 and is published as `@kepler.gl/sqlrooms`. `@sqlrooms/kepler` and
-`@sqlrooms/kepler-config` are deprecated and will not receive further updates.
+`@sqlrooms/kepler-config` have been removed from this repository. Versions already
+on npm stay available but are deprecated and will not receive further updates.
 
 Swap the dependency and update imports:
 

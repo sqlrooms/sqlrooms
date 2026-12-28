@@ -89,10 +89,6 @@
         "description": "Drag-and-drop file uploads with type validation and progress tracking."
       },
       {
-        "name": "kepler",
-        "description": "Kepler.gl integration for map-first SQLRooms analytics experiences."
-      },
-      {
         "name": "monaco-editor",
         "description": "VS Code's Monaco editor with SQL-aware autocompletion."
       },
