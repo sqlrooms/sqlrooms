@@ -30,6 +30,9 @@ import type {
   QueryExecutionResult,
 } from './types';
 
+// Words that start a statement which can change data inside a CTE (DuckDB 2.0+).
+const DATA_MODIFYING_WORD = /\b(?:insert|update|delete|merge|truncate|copy)\b/i;
+
 /** Initial database definitions, runtime diagnostics, and core DuckDB options. */
 export type CreateDbSliceProps = {
   duckDb?: CreateDuckDbSliceProps;
@@ -116,18 +119,32 @@ export function createDbSlice(props?: CreateDbSliceProps) {
      * or throws. DuckDB must be able to parse it on its own, so it cannot close
      * the wrapping parenthesis and append statements.
      */
-    const getMaterializableQuery = async (sql: string): Promise<string> => {
+    const getMaterializableQuery = async (
+      sql: string,
+      signal?: AbortSignal,
+    ): Promise<string> => {
+      signal?.throwIfAborted();
       const {precedingStatements, lastStatement} = separateLastStatement(sql);
       if (precedingStatements.length > 0) {
         throw new Error('Query must contain exactly one statement');
       }
-      const parsed = await get().db.sqlSelectToJson(lastStatement);
-      // DuckDB parses dynamic PIVOT queries but cannot serialize them. Other
-      // statements reported this way (e.g. INSTALL) are syntax errors once
-      // wrapped in parentheses.
-      const isParsedButNotSerializable =
-        parsed.error && parsed.error_type === 'not implemented';
-      if (!isReadOnlySqlSelect(parsed) && !isParsedButNotSerializable) {
+      const parsed = await get().db.sqlSelectToJson(lastStatement, {signal});
+      signal?.throwIfAborted();
+      // DuckDB parses dynamic PIVOT queries but cannot serialize them, so check
+      // their text instead. This also matches words in strings and comments:
+      // telling those apart here could be fooled into missing a real one.
+      const isDynamicPivot =
+        parsed.error &&
+        parsed.error_type === 'not implemented' &&
+        /\bpivot(?:_wider)?\b/i.test(lastStatement);
+      if (isDynamicPivot) {
+        const word = DATA_MODIFYING_WORD.exec(lastStatement)?.[0];
+        if (word) {
+          throw new Error(
+            `Cannot check that this PIVOT query only reads data, because it contains the word "${word}". List the pivoted values with PIVOT ... ON ... IN (...), or remove the word.`,
+          );
+        }
+      } else if (!isReadOnlySqlSelect(parsed)) {
         throw new Error(
           (parsed.error && parsed.error_message) ||
             'Query must be a valid SELECT statement',
@@ -351,8 +368,10 @@ export function createDbSlice(props?: CreateDbSliceProps) {
         }
         const shouldMaterialize = request.materialize === true;
         if (shouldMaterialize) {
-          const query = await getMaterializableQuery(request.sql);
-          request.signal?.throwIfAborted();
+          const query = await getMaterializableQuery(
+            request.sql,
+            request.signal,
+          );
           const relationName =
             request.materializedName || `ext_${Date.now().toString(36)}`;
           const qualifiedRelation = await resolveMaterializationTarget({

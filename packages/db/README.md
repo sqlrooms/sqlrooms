@@ -69,7 +69,9 @@ execution graph. Set `materialize: false` when the caller will consume the
 returned Arrow table directly.
 
 Queries on the core connection are materialized only with `materialize: true`.
-The SQL must then be a single read-only query; anything else is rejected.
+The SQL must then be a single read-only query; anything else is rejected. A
+`PIVOT` without an `IN` list is also rejected if it contains a word such as
+`delete` anywhere, because DuckDB cannot serialize it for a full check.
 
 Use `registerConnector(connectionId, connector)` instead of a bridge when the
 connector implements `DbConnector` in the current runtime. A registered
