@@ -145,8 +145,12 @@ If you import `@sqlrooms/kepler/tailwind.css`, replace that import. Import the
 @source '../node_modules/@kepler.gl/sqlrooms/dist/';
 ```
 
-The old entry also included `@sqlrooms/s3-browser/tailwind.css`. If you render
-`KeplerS3Browser`, install `@sqlrooms/s3-browser` directly and import that entry too.
+The old entry also covered `@sqlrooms/s3-browser`. If you render `KeplerS3Browser`,
+install `@sqlrooms/s3-browser` directly and add its `dist` folder as a source too:
+
+```css
+@source '../node_modules/@sqlrooms/s3-browser/dist/';
+```
 
 The `tailwind.css` entries were added after `0.29.0`. With that version, or if you
 already scan `@sqlrooms/*/dist/`, add the new package next to that source:
