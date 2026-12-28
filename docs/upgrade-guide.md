@@ -118,8 +118,24 @@ that same version. Otherwise npm installs a second copy inside
 Check the pins for the version you install, for example
 `npm view @kepler.gl/sqlrooms@3.3.0-alpha.19 dependencies`.
 
-If your Tailwind CSS scans `@sqlrooms/*/dist/` for classes, add the new package.
-Otherwise Kepler-specific utilities are not generated:
+Update your Tailwind CSS too, or the build fails or misses Kepler's classes.
+`@kepler.gl/sqlrooms` has no `tailwind.css` entry, so add its `dist` folder as a
+source.
+
+If you import `@sqlrooms/kepler/tailwind.css`, replace that import. Import the
+`@sqlrooms/room-shell` entry directly, because the old one included it:
+
+```css
+/* Before */
+@import '@sqlrooms/kepler/tailwind.css';
+
+/* After */
+@import '@sqlrooms/room-shell/tailwind.css';
+@source '../node_modules/@kepler.gl/sqlrooms/dist/';
+```
+
+The `tailwind.css` entries were added after `0.29.0`. With that version, or if you
+already scan `@sqlrooms/*/dist/`, add the new package next to that source:
 
 ```css
 @source '../node_modules/@sqlrooms/*/dist/';
@@ -339,7 +355,7 @@ import {ArtifactsSliceConfig} from '@sqlrooms/artifacts';
 import {
   KeplerSliceConfig,
   migrateKeplerTabsToArtifacts,
-} from '@sqlrooms/kepler-config';
+} from '@kepler.gl/sqlrooms/config';
 
 const migrated = migrateKeplerTabsToArtifacts(rawKeplerConfig, {
   artifactType: 'kepler-map',
