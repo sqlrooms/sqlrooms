@@ -8,7 +8,11 @@ by SQLRooms MCP hosts.
 `inspectLocalSelect` rejects nested data-modifying CTEs and unknown query-node
 kinds before catalog reads or approval. It checks every component of DuckDB 2.0
 nested schema paths for internal namespaces. Ordinary-read classification visits
-both legacy `children` and structured `arguments` expressions.
+both legacy `children` and structured `arguments` expressions. Internal names
+are the metadata namespace plus every name that `isHiddenName` from
+`@sqlrooms/duckdb` hides (`__sqlrooms*`, including app schemas named
+`__sqlrooms_app_*`); `list_tables` and `read_table_schema` hide the same tables
+as the data source panel.
 
 Run the released-parser contract tests with `DUCKDB_TEST_PYTHON` pointing to an
 isolated Python interpreter containing DuckDB, for example:
