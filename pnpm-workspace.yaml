@@ -25,8 +25,12 @@ overrides:
   # packages instead so the kepler example shares a single room store.
   '@kepler.gl/sqlrooms>@sqlrooms/duckdb-core': workspace:*
   '@kepler.gl/sqlrooms>@sqlrooms/room-shell': workspace:*
-  '@kepler.gl/sqlrooms>@sqlrooms/s3-browser': workspace:*
   '@kepler.gl/sqlrooms>@sqlrooms/ui': workspace:*
+  # That Kepler version also needs the removed @sqlrooms/s3-browser, which comes
+  # from npm. Link its @sqlrooms/* dependencies too.
+  '@sqlrooms/s3-browser>@sqlrooms/room-shell': workspace:*
+  '@sqlrooms/s3-browser>@sqlrooms/ui': workspace:*
+  '@sqlrooms/s3-browser>@sqlrooms/utils': workspace:*
   '@loaders.gl/wms': 4.4.2
   '@loaders.gl/xml': 4.4.2
   # Keep the complete luma.gl rendering stack aligned with Kepler and Deck.

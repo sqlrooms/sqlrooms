@@ -129,6 +129,19 @@ Otherwise Kepler-specific utilities are not generated:
 `@source` paths are relative to the stylesheet. The example assumes it is at
 `src/index.css`; adjust the `../` prefix if yours lives elsewhere.
 
+### `@sqlrooms/s3-browser` and `@sqlrooms/s3-browser-config` removed (breaking)
+
+Both packages are no longer maintained and are not part of new SQLRooms releases.
+There is no direct replacement. Published versions stay available on npm, but they
+depend on the SQLRooms version they were released with. To use them with newer
+versions, copy the
+[components](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser/src)
+and [schemas](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser-config/src)
+you need into your app.
+
+`@kepler.gl/sqlrooms` versions up to at least 3.3.0-alpha.48 still need
+`@sqlrooms/s3-browser`. With those, keep all `@sqlrooms/*` packages at `0.29.0`.
+
 ### `@sqlrooms/room-shell`: failed data sources keep their status
 
 A schema refresh no longer marks every data source whose table exists as

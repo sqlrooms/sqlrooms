@@ -170,10 +170,6 @@
         "description": "Python runtime, Pyodide adapter, commands, and block primitives for SQLRooms block documents."
       },
       {
-        "name": "s3-browser",
-        "description": "S3-compatible storage browser with uploads and directory management."
-      },
-      {
         "name": "webcontainer",
         "description": "WebContainer state slice and runtime helpers for app-building workflows."
       }
