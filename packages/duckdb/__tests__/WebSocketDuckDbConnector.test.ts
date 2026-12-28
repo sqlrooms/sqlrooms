@@ -96,4 +96,17 @@ describe('WebSocketDuckDbConnector onInitialized', () => {
 
     await connector.destroy();
   });
+
+  it('destroy() ends an initialize() that waits for a server that never answers', async () => {
+    const connector = createWebSocketDuckDbConnector({authToken: 'token'});
+    const initPromise = connector.initialize();
+    initPromise.catch(() => {});
+
+    await connector.destroy();
+
+    await expect(initPromise).rejects.toThrow(
+      'DuckDB connector was destroyed during initialization',
+    );
+    expect(connector.connectionStatus).toBe('idle');
+  });
 });

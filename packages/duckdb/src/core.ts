@@ -108,6 +108,7 @@ export {
   parseTableIdentityToQualifiedName,
   quoteParsedRawSqlTableReference,
   quoteTableReference,
+  rejectOnAbort,
   resolveTableReference,
   sanitizeQuery,
   separateLastStatement,

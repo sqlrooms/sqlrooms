@@ -3,6 +3,7 @@ export type {TypedRowAccessor} from './typedRowAccessor';
 
 export {
   createBaseDuckDbConnector,
+  rejectOnAbort,
   type BaseDuckDbConnectorOptions,
   type BaseDuckDbConnectorImpl,
 } from './BaseDuckDbConnector';

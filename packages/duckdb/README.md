@@ -103,36 +103,6 @@ lost-connection dialogs. Call `reconnect()` to reopen the socket and rerun
 `initializationQuery` without destroying the connector instance (it does not
 re-run `onInitialized`).
 
-### Post-Initialization Hook (`onInitialized`)
-
-All connectors accept an optional `onInitialized(connector)` hook that runs once
-per `initialize()` lifecycle (after the connection is open and
-`initializationQuery` finishes, and before `initialize()` resolves). Use it for
-multi-statement setup that needs per-statement error handling (such as loading
-optional extensions or running migrations) or direct access to the concrete
-connector (such as `connector.getDb()` and `connector.getConnection()` on
-`WasmDuckDbConnector`).
-
-If `onInitialized` throws, the underlying connection stays open and the next
-`initialize()` call retries only `onInitialized`. Calling `destroy()` resets
-both stages so the next `initialize()` runs from scratch. Do not call
-`connector.initialize()` inside `onInitialized`.
-
-```ts
-import {createWasmDuckDbConnector} from '@sqlrooms/duckdb';
-
-const connector = createWasmDuckDbConnector({
-  initializationQuery: 'CREATE TABLE IF NOT EXISTS notes (id INT, body TEXT)',
-  onInitialized: async (conn) => {
-    try {
-      await conn.query('LOAD spatial');
-    } catch (err) {
-      console.warn('spatial extension unavailable:', err);
-    }
-  },
-});
-```
-
 ```tsx
 import {createWebSocketDuckDbConnector} from '@sqlrooms/duckdb';
 
@@ -151,6 +121,46 @@ const unsubscribe = connector.subscribeConnectionStatus((status) => {
 
 await connector.reconnect();
 ```
+
+### Post-Initialization Hook (`onInitialized`)
+
+All connectors accept an optional `onInitialized(connector, {signal})` hook that
+runs once per `initialize()` lifecycle (after the connection is open and
+`initializationQuery` finishes, and before `initialize()` resolves). Use it for
+multi-statement setup that needs per-statement error handling (such as loading
+optional extensions or running migrations) or direct access to the concrete
+connector (such as `connector.getDb()` and `connector.getConnection()` on
+`WasmDuckDbConnector`).
+
+```ts
+import {createWasmDuckDbConnector} from '@sqlrooms/duckdb';
+
+const connector = createWasmDuckDbConnector({
+  initializationQuery: 'CREATE TABLE IF NOT EXISTS notes (id INT, body TEXT)',
+  onInitialized: async (conn, {signal}) => {
+    for (const extension of ['spatial', 'icu']) {
+      signal.throwIfAborted();
+      try {
+        await conn.query(`LOAD ${extension}`, {signal});
+      } catch (err) {
+        console.warn(`${extension} extension unavailable:`, err);
+      }
+    }
+  },
+});
+```
+
+- If `onInitialized` throws, `initialize()` rejects, the underlying connection
+  stays open, and the next `initialize()` call retries only `onInitialized`. The
+  DuckDB slice calls `initialize()` before every query, so catch errors from
+  optional steps and make the hook safe to run again.
+- `destroy()` resets both stages, so the next `initialize()` runs from scratch.
+  Calling it while the hook runs rejects `initialize()` and aborts `signal`, but
+  cannot stop the hook: check the signal between steps, or a late step can run on
+  the connection that the next `initialize()` opens.
+- Do not await `connector.initialize()` inside the hook, directly or through a
+  DuckDB slice method such as `db.getConnector()` or `db.refreshTableSchemas()`.
+  It waits for the hook and never resolves.
 
 ### Looking up Table Metadata
 

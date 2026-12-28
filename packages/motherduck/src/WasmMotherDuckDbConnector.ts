@@ -3,6 +3,7 @@ import {
   BaseDuckDbConnectorImpl,
   createBaseDuckDbConnector,
   DuckDbConnector,
+  rejectOnAbort,
 } from '@sqlrooms/duckdb';
 import * as arrow from 'apache-arrow';
 import {RecordBatch} from 'apache-arrow';
@@ -27,11 +28,15 @@ export interface WasmMotherDuckDbConnectorOptions extends MDConnectionParams {
    * and before `initialize()` resolves.
    *
    * Receives the initialized `WasmMotherDuckDbConnector` (with
-   * `getConnection()` available). Do not call `connector.initialize()` inside
-   * this hook.
+   * `getConnection()` available).
+   *
+   * `context.signal` aborts on `destroy()`. Do not await
+   * `connector.initialize()` or DuckDB slice methods such as
+   * `db.getConnector()` inside this hook: they wait for it and never resolve.
    */
   onInitialized?: (
     connector: WasmMotherDuckDbConnector,
+    context: {signal: AbortSignal},
   ) => Promise<void> | void;
 }
 
@@ -47,9 +52,9 @@ export function createWasmMotherDuckDbConnector(
   let connection: MDConnection | null = null;
 
   const impl: BaseDuckDbConnectorImpl = {
-    async initializeInternal() {
+    async initializeInternal(signal) {
       connection = MDConnection.create(params);
-      await connection.isInitialized();
+      await rejectOnAbort(connection.isInitialized(), signal);
     },
 
     async destroyInternal() {
@@ -98,7 +103,9 @@ export function createWasmMotherDuckDbConnector(
   const base = createBaseDuckDbConnector(
     {
       initializationQuery,
-      onInitialized: onInitialized ? () => onInitialized(connector) : undefined,
+      onInitialized: onInitialized
+        ? (_, context) => onInitialized(connector, context)
+        : undefined,
     },
     impl,
   );

@@ -1,6 +1,7 @@
 import * as arrow from 'apache-arrow';
 import {
   createBaseDuckDbConnector,
+  rejectOnAbort,
   type BaseDuckDbConnectorImpl,
   type DuckDbConnector,
 } from '../src';
@@ -173,7 +174,7 @@ describe('createBaseDuckDbConnector onInitialized', () => {
     expect(calls.at(-1)).toBe('onInitialized:done');
   });
 
-  it('aborts cleanly if destroy() is called while initializeInternal is in flight', async () => {
+  it('closes what a stale open created if destroy() is called while initializeInternal is in flight', async () => {
     const openGate = createDeferred<void>();
     const {impl, calls} = createStubImpl({
       async initializeInternal() {
@@ -194,16 +195,20 @@ describe('createBaseDuckDbConnector onInitialized', () => {
     );
 
     const initPromise = connector.initialize();
-    await connector.destroy();
-    openGate.resolve();
+    const destroyPromise = connector.destroy();
 
+    // Rejects at once, even though the open has not settled
     await expect(initPromise).rejects.toThrow(
       'DuckDB connector was destroyed during initialization',
     );
+    expect(calls).toEqual(['initializeInternal:start']);
+
+    openGate.resolve();
+    await destroyPromise;
     expect(calls).toEqual([
       'initializeInternal:start',
-      'destroyInternal',
       'initializeInternal:end',
+      'destroyInternal',
     ]);
 
     // A fresh initialize() after destroy() runs cleanly
@@ -212,17 +217,86 @@ describe('createBaseDuckDbConnector onInitialized', () => {
     expect(calls).toContain('onInitialized');
   });
 
+  it('passes a signal to initializeInternal so destroy() can end an open that hangs', async () => {
+    const {impl, calls} = createStubImpl({
+      initializeInternal: (signal) =>
+        rejectOnAbort(new Promise<void>(() => {}), signal),
+    });
+    const connector = createBaseDuckDbConnector({}, impl);
+
+    const initPromise = connector.initialize();
+    initPromise.catch(() => {});
+    await connector.destroy();
+
+    await expect(initPromise).rejects.toThrow(
+      'DuckDB connector was destroyed during initialization',
+    );
+    expect(calls).toEqual(['destroyInternal']);
+  });
+
+  it('initialize() called while destroy() is running waits for it before opening again', async () => {
+    const closeGate = createDeferred<void>();
+    const {impl, calls} = createStubImpl({
+      async destroyInternal() {
+        calls.push('destroyInternal:start');
+        await closeGate.promise;
+        calls.push('destroyInternal:end');
+      },
+    });
+    const connector = createBaseDuckDbConnector({}, impl);
+
+    await connector.initialize();
+    const destroyPromise = connector.destroy();
+    const initPromise = connector.initialize();
+    closeGate.resolve();
+    await Promise.all([destroyPromise, initPromise]);
+
+    expect(calls).toEqual([
+      'initializeInternal',
+      'destroyInternal:start',
+      'destroyInternal:end',
+      'initializeInternal',
+    ]);
+  });
+
+  it('closes the connection when initializationQuery fails, so a retry does not leak it', async () => {
+    let failing = true;
+    const {impl, calls} = createStubImpl({
+      async executeQueryInternal(query) {
+        calls.push(`query:${query}`);
+        if (failing) throw new Error('bad init SQL');
+        return arrow.tableFromArrays({});
+      },
+    });
+    const connector = createBaseDuckDbConnector(
+      {initializationQuery: 'SELECT 1'},
+      impl,
+    );
+
+    await expect(connector.initialize()).rejects.toThrow('bad init SQL');
+    failing = false;
+    await connector.initialize();
+
+    expect(calls).toEqual([
+      'initializeInternal',
+      'query:SELECT 1',
+      'destroyInternal',
+      'initializeInternal',
+      'query:SELECT 1',
+    ]);
+  });
+
   it('does not mark connector initialized if destroy() is called while onInitialized is in flight', async () => {
     const hookStarted = createDeferred<void>();
     const hookGate = createDeferred<void>();
-    let hookCalls = 0;
+    const signals: AbortSignal[] = [];
     const {impl} = createStubImpl();
 
     const connector = createBaseDuckDbConnector(
       {
-        onInitialized: async () => {
-          hookCalls += 1;
-          if (hookCalls === 1) {
+        onInitialized: async (_, {signal}) => {
+          signals.push(signal);
+          if (signals.length === 1) {
             hookStarted.resolve();
             await hookGate.promise;
           }
@@ -234,15 +308,19 @@ describe('createBaseDuckDbConnector onInitialized', () => {
     const initPromise = connector.initialize();
     await hookStarted.promise;
 
+    // Rejects without waiting for the hook
+    initPromise.catch(() => {});
     await connector.destroy();
-    hookGate.resolve();
-
     await expect(initPromise).rejects.toThrow(
       'DuckDB connector was destroyed during initialization',
     );
+    expect(signals[0]?.aborted).toBe(true);
 
-    // Connector must not be marked initialized; next initialize() re-runs
-    await connector.initialize();
-    expect(hookCalls).toBe(2);
+    // The stale hook finishing must not end the next lifecycle early
+    const secondInit = connector.initialize();
+    hookGate.resolve();
+    await secondInit;
+    expect(signals).toHaveLength(2);
+    expect(signals[1]?.aborted).toBe(false);
   });
 });

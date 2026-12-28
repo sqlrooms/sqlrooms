@@ -38,10 +38,16 @@ export interface NodeDuckDbConnectorOptions {
    * before `initialize()` resolves.
    *
    * Receives the initialized `NodeDuckDbConnector` (with `getInstance()` and
-   * `getConnection()` available). Do not call `connector.initialize()` inside
-   * this hook.
+   * `getConnection()` available).
+   *
+   * `context.signal` aborts on `destroy()`. Do not await
+   * `connector.initialize()` or DuckDB slice methods such as
+   * `db.getConnector()` inside this hook: they wait for it and never resolve.
    */
-  onInitialized?: (connector: NodeDuckDbConnector) => Promise<void> | void;
+  onInitialized?: (
+    connector: NodeDuckDbConnector,
+    context: {signal: AbortSignal},
+  ) => Promise<void> | void;
 
   /**
    * Configuration options passed to DuckDB instance.
@@ -230,7 +236,9 @@ export function createNodeDuckDbConnector(
     {
       dbPath,
       initializationQuery,
-      onInitialized: onInitialized ? () => onInitialized(connector) : undefined,
+      onInitialized: onInitialized
+        ? (_, context) => onInitialized(connector, context)
+        : undefined,
     },
     impl,
   );

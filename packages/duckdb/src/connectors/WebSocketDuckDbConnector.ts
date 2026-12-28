@@ -2,6 +2,7 @@ import {
   BaseDuckDbConnectorImpl,
   DuckDbConnector,
   createBaseDuckDbConnector,
+  rejectOnAbort,
 } from '@sqlrooms/duckdb-core';
 import {load, loadObjects, loadSpatial} from '@sqlrooms/duckdb-core';
 
@@ -32,11 +33,18 @@ export interface WebSocketDuckDbConnectorOptions {
    * `destroy()`), after the socket is connected and `initializationQuery` has
    * completed.
    *
-   * Does not re-run on `reconnect()`; use `initializationQuery` or
-   * `onConnectionStatusChange` for work that must run on every reconnect.
-   * Do not call `connector.initialize()` inside this hook.
+   * Does not re-run when the socket reopens. `initializationQuery` re-runs only
+   * on an explicit `reconnect()`, not when a query reopens a dropped socket; use
+   * `onConnectionStatusChange` to react to every reopen.
+   *
+   * `context.signal` aborts on `destroy()`. Do not await
+   * `connector.initialize()` or DuckDB slice methods such as
+   * `db.getConnector()` inside this hook: they wait for it and never resolve.
    */
-  onInitialized?: (connector: WebSocketDuckDbConnector) => Promise<void> | void;
+  onInitialized?: (
+    connector: WebSocketDuckDbConnector,
+    context: {signal: AbortSignal},
+  ) => Promise<void> | void;
 
   /** Optional handler for server notifications `{ type: 'notify', payload }` */
   onNotification?: (payload: any) => void;
@@ -379,8 +387,8 @@ export function createWebSocketDuckDbConnector(
   };
 
   const impl: BaseDuckDbConnectorImpl = {
-    async initializeInternal() {
-      await ensureSocket();
+    async initializeInternal(signal) {
+      await rejectOnAbort(ensureSocket(), signal);
       // Subscribe on initialize, too (if socket was already open)
       resubscribe();
     },
@@ -536,7 +544,9 @@ export function createWebSocketDuckDbConnector(
   const base = createBaseDuckDbConnector(
     {
       initializationQuery: initializationQuery,
-      onInitialized: onInitialized ? () => onInitialized(connector) : undefined,
+      onInitialized: onInitialized
+        ? (_, context) => onInitialized(connector, context)
+        : undefined,
     },
     impl,
   );
