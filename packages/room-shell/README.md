@@ -108,13 +108,16 @@ URL or SQL), not just whether a table with that name exists:
 - A source whose table already exists when it is first seen, for example from an
   earlier session, starts `READY`; otherwise it starts `PENDING` and is loaded.
 - Only a load of the current source sets `READY` or `ERROR`. If the source is
-  replaced while it loads, the old load's result is ignored.
+  replaced while it loads, the old load's result is ignored and does not
+  overwrite the replacement's table.
 - A failed source stays `ERROR`, with its message, even while an older table
   with its name still exists and other tables load. `areDatasetsReady()` stays
   `false` meanwhile.
 - Adding a source with `addDataSource` loads it, even if it loaded or failed
-  before, unless that same file or URL is still loading. A successful load
-  clears an earlier error.
+  before, unless that same file or URL is still loading into the table. A
+  successful load replaces the table and clears an earlier error; a failed one
+  keeps the old table. Set `loadOptions.replace` to `false` to keep an existing
+  table instead of replacing it.
 
 ## Common room actions
 

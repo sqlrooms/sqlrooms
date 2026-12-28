@@ -127,7 +127,13 @@ If your code relied on a schema refresh to mark a source ready after loading its
 table yourself, set the status explicitly, for example with
 `addDataSource(dataSource, DataSourceStatus.READY)`. Adding a file or URL source
 with `addDataSource` now downloads it again even if it loaded or failed before,
-unless the same file or URL is still loading.
+unless the same file or URL is still loading into that table.
+
+File and URL sources now replace an existing table when they load; before, the
+old table was silently kept unless `loadOptions.replace` was `true`. Set
+`loadOptions.replace` to `false` to keep the old behavior. During room
+initialization, a source whose table already exists is not loaded again. This
+includes SQL sources, whose query could previously run again at startup.
 
 ### `@sqlrooms/documents`: canonical document names (breaking)
 

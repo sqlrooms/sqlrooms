@@ -110,7 +110,7 @@ describe('URL data sources', () => {
     expect(file.name).toBe(url);
     expect(file.type).toBe('text/csv');
     expect(tableName).toBe('t');
-    expect(loadOptions).toBeUndefined();
+    expect(loadOptions).toEqual({replace: true});
     const {roomFilesProgress, roomFiles, config} = store.getState().room;
     expect(roomFilesProgress[url]).toEqual({status: 'done'});
     expect(roomFiles.map((f) => f.pathname)).toEqual([url]);
@@ -195,9 +195,19 @@ describe('URL data sources', () => {
  */
 function createCatalogStore() {
   const catalog = new Set<string>();
-  const loadFile = jest.fn(async (_file: unknown, tableName: string) => {
-    catalog.add(tableName);
-  });
+  // What each table holds. Like DuckDB, an existing table is kept unless the
+  // load replaces it.
+  const contents = new Map<string, string>();
+  const loadFile = jest.fn(
+    async (file: File, tableName: string, opts?: {replace?: boolean}) => {
+      const text = await file.text();
+      if (text === 'corrupt') throw new Error('Invalid Input Error');
+      if (!catalog.has(tableName) || opts?.replace) {
+        contents.set(tableName, text);
+      }
+      catalog.add(tableName);
+    },
+  );
   const connector = {loadFile} as unknown as DuckDbConnector;
   const store = createStore<RoomShellSliceState>()((set, get, api) =>
     createRoomShellSlice({connector})(set as any, get as any, api as any),
@@ -227,6 +237,7 @@ function createCatalogStore() {
       await sqlGates.get(sql);
       if (sql.includes('fail')) throw new Error(`Query failed: ${sql}`);
       catalog.add(materializedName);
+      contents.set(materializedName, sql);
       return {relationName: materializedName};
     },
   );
@@ -245,6 +256,7 @@ function createCatalogStore() {
   return {
     store,
     catalog,
+    contents,
     loadFile,
     runQuery,
     sqlGates,
@@ -397,6 +409,150 @@ describe('data source status across schema refreshes', () => {
     await settle();
 
     expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+  });
+
+  test.each([
+    ['url', {type: 'url', url: urlA, tableName: 't'}],
+    ['file', {type: 'file', fileName: 'a.csv', tableName: 't'}],
+  ] as const)(
+    're-adding a %s source replaces the table contents',
+    async (_type, source) => {
+      const {store, contents, status} = createCatalogStore();
+      const serve = (body: string) => {
+        responsesByUrl.set(urlA, {status: 200, body});
+        store.setState((state) => ({
+          room: {
+            ...state.room,
+            fileDataSourceLoader: async () => new TextEncoder().encode(body),
+          },
+        }));
+      };
+      const {room} = store.getState();
+      serve('v1');
+      await room.addDataSource(source);
+      expect(contents.get('t')).toBe('v1');
+
+      serve('v2');
+      await room.addDataSource(source);
+      expect(contents.get('t')).toBe('v2');
+      expect(status('t')).toEqual({status: DataSourceStatus.READY});
+
+      // A failed load keeps the old table but is reported.
+      serve('corrupt');
+      await room.addDataSource(source);
+      expect(contents.get('t')).toBe('v2');
+      expect(status('t')?.status).toBe(DataSourceStatus.ERROR);
+    },
+  );
+
+  test('an explicit replace: false is passed on', async () => {
+    const {store, loadFile} = createCatalogStore();
+    const loadOptions = {method: 'read_csv', replace: false} as const;
+    await store.getState().room.addDataSource({
+      type: 'url',
+      url: urlA,
+      tableName: 't',
+      loadOptions,
+    });
+    expect(loadFile.mock.calls[0]?.[2]).toEqual(loadOptions);
+  });
+
+  test('an obsolete download does not overwrite the replacement', async () => {
+    const {store, contents, loadFile, status} = createCatalogStore();
+    const {room} = store.getState();
+    let respond!: () => void;
+    responsesByUrl.set(urlA, {
+      status: 200,
+      body: 'A',
+      until: new Promise((r) => (respond = r)),
+    });
+    responsesByUrl.set(urlB, {status: 200, body: 'B'});
+    const obsolete = room.addDataSource({
+      type: 'url',
+      url: urlA,
+      tableName: 't',
+    });
+    await room.addDataSource({type: 'url', url: urlB, tableName: 't'});
+    respond();
+    await obsolete;
+
+    expect(contents.get('t')).toBe('B');
+    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+  });
+
+  test('a replacement waits for a query already writing its table', async () => {
+    const {store, contents, sqlGates, status, settle} = createCatalogStore();
+    const {room} = store.getState();
+    let release!: () => void;
+    sqlGates.set('SELECT slow', new Promise((r) => (release = r)));
+    responsesByUrl.set(urlB, {status: 200, body: 'B'});
+    const obsolete = room.addDataSource({
+      type: 'sql',
+      sqlQuery: 'SELECT slow',
+      tableName: 't',
+    });
+    const replacement = room.addDataSource({
+      type: 'url',
+      url: urlB,
+      tableName: 't',
+    });
+    await settle();
+    expect(status('t')).toEqual({status: DataSourceStatus.PENDING});
+    release();
+    await Promise.all([obsolete, replacement]);
+
+    expect(contents.get('t')).toBe('B');
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+  });
+
+  test('a URL still loading into one table also loads into another', async () => {
+    const {store, contents, status} = createCatalogStore();
+    const {room} = store.getState();
+    let respond!: () => void;
+    responsesByUrl.set(urlA, {
+      status: 200,
+      body: 'A',
+      until: new Promise((r) => (respond = r)),
+    });
+    const loads = ['t', 'u'].map((tableName) =>
+      room.addDataSource({type: 'url', url: urlA, tableName}),
+    );
+    respond();
+    await Promise.all(loads);
+
+    expect([contents.get('t'), contents.get('u')]).toEqual(['A', 'A']);
+    expect(status('t')).toEqual({status: DataSourceStatus.READY});
+    expect(status('u')).toEqual({status: DataSourceStatus.READY});
+  });
+
+  test('initialization does not reload a table from an earlier session', async () => {
+    const {store, catalog, contents, loadFile, refreshTableSchemas, status} =
+      createCatalogStore();
+    catalog.add('t');
+    contents.set('t', 'persisted');
+    store.setState((state) => ({
+      db: {
+        ...state.db,
+        // As the real one, doesn't wait for the schemas.
+        initialize: async () => {
+          setTimeout(() => void refreshTableSchemas(), 0);
+        },
+      },
+      room: {
+        ...state.room,
+        config: {
+          ...state.room.config,
+          dataSources: [{type: 'url', url: urlA, tableName: 't'}],
+        },
+      },
+    }));
+
+    await store.getState().room.initialize();
+
+    expect(loadFile).not.toHaveBeenCalled();
+    expect(contents.get('t')).toBe('persisted');
     expect(status('t')).toEqual({status: DataSourceStatus.READY});
   });
 
