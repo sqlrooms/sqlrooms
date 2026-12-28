@@ -128,4 +128,22 @@ describe('table schema context formatting', () => {
     expect(output).toContain('read_table_schema');
     expect(output).not.toContain('very_long_column_name_0');
   });
+
+  it('keeps hidden tables out of the prompt', () => {
+    // A custom or null table filter can leave hidden names in db.tables.
+    const output = formatTablesForLLM(
+      [
+        makeTable('sales', {database: 'local'}),
+        makeTable('__sqlrooms_scratch', {database: 'local'}),
+        makeTable('cache', {database: 'local', schema: '__sqlrooms_app_myapp'}),
+        makeTable('pending', {database: 'temp'}),
+      ],
+      'local',
+    );
+
+    expect(output).toContain('sales');
+    expect(output).not.toContain('__sqlrooms');
+    // Hidden locations are not counted as additional visible tables either.
+    expect(output).not.toContain('additional visible tables');
+  });
 });

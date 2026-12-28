@@ -67,7 +67,8 @@ The data source panel, `db.tables` and the agent table tools now share
 whose name starts with `__sqlrooms` (now ignoring case), and DuckDB's `temp`
 database, is hidden. Previously `list_tables` in `@sqlrooms/ai` hid only schemas
 starting with `__sqlrooms_`, so with a custom or `null` table filter it could list
-`__sqlrooms*` tables and databases, and `read_table_schema` could read them.
+`__sqlrooms*` tables and databases, `read_table_schema` could read them, and the
+table context in the default AI instructions could include them.
 
 For an app's own hidden tables, use a schema named with `HIDDEN_APP_SCHEMA_PREFIX`
 (`__sqlrooms_app_`), for example `__sqlrooms_app_myapp`.
