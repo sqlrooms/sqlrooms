@@ -531,7 +531,7 @@ export function createRoomShellSlice(
               config.extensions = extensions;
             }),
           );
-          clearExtensionError(parsed.name);
+          setExtensionError(parsed.name, undefined);
         },
 
         removeExtension(name) {
@@ -543,7 +543,7 @@ export function createRoomShellSlice(
               );
             }),
           );
-          clearExtensionError(name);
+          setExtensionError(name, undefined);
         },
 
         addDataSource: async (
@@ -1015,55 +1015,53 @@ export function createRoomShellSlice(
 
     /**
      * Loads the extensions in the room config. Failures are recorded in
-     * `extensionErrors` rather than thrown, except for cancellation.
+     * `extensionErrors` rather than thrown, except for cancellation. Each result
+     * is recorded right away, so that it can't overwrite a newer one.
      */
     async function loadRoomExtensions(signal?: AbortSignal) {
-      const failures: {extension: DuckDbExtension; message: string}[] = [];
       for (const extension of get().room.config.extensions ?? []) {
         signal?.throwIfAborted();
+        let message: string | undefined;
         try {
           await loadExtension(extension, signal);
         } catch (error) {
           signal?.throwIfAborted();
-          failures.push({extension, message: getErrorMessage(error)});
+          message = getErrorMessage(error);
+        }
+        // Skip an extension that was removed or replaced in the meantime.
+        const isCurrent = get().room.config.extensions?.some(
+          (e) =>
+            e.name === extension.name && e.repository === extension.repository,
+        );
+        if (isCurrent) setExtensionError(extension.name, message);
+      }
+      // Forget errors of extensions that are not in the config any more.
+      const {config, extensionErrors} = get().room;
+      for (const name of Object.keys(extensionErrors)) {
+        if (
+          !config.extensions?.some((e) => isSameExtensionName(e.name, name))
+        ) {
+          setExtensionError(name, undefined);
         }
       }
-      const {config, extensionErrors} = get().room;
-      // Skip extensions that were removed or replaced in the meantime.
-      // `fromEntries` is also safe for names such as `__proto__`.
-      const errors = Object.fromEntries(
-        failures
-          .filter(({extension}) =>
-            config.extensions?.some(
-              (e) =>
-                e.name === extension.name &&
-                e.repository === extension.repository,
-            ),
-          )
-          .map(({extension, message}) => [extension.name, message]),
-      );
-      const names = Object.keys(errors);
-      if (
-        names.length === Object.keys(extensionErrors).length &&
-        names.every((name) => errors[name] === extensionErrors[name])
-      ) {
-        return;
-      }
-      set((state) =>
-        produce(state, (draft) => {
-          draft.room.extensionErrors = errors;
-        }),
-      );
     }
 
-    function clearExtensionError(name: string) {
+    /** Sets the error of an extension, or clears it if there is no message. */
+    function setExtensionError(name: string, message: string | undefined) {
+      const {extensionErrors} = get().room;
+      const others = Object.entries(extensionErrors).filter(
+        ([key]) => !isSameExtensionName(key, name),
+      );
+      const isUnchanged = message
+        ? extensionErrors[name] === message
+        : others.length === Object.keys(extensionErrors).length;
+      if (isUnchanged) return;
       set((state) =>
         produce(state, (draft) => {
-          for (const key of Object.keys(draft.room.extensionErrors)) {
-            if (isSameExtensionName(key, name)) {
-              delete draft.room.extensionErrors[key];
-            }
-          }
+          // `fromEntries` is also safe for names such as `__proto__`.
+          draft.room.extensionErrors = Object.fromEntries(
+            message ? [...others, [name, message]] : others,
+          );
         }),
       );
     }

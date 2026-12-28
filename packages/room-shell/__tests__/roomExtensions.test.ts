@@ -153,6 +153,44 @@ describe('room extensions', () => {
     expect(store.getState().room.extensionErrors).toEqual({});
   });
 
+  test('keeps newer results when an older load finishes', async () => {
+    let failH3 = true;
+    let finishSlow = () => {};
+    const slow = new Promise<void>((resolve) => (finishSlow = resolve));
+    const {store} = createTestStore({
+      config: {extensions: [h3, {name: 'slow'}]},
+      execute: async (sql) => {
+        if (sql.includes('broken')) throw new Error('Not found');
+        if (sql.includes('h3') && failH3) throw new Error('Download failed');
+        if (sql.includes('slow')) await slow;
+      },
+    });
+    const {room} = store.getState();
+
+    const initialized = room.initialize();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(store.getState().room.extensionErrors).toEqual({
+      h3: 'Download failed',
+    });
+
+    failH3 = false;
+    await room.addExtension(h3);
+    room.setConfig({
+      ...store.getState().room.config,
+      extensions: [{name: 'broken'}],
+    });
+    await room.addDataSource(sqlDataSource);
+    expect(store.getState().room.extensionErrors).toEqual({
+      broken: 'Not found',
+    });
+
+    finishSlow();
+    await initialized;
+    expect(store.getState().room.extensionErrors).toEqual({
+      broken: 'Not found',
+    });
+  });
+
   test('runs a query once if another source is added while loading', async () => {
     const {store, calls} = createTestStore({
       config: {extensions: [h3]},
