@@ -68,6 +68,9 @@ default, allowing downstream SQLRooms features to query them through one local
 execution graph. Set `materialize: false` when the caller will consume the
 returned Arrow table directly.
 
+Queries on the core connection are materialized only with `materialize: true`.
+The SQL must then be a single read-only query; anything else is rejected.
+
 Use `registerConnector(connectionId, connector)` instead of a bridge when the
 connector implements `DbConnector` in the current runtime. A registered
 connector is bound to the definition it was built from: when

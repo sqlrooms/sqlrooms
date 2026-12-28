@@ -1,5 +1,10 @@
 import {createDuckDbSlice, CreateDuckDbSliceProps} from '@sqlrooms/duckdb';
-import {escapeId, getRawSqlTableReference} from '@sqlrooms/duckdb-core';
+import {
+  escapeId,
+  getRawSqlTableReference,
+  isReadOnlySqlSelect,
+  separateLastStatement,
+} from '@sqlrooms/duckdb-core';
 import {createSlice, useBaseRoomStore} from '@sqlrooms/room-store';
 import * as arrow from 'apache-arrow';
 import {produce} from 'immer';
@@ -72,7 +77,7 @@ export function createDbSlice(props?: CreateDbSliceProps) {
 
       const attachPromise = (async () => {
         try {
-          await core.query(`ATTACH ':memory:' AS "${attachedName}"`);
+          await core.query(`ATTACH ':memory:' AS ${escapeId(attachedName)}`);
         } catch (err) {
           if (!isDuplicateAttachError(err, attachedName)) {
             throw err;
@@ -105,6 +110,30 @@ export function createDbSlice(props?: CreateDbSliceProps) {
         return;
       }
       await core.query(`CREATE SCHEMA IF NOT EXISTS ${escapeId(schema)}`);
+    };
+    /**
+     * Returns `sql` as a single statement that is safe to wrap in parentheses,
+     * or throws. DuckDB must be able to parse it on its own, so it cannot close
+     * the wrapping parenthesis and append statements.
+     */
+    const getMaterializableQuery = async (sql: string): Promise<string> => {
+      const {precedingStatements, lastStatement} = separateLastStatement(sql);
+      if (precedingStatements.length > 0) {
+        throw new Error('Query must contain exactly one statement');
+      }
+      const parsed = await get().db.sqlSelectToJson(lastStatement);
+      // DuckDB parses dynamic PIVOT queries but cannot serialize them. Other
+      // statements reported this way (e.g. INSTALL) are syntax errors once
+      // wrapped in parentheses.
+      const isParsedButNotSerializable =
+        parsed.error && parsed.error_type === 'not implemented';
+      if (!isReadOnlySqlSelect(parsed) && !isParsedButNotSerializable) {
+        throw new Error(
+          (parsed.error && parsed.error_message) ||
+            'Query must be a valid SELECT statement',
+        );
+      }
+      return lastStatement;
     };
     const resolveMaterializationTarget = async (args: {
       relationName: string;
@@ -322,6 +351,8 @@ export function createDbSlice(props?: CreateDbSliceProps) {
         }
         const shouldMaterialize = request.materialize === true;
         if (shouldMaterialize) {
+          const query = await getMaterializableQuery(request.sql);
+          request.signal?.throwIfAborted();
           const relationName =
             request.materializedName || `ext_${Date.now().toString(36)}`;
           const qualifiedRelation = await resolveMaterializationTarget({
@@ -330,7 +361,7 @@ export function createDbSlice(props?: CreateDbSliceProps) {
             database: request.materializedDatabase,
           });
           await core.query(
-            `CREATE OR REPLACE TABLE ${qualifiedRelation} AS (${request.sql})`,
+            `CREATE OR REPLACE TABLE ${qualifiedRelation} AS (\n${query}\n)`,
             {
               signal: request.signal,
             },
