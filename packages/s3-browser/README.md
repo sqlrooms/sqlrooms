@@ -2,7 +2,10 @@ This package is part of the SQLRooms framework.
 
 # S3 Browser
 
-> **Experimental:** This package's API and behavior may change between releases.
+> [!WARNING]
+> **Deprecated:** `@sqlrooms/s3-browser` will be removed in a future release and
+> has no direct replacement. If you still need it, copy the components you use
+> into your app.
 
 A React component library for browsing and interacting with S3-compatible storage services.
 
@@ -14,7 +17,6 @@ A React component library for browsing and interacting with S3-compatible storag
 - File and directory listing
 - Multiple file selection
 - File metadata display (size, type, last modified)
-- S3 utility functions for listing and deleting files
 
 ## Installation
 
@@ -30,8 +32,14 @@ yarn add @sqlrooms/s3-browser
 
 ```tsx
 import {useState} from 'react';
-import {S3FileBrowser, S3CredentialsForm, S3State} from '@sqlrooms/s3-browser';
-import {S3FileOrDirectory, S3Config, S3Connection} from '@sqlrooms/s3-utils';
+import {
+  S3CredentialsForm,
+  S3FileBrowser,
+  type S3BrowserState,
+  type S3Config,
+  type S3Credentials,
+  type S3FileOrDirectory,
+} from '@sqlrooms/s3-browser';
 import {Button} from '@sqlrooms/ui';
 
 type S3BrowserProps = {
@@ -44,9 +52,9 @@ type S3BrowserProps = {
     prefix: string;
     files: string[];
   }) => Promise<void>;
-  s3: S3State['s3'];
+  s3: S3BrowserState['s3Browser'];
   saveS3Credentials: (s3Config: S3Config) => Promise<void>;
-  loadS3Credentials: () => Promise<S3Connection[]>;
+  loadS3Credentials: () => Promise<S3Credentials[]>;
   deleteS3Credentials: (id: string) => Promise<void>;
 };
 
@@ -177,8 +185,11 @@ function MyS3Browser() {
 The `S3CredentialsForm` component provides a form interface for managing S3 credentials and saved connections.
 
 ```tsx
-import {S3CredentialsForm} from '@sqlrooms/s3-browser';
-import {S3Config, S3Connection} from '@sqlrooms/s3-utils';
+import {
+  S3CredentialsForm,
+  type S3Config,
+  type S3Credentials,
+} from '@sqlrooms/s3-browser';
 
 function MyS3ConnectionManager() {
   const handleConnect = async (credentials: S3Config) => {
@@ -205,7 +216,7 @@ function MyS3ConnectionManager() {
     }
   };
 
-  const handleLoadCredentials = async (): Promise<S3Connection[]> => {
+  const handleLoadCredentials = async (): Promise<S3Credentials[]> => {
     try {
       // Load saved credentials from your storage
       const credentials = await loadFromStorage();
@@ -268,7 +279,7 @@ interface S3CredentialsFormProps {
   /**
    * Callback to load saved S3 credentials
    */
-  loadS3Credentials: () => Promise<S3Connection[]>;
+  loadS3Credentials: () => Promise<S3Credentials[]>;
 
   /**
    * Optional callback to delete a saved credential
@@ -321,7 +332,7 @@ interface S3FileBrowserProps {
 - `react-dom` ^18.0.0
 - `@sqlrooms/ui` - UI component library
 - `@sqlrooms/utils` - Utility functions
-- `@sqlrooms/s3` - S3 client and types
+- `@sqlrooms/s3-browser-config` - S3 config schemas and types
 - `@hookform/resolvers` - Form validation resolvers
 - `react-hook-form` - Form handling
 - `zod` - Runtime type checking and validation

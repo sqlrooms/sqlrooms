@@ -1,5 +1,10 @@
 # @sqlrooms/s3-browser-config
 
+> [!WARNING]
+> **Deprecated:** `@sqlrooms/s3-browser-config` will be removed in a future
+> release together with `@sqlrooms/s3-browser`. If you still need these schemas,
+> copy them into your app.
+
 React-free Zod schemas for `@sqlrooms/s3-browser` configuration and object
 metadata. Use this package in servers, migrations, tests, and other code that
 does not need the browser UI.

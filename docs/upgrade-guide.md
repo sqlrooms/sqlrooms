@@ -115,6 +115,17 @@ Otherwise Kepler-specific utilities are not generated:
 `@source` paths are relative to the stylesheet. The example assumes it is at
 `src/index.css`; adjust the `../` prefix if yours lives elsewhere.
 
+### `@sqlrooms/s3-browser` and `@sqlrooms/s3-browser-config` (deprecated)
+
+Both packages are deprecated and will be removed in a future release. There is no
+direct replacement. If your app uses them, copy the
+[components](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser/src)
+and [schemas](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser-config/src)
+you need into it.
+
+If you use `@kepler.gl/sqlrooms`, keep `@sqlrooms/s3-browser` installed for as long
+as your Kepler version lists it as a peer dependency.
+
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
 The prerelease document APIs now distinguish structured block documents from
