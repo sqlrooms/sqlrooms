@@ -7,6 +7,7 @@ import {
   DataTable,
   DuckDbConnector,
   LoadFileOptions,
+  isWasmDuckDbConnector,
   loadDuckDbExtensions,
 } from '@sqlrooms/duckdb';
 import {
@@ -140,7 +141,9 @@ export type RoomShellSliceState = {
      * @param abortSignal - Signal to cancel the query (optional).
      * @param options.extensions - DuckDB extensions to install and load
      *   before the query runs. They are saved with the data source and loaded
-     *   again whenever the room re-runs its query, e.g. on load.
+     *   again whenever the room re-runs its query, e.g. on load. When omitted,
+     *   the extensions of the replaced data source are kept; pass `[]` to clear
+     *   them. Rejects if the room does not allow one of the extensions.
      */
     addOrUpdateSqlQueryDataSource(
       tableName: string,
@@ -197,6 +200,17 @@ type CreateRoomShellSliceProps = CreateBaseRoomSliceProps & {
   CustomErrorBoundary?: RoomShellSliceState['room']['CustomErrorBoundary'];
   createCommandProps?: CreateCommandSliceProps;
   createDbProps?: CreateDbSliceProps;
+  /**
+   * Decides whether a SQL data source may install and load a DuckDB extension.
+   * Data sources come from saved rooms and agents, and an extension is native
+   * code that can do more than the query itself, so only allow extensions you
+   * trust. By default, core and `community` extensions are allowed on the
+   * sandboxed WASM connector, and nothing is allowed on other connectors.
+   */
+  allowDuckDbExtension?: (
+    extension: DuckDbExtension,
+    connector: DuckDbConnector,
+  ) => boolean;
   /** @deprecated Use direct props instead e.g. layout.panels */
   room?: Partial<Pick<LayoutSliceState['layout'], 'panels'>>;
 };
@@ -205,6 +219,19 @@ const DOWNLOAD_DATA_SOURCES_TASK = 'download-data-sources';
 const INIT_DB_TASK = 'init-db';
 const INIT_ROOM_TASK = 'init-room';
 const ROOM_SHELL_COMMAND_OWNER = '@sqlrooms/room-shell';
+
+/** Default for `allowDuckDbExtension`, see {@link CreateRoomShellSliceProps}. */
+function defaultAllowDuckDbExtension(
+  {repository}: DuckDbExtension,
+  connector: DuckDbConnector,
+): boolean {
+  return (
+    isWasmDuckDbConnector(connector) &&
+    (repository === undefined ||
+      repository === 'core' ||
+      repository === 'community')
+  );
+}
 
 /** True if `a` and `b` load the same file or URL. */
 function isSameFileOrUrlSource(
@@ -314,6 +341,7 @@ export function createRoomShellSlice(
       CustomErrorBoundary,
       createCommandProps,
       createDbProps,
+      allowDuckDbExtension = defaultAllowDuckDbExtension,
       captureException = (exception) => console.error(exception),
       ...restProps
     } = props;
@@ -494,12 +522,15 @@ export function createRoomShellSlice(
         ) {
           const {schema} = get().db;
           const {db} = get();
-          const extensions = options?.extensions?.length
-            ? options.extensions
-            : undefined;
-          await loadDuckDbExtensions(await db.getConnector(), extensions, {
-            signal: abortSignal,
-          });
+          const replaced = get().room.config.dataSources.find(
+            (ds) => ds.tableName === oldTableName,
+          );
+          const extensions =
+            options?.extensions ??
+            (replaced?.type === DataSourceTypes.enum.sql
+              ? replaced.extensions
+              : undefined);
+          await loadAllowedExtensions(extensions, abortSignal);
           const dbConnectors = get().db.connectors;
           const newTableName =
             tableName !== oldTableName
@@ -534,7 +565,7 @@ export function createRoomShellSlice(
                 type: DataSourceTypes.enum.sql,
                 sqlQuery: query,
                 tableName: newTableName,
-                ...(extensions ? {extensions} : {}),
+                ...(extensions?.length ? {extensions} : {}),
               };
               if (oldTableName) {
                 draft.room.config.dataSources =
@@ -868,6 +899,24 @@ export function createRoomShellSlice(
       }
     }
 
+    /** Loads a data source's extensions, or throws if one is not allowed. */
+    async function loadAllowedExtensions(
+      extensions: DuckDbExtension[] | undefined,
+      signal?: AbortSignal,
+    ) {
+      if (!extensions?.length) return;
+      const connector = await get().db.getConnector();
+      for (const extension of extensions) {
+        if (!allowDuckDbExtension(extension, connector)) {
+          const {name, repository} = extension;
+          throw new Error(
+            `DuckDB extension "${name}"${repository ? ` from "${repository}"` : ''} is not allowed in this room. The app can allow it with the allowDuckDbExtension option of createRoomShellSlice.`,
+          );
+        }
+      }
+      await loadDuckDbExtensions(connector, extensions, {signal});
+    }
+
     async function runDataSourceQueries(queries: SqlQueryDataSource[]) {
       const dbConnectors = (get() as any).db.connectors as
         | {
@@ -889,7 +938,7 @@ export function createRoomShellSlice(
               };
             }),
           );
-          await loadDuckDbExtensions(await get().db.getConnector(), extensions);
+          await loadAllowedExtensions(extensions);
           let rowCount: number | undefined;
           if (dbConnectors?.runQuery) {
             const routed = await dbConnectors.runQuery({

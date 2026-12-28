@@ -117,6 +117,26 @@ await room.addOrUpdateSqlQueryDataSource(
 // Saved as {type: 'sql', tableName: 'cells', sqlQuery, extensions}
 ```
 
+When you update a data source without passing `extensions`, its saved extensions
+are kept. Pass `extensions: []` to clear them.
+
+An extension is native code that can do more than the query itself, and the list
+may come from a room file or an agent. By default, only core and `community`
+extensions on the sandboxed WASM connector are allowed. Other connectors, such as
+a DuckDB server, allow none, because an extension there runs with the server's
+privileges. To change this, pass `allowDuckDbExtension`:
+
+```ts
+createRoomShellSlice({
+  connector,
+  allowDuckDbExtension: ({name, repository}) =>
+    name === 'h3' && repository === 'community',
+});
+```
+
+If an extension is not allowed, none are installed and the query does not run.
+Loaded extensions stay loaded in the shared database even if the query then fails.
+
 ## Common room actions
 
 ```tsx

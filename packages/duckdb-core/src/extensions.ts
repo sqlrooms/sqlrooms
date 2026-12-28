@@ -48,6 +48,9 @@ export function makeLoadExtensionsSql(
  * a cheap no-op for an extension that is already installed, so this can run
  * before every query that needs the extensions.
  *
+ * This does not check whether an extension is trusted: callers must check lists
+ * that come from saved files, agents or other untrusted sources.
+ *
  * @param connector - The connector to load the extensions on.
  * @param extensions - The extensions to install and load.
  * @param options - Optional abort signal.

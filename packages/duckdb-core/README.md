@@ -38,6 +38,9 @@ await loadDuckDbExtensions(connector, [
 ]);
 ```
 
+This does not check whether an extension is trusted. Do not pass a list from an
+untrusted source, such as a saved file or an agent, without checking it first.
+
 ### SQL Statement Utilities
 
 `isReadOnlySqlSelect(parsed)` checks a full `json_serialize_sql` result for one
