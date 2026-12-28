@@ -8,7 +8,7 @@ This document provides detailed guidance for upgrading between different version
 
 When upgrading, please follow the version-specific instructions below that apply to your project. If you encounter any issues during the upgrade process, please refer to our [GitHub issues](https://github.com/sqlrooms/sqlrooms/issues) or contact support.
 
-## 0.29.0 (upcoming)
+## 0.30.0 (upcoming)
 
 ### `@sqlrooms/duckdb`: resolvers must support `exports` maps
 
@@ -72,6 +72,17 @@ table context in the default AI instructions could include them.
 
 For an app's own hidden tables, use a schema named with `HIDDEN_APP_SCHEMA_PREFIX`
 (`__sqlrooms_app_`), for example `__sqlrooms_app_myapp`.
+
+### `@sqlrooms/duckdb`: schema filters receive the default filter
+
+`loadTableSchemasFilter` and `loadSchemaCatalogFilter` on `createDuckDbSlice`
+now get the default filter as a third argument, so a custom filter can keep the
+default hiding: `(table, metadata, defaultFilter) => defaultFilter(table, metadata) && ...`.
+The catalog filter's default applies your `loadTableSchemasFilter` to table
+entries, so a catalog filter no longer needs to repeat its table rules.
+If you pass a function that has its own optional third parameter directly,
+wrap it so it only gets the first two arguments, for example
+`(table, metadata) => myFilter(table, metadata)`.
 
 ### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (breaking)
 
@@ -177,6 +188,8 @@ old table was silently kept unless `loadOptions.replace` was `true`. Set
 `loadOptions.replace` to `false` to keep the old behavior. During room
 initialization, a source whose table already exists is not loaded again. This
 includes SQL sources, whose query could previously run again at startup.
+
+## 0.29.0
 
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
@@ -508,17 +521,6 @@ for (const t of tables) {
 }
 const trees = createDbSchemaTrees(Array.from(grouped.values()));
 ```
-
-### `@sqlrooms/duckdb`: schema filters receive the default filter
-
-`loadTableSchemasFilter` and `loadSchemaCatalogFilter` on `createDuckDbSlice`
-now get the default filter as a third argument, so a custom filter can keep the
-default hiding: `(table, metadata, defaultFilter) => defaultFilter(table, metadata) && ...`.
-The catalog filter's default applies your `loadTableSchemasFilter` to table
-entries, so a catalog filter no longer needs to repeat its table rules.
-If you pass a function that has its own optional third parameter directly,
-wrap it so it only gets the first two arguments, for example
-`(table, metadata) => myFilter(table, metadata)`.
 
 ### `@sqlrooms/duckdb-node`: query results now use DuckDB Arrow IPC (breaking)
 
