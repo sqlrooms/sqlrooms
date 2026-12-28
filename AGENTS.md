@@ -37,6 +37,7 @@ For GitHub PR reviews, prefer one consolidated review with all blocking findings
 ## Repository Structure
 
 - `packages/` contains reusable `@sqlrooms/*` packages. Treat public exports here as library APIs: keep them generic, composable, documented, and free of app/example-specific assumptions.
+- `experimental/` contains published `@sqlrooms/*` packages whose API may still change or be removed. Packages in `packages/` must not depend on them. See [when to add a package](dev-docs/contributing/adding-features.md) before creating one in either folder.
 - `examples/` contains small runnable examples and integration testbeds. Prefer clarity and focused demonstrations over abstraction; examples may wire packages together but should avoid becoming new framework layers.
 - `apps/` contains real applications built from the packages. App-specific product decisions belong here unless they are clearly reusable across SQLRooms.
 - Before moving code from an app or example into `packages/`, check that it is genuinely reusable and has a stable API shape. Avoid pushing one-off product decisions into shared packages too early.

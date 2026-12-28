@@ -2,20 +2,13 @@ import assert from 'node:assert/strict';
 import {readFile, readdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {listPackages} from './package-dirs.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const check = process.argv.includes('--check');
 const packages = [];
 
-for (const directory of await readdir(path.join(root, 'packages'))) {
-  const base = path.join(root, 'packages', directory);
-  let pkg;
-  try {
-    pkg = JSON.parse(await readFile(path.join(base, 'package.json'), 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT') continue;
-    throw error;
-  }
+for (const {base, pkg} of await listPackages(root)) {
   if (pkg.private || !pkg.files?.includes('dist')) continue;
   const sources = await readdir(path.join(base, 'src'), {recursive: true});
   packages.push({

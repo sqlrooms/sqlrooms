@@ -15,8 +15,8 @@
  *   pnpm setup-trusted-publishing --dry-run @sqlrooms/data-table
  */
 import {spawnSync} from 'node:child_process';
-import {readFileSync, readdirSync, existsSync} from 'node:fs';
-import {join} from 'node:path';
+import {basename, join} from 'node:path';
+import {listPublicPackages} from './package-dirs.mjs';
 
 const REPO = 'sqlrooms/sqlrooms';
 const WORKFLOW_FILE = 'npm-publish.yml';
@@ -50,34 +50,27 @@ if (unknownOptions.length) {
   process.exit(1);
 }
 
-const packagesDir = join(import.meta.dirname, '..', 'packages');
-
-const dirs = readdirSync(packagesDir, {withFileTypes: true})
-  .filter((d) => d.isDirectory())
-  .map((d) => d.name)
-  .sort();
-
-const allPackages = [];
-for (const dir of dirs) {
-  const pkgPath = join(packagesDir, dir, 'package.json');
-  if (!existsSync(pkgPath)) continue;
-  const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'));
-  if (pkg.private) continue;
-  allPackages.push({name: pkg.name, version: pkg.version, dir});
-}
+const allPackages = (
+  await listPublicPackages(join(import.meta.dirname, '..'))
+).map(({dir, pkg}) => ({
+  name: pkg.name,
+  version: pkg.version,
+  dir,
+  folder: basename(dir),
+}));
 
 const selectedPackageSet = new Set(selectedPackages);
 const packages = selectedPackageSet.size
   ? allPackages.filter(
-      ({name, dir}) =>
-        selectedPackageSet.has(name) || selectedPackageSet.has(dir),
+      ({name, folder}) =>
+        selectedPackageSet.has(name) || selectedPackageSet.has(folder),
     )
   : allPackages;
 
 const matchedSelections = new Set(
-  packages.flatMap(({name, dir}) => [
+  packages.flatMap(({name, folder}) => [
     ...(selectedPackageSet.has(name) ? [name] : []),
-    ...(selectedPackageSet.has(dir) ? [dir] : []),
+    ...(selectedPackageSet.has(folder) ? [folder] : []),
   ]),
 );
 const unmatchedSelections = selectedPackages.filter(
@@ -85,9 +78,7 @@ const unmatchedSelections = selectedPackages.filter(
 );
 
 if (unmatchedSelections.length) {
-  console.error(
-    `Package(s) not found in packages/: ${unmatchedSelections.join(', ')}`,
-  );
+  console.error(`Package(s) not found: ${unmatchedSelections.join(', ')}`);
   process.exit(1);
 }
 
@@ -225,9 +216,7 @@ if (notFound.length) {
     const isPrerelease = version.includes('-');
     const tagFlag = isPrerelease ? ' --tag next' : '';
     console.log(`    # ${name}`);
-    console.log(
-      `    cd packages/${dir} && npm publish --access public${tagFlag}`,
-    );
+    console.log(`    cd ${dir} && npm publish --access public${tagFlag}`);
     console.log(
       `    npm trust github ${name} --repo ${REPO} --file ${WORKFLOW_FILE} --yes`,
     );

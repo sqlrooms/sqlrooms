@@ -20,13 +20,15 @@ function escapeRegExp(value: string): string {
 }
 
 function getSqlroomsPackageAliases(): ViteAlias[] {
-  const packagesDir = path.resolve(__dirname, '../../packages');
-
-  return fs
-    .readdirSync(packagesDir, {withFileTypes: true})
-    .filter((dirent) => dirent.isDirectory())
-    .flatMap((dirent) => {
-      const pkgDir = path.join(packagesDir, dirent.name);
+  return ['packages', 'experimental']
+    .map((root) => path.resolve(__dirname, '../..', root))
+    .flatMap((root) =>
+      fs
+        .readdirSync(root, {withFileTypes: true})
+        .filter((dirent) => dirent.isDirectory())
+        .map((dirent) => path.join(root, dirent.name)),
+    )
+    .flatMap((pkgDir) => {
       const packageJsonPath = path.join(pkgDir, 'package.json');
       const sourceIndexPath = path.join(pkgDir, 'src/index.ts');
 
