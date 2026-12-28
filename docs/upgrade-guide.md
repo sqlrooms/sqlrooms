@@ -122,7 +122,7 @@ versions stay available on npm, but future SQLRooms releases will stop including
 them. To keep using them with newer SQLRooms versions, copy the
 [components](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser/src)
 and [schemas](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser-config/src)
-you need into it.
+you need into your app.
 
 If you use `@kepler.gl/sqlrooms`, keep `@sqlrooms/s3-browser` installed for as long
 as your Kepler version lists it as a peer dependency.
