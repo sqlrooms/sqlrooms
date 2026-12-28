@@ -144,8 +144,9 @@ export type RoomShellSliceState = {
     /**
      * Install and load a DuckDB extension, then save it in the room config so
      * that it is loaded again when the room is opened. Replaces an entry with
-     * the same name. Rejects, without saving, if the extension cannot be loaded
-     * or the app does not allow it (see `extensionRepositories`).
+     * the same name. Rejects, without saving, if the extension cannot be loaded,
+     * the app does not allow it (see `extensionRepositories`), or it is removed
+     * while it is loading.
      */
     addExtension(extension: DuckDbExtension): Promise<void>;
     /**
@@ -355,6 +356,9 @@ export function createRoomShellSlice(
       ...restProps
     } = props;
 
+    /** `addExtension` calls in progress that were not overruled since. */
+    const pendingExtensions = new Set<DuckDbExtension>();
+
     const createLayoutProps: CreateLayoutSliceProps = {
       ...layoutProps,
       config: layoutProps?.config ?? configProps?.layout,
@@ -394,6 +398,7 @@ export function createRoomShellSlice(
         fileDataSourceLoader,
 
         setConfig: (config) => {
+          pendingExtensions.clear();
           set((state) =>
             produce(state, (draft) => {
               draft.room.config = config;
@@ -515,7 +520,17 @@ export function createRoomShellSlice(
 
         async addExtension(extension) {
           const parsed = DuckDbExtension.parse(extension);
-          await loadExtension(parsed);
+          pendingExtensions.add(parsed);
+          try {
+            await loadExtension(parsed);
+            if (!pendingExtensions.has(parsed)) {
+              throw new Error(
+                `DuckDB extension "${parsed.name}" was not added: it was removed, or the room config was replaced, while it was loading.`,
+              );
+            }
+          } finally {
+            pendingExtensions.delete(parsed);
+          }
           set((state) =>
             produce(state, (draft) => {
               const {config} = draft.room;
@@ -535,6 +550,11 @@ export function createRoomShellSlice(
         },
 
         removeExtension(name) {
+          for (const pending of pendingExtensions) {
+            if (isSameExtensionName(pending.name, name)) {
+              pendingExtensions.delete(pending);
+            }
+          }
           set((state) =>
             produce(state, (draft) => {
               const {config} = draft.room;
@@ -1016,10 +1036,14 @@ export function createRoomShellSlice(
     /**
      * Loads the extensions in the room config. Failures are recorded in
      * `extensionErrors` rather than thrown, except for cancellation. Each result
-     * is recorded right away, so that it can't overwrite a newer one.
+     * is recorded right away, so that it can't overwrite a newer one. Starts
+     * over if the list changes meanwhile. Returns the list that was loaded.
      */
-    async function loadRoomExtensions(signal?: AbortSignal) {
-      for (const extension of get().room.config.extensions ?? []) {
+    async function loadRoomExtensions(
+      signal?: AbortSignal,
+    ): Promise<DuckDbExtension[] | undefined> {
+      const {extensions} = get().room.config;
+      for (const extension of extensions ?? []) {
         signal?.throwIfAborted();
         let message: string | undefined;
         try {
@@ -1044,6 +1068,9 @@ export function createRoomShellSlice(
           setExtensionError(name, undefined);
         }
       }
+      return config.extensions === extensions
+        ? extensions
+        : loadRoomExtensions(signal);
     }
 
     /** Sets the error of an extension, or clears it if there is no message. */
@@ -1077,7 +1104,7 @@ export function createRoomShellSlice(
             }) => Promise<{relationName?: string}>;
           }
         | undefined;
-      let extensionsLoaded: Promise<void> | undefined;
+      let loaded: {extensions?: DuckDbExtension[]} | undefined;
       for (const ds of queries) {
         try {
           const {tableName, sqlQuery} = ds;
@@ -1092,7 +1119,9 @@ export function createRoomShellSlice(
             );
             // Not before the first source has left PENDING, see
             // writeTableIfCurrent.
-            await (extensionsLoaded ??= loadRoomExtensions());
+            if (loaded?.extensions !== get().room.config.extensions) {
+              loaded = {extensions: await loadRoomExtensions()};
+            }
             let rowCount: number | undefined;
             if (dbConnectors?.runQuery) {
               const routed = await dbConnectors.runQuery({

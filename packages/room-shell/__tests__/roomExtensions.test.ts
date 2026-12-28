@@ -191,6 +191,52 @@ describe('room extensions', () => {
     });
   });
 
+  test.each([
+    [
+      'removed',
+      (room: RoomShellSliceState['room']) => room.removeExtension('H3'),
+    ],
+    [
+      'replaced by a new config',
+      (room: RoomShellSliceState['room']) =>
+        room.setConfig({title: 'Room', dataSources: []}),
+    ],
+  ])('does not save an extension %s while loading', async (_, change) => {
+    let finish = () => {};
+    const pending = new Promise<void>((resolve) => (finish = resolve));
+    const {store} = createTestStore({execute: () => pending});
+
+    const added = store.getState().room.addExtension(h3);
+    change(store.getState().room);
+    finish();
+
+    await expect(added).rejects.toThrow('was not added');
+    expect(store.getState().room.config.extensions ?? []).toEqual([]);
+  });
+
+  test('loads extensions added while a batch of queries runs', async () => {
+    let finish = () => {};
+    const pending = new Promise<void>((resolve) => (finish = resolve));
+    const other = {...sqlDataSource, tableName: 'other'};
+    const config = {title: 'Room', dataSources: [sqlDataSource, other]};
+    const {store, calls} = createTestStore({
+      config: {...config, extensions: [{name: 'spatial'}]},
+      execute: () => pending,
+    });
+
+    const initialized = store.getState().room.initialize();
+    await new Promise((resolve) => setTimeout(resolve));
+    store
+      .getState()
+      .room.setConfig({...config, extensions: [{name: 'spatial'}, h3]});
+    finish();
+    await initialized;
+
+    const firstQuery = calls.findIndex((sql) => sql.startsWith('CREATE'));
+    expect(calls.slice(0, firstQuery)).toEqual(expect.arrayContaining(LOAD_H3));
+    expect(calls.filter((sql) => sql.startsWith('CREATE'))).toHaveLength(2);
+  });
+
   test('runs a query once if another source is added while loading', async () => {
     const {store, calls} = createTestStore({
       config: {extensions: [h3]},
