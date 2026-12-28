@@ -254,7 +254,10 @@ describe('prepareDeckDataset', () => {
     pointBytes.writeDoubleLE(1, 5);
     pointBytes.writeDoubleLE(2, 13);
     const table = new Table({
-      geometry: vectorFromArray([null, new Uint8Array(pointBytes)], new Binary()),
+      geometry: vectorFromArray(
+        [null, new Uint8Array(pointBytes)],
+        new Binary(),
+      ),
     });
 
     const data = prepareDeckDataset({
