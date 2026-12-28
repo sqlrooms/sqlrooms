@@ -16,7 +16,6 @@ export {
   FileDataSource,
   UrlDataSource,
   SqlQueryDataSource,
-  DuckDbExtension,
   DataSource,
   isFileDataSource,
   isUrlDataSource,
@@ -51,3 +50,5 @@ export {
 } from '@sqlrooms/layout-config';
 
 export type {LayoutDirection, PanelIdentity} from '@sqlrooms/layout-config';
+
+export {DuckDbExtension} from './DuckDbExtension';

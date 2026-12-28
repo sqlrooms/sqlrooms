@@ -30,6 +30,10 @@ export {
 } from './RoomShellSidebarButtons';
 
 export {createRoomShellSlice, useBaseRoomShellStore} from './RoomShellSlice';
+export type {
+  DuckDbExtensionRepositories,
+  DuckDbExtensionRepository,
+} from './extensionRepositories';
 export type {RoomShellSliceState} from './RoomShellSlice';
 
 export type {StateCreator, StoreApi} from 'zustand';

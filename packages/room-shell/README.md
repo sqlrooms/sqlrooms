@@ -100,42 +100,60 @@ A `url` data source is downloaded in the browser and then loaded into DuckDB.
   request (CORS) or was unreachable, denied access (401/403), did not find the
   file (404), or failed to load the file.
 
-## SQL data sources and DuckDB extensions
+## DuckDB extensions
 
-A `sql` data source can list the DuckDB extensions its query needs. They are
-installed and loaded before the query runs, both when the data source is
-created and whenever the room re-runs it (e.g. when a saved room is loaded):
+A room can list the DuckDB extensions it needs in `config.extensions`. They are
+loaded into the whole database when the room is initialized, before data source
+queries run, so SQL cells and charts can use them too:
 
 ```ts
-await room.addOrUpdateSqlQueryDataSource(
-  'cells',
-  'SELECT h3_latlng_to_cell(lat, lng, 7) AS cell FROM points',
-  undefined,
-  undefined,
-  {extensions: [{name: 'h3', repository: 'community'}]},
-);
-// Saved as {type: 'sql', tableName: 'cells', sqlQuery, extensions}
+await room.addExtension({name: 'h3', repository: 'community'});
+// Saved as config.extensions: [{name: 'h3', repository: 'community'}]
+room.removeExtension('h3');
 ```
 
-When you update a data source without passing `extensions`, its saved extensions
-are kept. Pass `extensions: []` to clear them.
+Agents and the command palette can use the `room.add-extension` and
+`room.remove-extension` commands.
 
-An extension is native code that can do more than the query itself, and the list
-may come from a room file or an agent. By default, only core and `community`
-extensions on the sandboxed WASM connector are allowed. Other connectors, such as
-a DuckDB server, allow none, because an extension there runs with the server's
-privileges. To change this, pass `allowDuckDbExtension`:
+If an extension of a saved room cannot be loaded, the room still opens. The
+reason is stored in `room.extensionErrors` and `RoomShell` shows a warning. After
+`setConfig`, new extensions are loaded before the next data source query runs.
+
+### Allowed repositories
+
+Extensions are native code, and the list may come from a room file or an agent.
+A room therefore only saves a repository label, never a URL, and the app decides
+what each label stands for:
 
 ```ts
 createRoomShellSlice({
-  connector,
-  allowDuckDbExtension: ({name, repository}) =>
-    name === 'h3' && repository === 'community',
+  extensionRepositories: {
+    core: {allow: 'all'},
+    community: {allow: ['h3']},
+    // DuckDB 2.0+: a repository with its own signing key, see below
+    acme: {registeredName: 'extensions.acme.com', allow: 'all'},
+    // A mirror of extensions signed by DuckDB
+    mirror: {url: 'https://mirror.acme.com', allow: ['spatial']},
+  },
 });
 ```
 
-If an extension is not allowed, none are installed and the query does not run.
-Loaded extensions stay loaded in the shared database even if the query then fails.
+By default, all core and community extensions are allowed on the sandboxed WASM
+connector, and none on other connectors. Passing `extensionRepositories` replaces
+these defaults. On a DuckDB server an extension has the server's privileges, so
+allow extensions there by name: some community extensions can run shell commands.
+
+To host your own extensions:
+
+- **DuckDB 2.0+:** the app registers the repository and its signing key on the
+  database with [`CREATE EXTENSION REPOSITORY`](https://duckdb.org/docs/2.0/extensions/extension_repositories.html),
+  then uses that name as `registeredName`. SQLRooms does not register it for you.
+- **Older versions, including the bundled DuckDB-WASM:** use `url`. DuckDB only
+  accepts extensions signed with its own keys, unless you turn on
+  `allow_unsigned_extensions`, which turns off signature checks for every
+  extension.
+- **Browser:** the server must allow cross-origin requests (CORS) and host WASM
+  builds for your DuckDB version.
 
 ## Common room actions
 

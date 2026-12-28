@@ -19,6 +19,26 @@ describe('makeLoadExtensionsSql', () => {
     ]);
   });
 
+  it('installs and loads from a registered repository by name', () => {
+    expect(
+      makeLoadExtensionsSql([
+        {name: 'geo', repository: 'ext-1.example.org', registered: true},
+      ]),
+    ).toEqual([
+      'INSTALL geo FROM ext-1.example.org',
+      'LOAD geo FROM ext-1.example.org',
+    ]);
+  });
+
+  it.each(['', 'acme; DROP TABLE t', 'https://example.com', 'a--b', undefined])(
+    'rejects the registered repository name %j',
+    (repository) => {
+      expect(() =>
+        makeLoadExtensionsSql([{name: 'geo', repository, registered: true}]),
+      ).toThrow('Invalid DuckDB extension repository name');
+    },
+  );
+
   it('skips duplicates and blank names', () => {
     expect(
       makeLoadExtensionsSql([

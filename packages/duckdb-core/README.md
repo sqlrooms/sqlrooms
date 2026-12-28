@@ -27,7 +27,8 @@ A powerful wrapper around DuckDB-WASM that provides React hooks and utilities fo
 `loadDuckDbExtensions(connector, extensions)` runs `INSTALL` and `LOAD` for each
 extension, in order. `makeLoadExtensionsSql` returns the statements instead.
 Names must be plain identifiers; `repository` is a named repository such as
-`community` or a URL:
+`community` or a URL. For a repository added with `CREATE EXTENSION REPOSITORY`
+(DuckDB 2.0+), pass its name and `registered: true`:
 
 ```ts
 import {loadDuckDbExtensions} from '@sqlrooms/duckdb-core';
@@ -35,6 +36,7 @@ import {loadDuckDbExtensions} from '@sqlrooms/duckdb-core';
 await loadDuckDbExtensions(connector, [
   {name: 'spatial'},
   {name: 'h3', repository: 'community'},
+  {name: 'geo_tools', repository: 'extensions.acme.com', registered: true},
 ]);
 ```
 
