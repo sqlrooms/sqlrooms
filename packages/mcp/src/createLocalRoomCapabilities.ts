@@ -9,6 +9,7 @@ import {
   type DataTable,
   getTableDisplayName,
   getTableIdentity,
+  isHiddenCatalogName,
   resolveTableReference,
 } from '@sqlrooms/duckdb';
 import {invokeCommandWithPolicy} from '@sqlrooms/room-store';
@@ -28,7 +29,6 @@ import {
 } from './localSqlPolicy';
 
 const MAX_LISTED_TABLES = 1_000;
-const INTERNAL_SQLROOMS_PREFIX = '__sqlrooms';
 const MCP_EXCLUDED_COMMAND_IDS = new Set([
   'room.add-url-data-source',
   'room.add-sql-data-source',
@@ -272,12 +272,9 @@ export function createLocalRoomCapabilities({
   ): Promise<DataTable[]> {
     await roomStore.getState().db.refreshTableSchemas();
     return roomStore.getState().db.tables.filter((table) => {
-      const {database, schema, table: tableName} = table.table;
-      const identifiers = [database, schema, tableName];
+      const {database, schema} = table.table;
       return (
-        !identifiers.some((identifier) =>
-          identifier?.startsWith(INTERNAL_SQLROOMS_PREFIX),
-        ) &&
+        !isHiddenCatalogName(table.table) &&
         database !== metaNamespace &&
         schema !== metaNamespace
       );

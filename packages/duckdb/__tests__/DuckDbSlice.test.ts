@@ -558,6 +558,26 @@ describe('DuckDbSlice', () => {
   });
 
   describe('refreshTableSchemas', () => {
+    it('hides app schemas from db.tables and the catalog by default', async () => {
+      const connector = await store.getState().db.getConnector();
+      await connector.query(`
+        CREATE TABLE sales AS SELECT 1 AS id;
+        CREATE SCHEMA __sqlrooms_app_myapp;
+        CREATE TABLE __sqlrooms_app_myapp.cache AS SELECT 1 AS id;
+      `);
+      const tables = await store.getState().db.refreshTableSchemas();
+
+      expect(tables.map((table) => table.table.table)).toEqual(['sales']);
+      const tree = JSON.stringify(store.getState().db.schemaTrees);
+      expect(tree).not.toContain('__sqlrooms_app_myapp');
+      expect(tree).toContain('sales');
+      // Hidden tables stay queryable.
+      const result = await connector.query(
+        'SELECT * FROM __sqlrooms_app_myapp.cache',
+      );
+      expect(result.numRows).toBe(1);
+    });
+
     it.each(['database', 'schema', 'table'])(
       'keeps selectable tables when the catalog hides their %s',
       async (hiddenType) => {

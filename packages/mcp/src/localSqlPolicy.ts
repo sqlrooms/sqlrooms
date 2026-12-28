@@ -1,5 +1,6 @@
 import {
   arrowTableToJson,
+  isHiddenName,
   isReadOnlySqlSelect,
   parseQualifiedSqlIdentifier,
   type QualifiedTableName,
@@ -126,8 +127,7 @@ export function assertLocalDestination(
 function isInternal(value: unknown, namespace: string) {
   return (
     typeof value === 'string' &&
-    (value.toLowerCase() === namespace.toLowerCase() ||
-      value.toLowerCase().startsWith('__sqlrooms'))
+    (value.toLowerCase() === namespace.toLowerCase() || isHiddenName(value))
   );
 }
 
