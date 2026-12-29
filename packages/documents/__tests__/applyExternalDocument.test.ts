@@ -12,6 +12,15 @@ const schema = new Schema({
     blockDocumentTitle: {group: 'block', content: 'text*'},
     paragraph: {group: 'block', content: 'text*', attrs: {id}},
     blockquote: {group: 'block', content: 'block+', attrs: {id}},
+    blockDocumentStatefulBlock: {
+      group: 'block',
+      attrs: {
+        id,
+        blockType: {default: 'map'},
+        blockInstanceId: {default: null},
+        ownership: {default: 'owned'},
+      },
+    },
     chart: {group: 'block', attrs: {id, config: {default: null}}},
     text: {},
   },
@@ -198,6 +207,27 @@ describe('applyExternalDocument', () => {
       editor.external(replacement);
       editor.undo();
       expect(editor.doc().eq(replacement)).toBe(true);
+    },
+  );
+
+  it.each([true, false])(
+    'undoes an owned copy only while its normalized instance survives (external change: %s)',
+    (changed) => {
+      const block = (id: string, blockInstanceId: string) =>
+        schema.node('blockDocumentStatefulBlock', {id, blockInstanceId});
+      const original = block('a', 'map-1');
+      const editor = createEditor(doc(original));
+      editor.edit((tr) => tr.insert(1, original));
+      const normalized = doc(original, block('b', 'b'));
+      editor.external(normalized);
+      const external = doc(original, block('b', 'external'));
+      if (changed) editor.external(external);
+      editor.undo();
+      expect(editor.doc().eq(changed ? external : doc(original))).toBe(true);
+      if (!changed) {
+        editor.redo();
+        expect(editor.doc().eq(normalized)).toBe(true);
+      }
     },
   );
 

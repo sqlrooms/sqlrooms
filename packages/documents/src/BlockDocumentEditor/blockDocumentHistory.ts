@@ -26,17 +26,30 @@ function stepRanges(step: Step, doc: Node): Range[] {
 
 // Only a missing or duplicate top-level ID can be backfilled. Record the
 // opening token so that replacing the block also revokes this exception.
-function backfillPositions(doc: Node, ranges: Range[]): number[] {
+type Backfill = {pos: number; id: boolean; instance: boolean};
+
+function backfillPositions(doc: Node, ranges: Range[]): Backfill[] {
   const seen = new Set<string>();
-  const positions: number[] = [];
+  const owned = new Set<string>();
+  const positions: Backfill[] = [];
   doc.forEach((node, pos) => {
-    const id = node.attrs.id;
-    if (id && !seen.has(id)) seen.add(id);
-    else if (
-      'id' in node.attrs &&
+    const {id, blockType, blockInstanceId, ownership} = node.attrs;
+    const missingId = 'id' in node.attrs && (!id || seen.has(id));
+    if (id) seen.add(id);
+    let instance = false;
+    if (
+      node.type.name === 'blockDocumentStatefulBlock' &&
+      (ownership ?? 'owned') === 'owned'
+    ) {
+      const key = JSON.stringify([blockType, blockInstanceId || id]);
+      instance = !blockInstanceId || owned.has(key);
+      owned.add(key);
+    }
+    if (
+      (missingId || instance) &&
       ranges.some(({from, to}) => from <= pos && pos < to)
     ) {
-      positions.push(pos);
+      positions.push({pos, id: missingId, instance});
     }
   });
   return positions;
@@ -46,7 +59,7 @@ function sameContent(
   expected: Slice,
   doc: Node,
   {from, to}: Range,
-  backfills: ReadonlySet<number>,
+  backfills: ReadonlyMap<number, Backfill>,
 ): boolean {
   const actual = doc.slice(from, to);
   if (expected.eq(actual)) return true;
@@ -63,9 +76,15 @@ function sameContent(
     const before = expected.content.child(i);
     const after = actual.content.child(i);
     if (!before.eq(after)) {
-      if (!backfills.has(pos) || !('id' in before.attrs)) return false;
+      const backfill = backfills.get(pos);
+      if (!backfill) return false;
+      const attrs = {...before.attrs};
+      if (backfill.id) attrs.id = after.attrs.id;
+      // Normalization gives an owned copy its block ID as the new instance.
+      // An arbitrary instance change must still invalidate the undo.
+      if (backfill.instance) attrs.blockInstanceId = attrs.id;
       const normalized = before.type.create(
-        {...before.attrs, id: after.attrs.id},
+        attrs,
         before.content,
         before.marks,
       );
@@ -92,7 +111,7 @@ class GuardedStep extends Step {
     private readonly step: Step,
     /** The content to find, or `null` if each range is within a text block. */
     private readonly expected: Slice[] | null,
-    private readonly backfills: number[] = [],
+    private readonly backfills: Backfill[] = [],
   ) {
     super();
   }
@@ -120,7 +139,9 @@ class GuardedStep extends Step {
     const {expected} = this;
     const ranges = stepRanges(this.step, doc);
     if (!expected) return ranges.every((range) => isInTextBlock(doc, range));
-    const backfills = new Set(this.backfills);
+    const backfills = new Map(
+      this.backfills.map((entry) => [entry.pos, entry]),
+    );
     return (
       ranges.length === expected.length &&
       ranges.every(
@@ -156,9 +177,9 @@ class GuardedStep extends Step {
   map(mapping: Mappable) {
     const mapped = this.step.map(mapping);
     if (!mapped) return null;
-    const backfills = this.backfills.flatMap((pos) => {
-      const result = mapping.mapResult(pos, 1);
-      return result.deleted ? [] : [result.pos];
+    const backfills = this.backfills.flatMap((entry) => {
+      const result = mapping.mapResult(entry.pos, 1);
+      return result.deleted ? [] : [{...entry, pos: result.pos}];
     });
     return new GuardedStep(mapped, this.expected, backfills);
   }
