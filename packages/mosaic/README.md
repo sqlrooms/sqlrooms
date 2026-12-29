@@ -91,24 +91,29 @@ unless `preagg.schema` is specified.
 These tables persist in the database, across sessions when it is a file or
 OPFS, and are not refreshed when source data changes: Mosaic names each table
 after a hash of its query and reuses a table that already exists. To clear
-them, call `dropSchema()` on the pre-aggregator:
+them, call `dropSchema()` on the pre-aggregator. Mosaic also caches query
+results by SQL text, so clear that cache too; otherwise a repeated query can
+return the result from before the data changed:
 
 ```tsx
 const {connection} = roomStore.getState().mosaic;
 if (connection.status === 'ready') {
   await connection.coordinator.preaggregator.dropSchema();
+  connection.coordinator.manager.cache()?.clear();
 }
 ```
 
 `dropSchema()` removes everything in the configured schema, so use that schema
-only for this cache. It quotes the configured value as a single name, so it does
-nothing for a schema in an attached database such as `cache.mosaic`.
+only for this cache. It quotes the configured value as a single name. For
+`cache.mosaic` it therefore leaves the schema in the attached database alone and
+drops a schema named `cache.mosaic` in the current database, if there is one.
+Use SQL for a schema in an attached database.
 
 You can also drop the schema in SQL, for example
 `DROP SCHEMA IF EXISTS __sqlrooms_mosaic CASCADE` or
 `DROP SCHEMA IF EXISTS cache.mosaic CASCADE`. If Mosaic is running, call
 `preaggregator.clear()` afterwards; otherwise it keeps querying the tables it
-remembers creating.
+remembers creating. Clear the query-result cache as above as well.
 
 If the DuckDB database is a user project file, point pre-aggregates at an
 attached cache database or disable them:
