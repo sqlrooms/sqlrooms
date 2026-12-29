@@ -49,7 +49,10 @@ const p = (id: string, text: string): BlockDocumentNode => ({
   content: [{type: 'text', text}],
 });
 
-async function renderEditor(content: BlockDocumentNode[]) {
+async function renderEditorWith(
+  content: BlockDocumentNode[],
+  passSyncSourceId: boolean,
+) {
   let editor!: Editor;
   let value: BlockDocumentContent = {type: 'doc', content};
   let sourceId: string | undefined;
@@ -64,7 +67,7 @@ async function renderEditor(content: BlockDocumentNode[]) {
         <BlockDocumentEditorRoot
           documentId="document"
           value={value}
-          syncSourceId={sourceId}
+          syncSourceId={passSyncSourceId ? sourceId : undefined}
           generateBlockId={generateBlockId}
           onChange={(next, metadata) => {
             value = next;
@@ -107,7 +110,13 @@ async function renderEditor(content: BlockDocumentNode[]) {
   };
 }
 
-describe('BlockDocumentEditorRoot undo', () => {
+describe.each([
+  ['with syncSourceId', true],
+  ['without syncSourceId', false],
+])('BlockDocumentEditorRoot undo %s', (_name, passSyncSourceId) => {
+  const renderEditor = (content: BlockDocumentNode[]) =>
+    renderEditorWith(content, passSyncSourceId);
+
   it('keeps an external change to another block', async () => {
     const view = await renderEditor([p('a', 'A'), p('b', 'B')]);
     await view.edit((editor) => {

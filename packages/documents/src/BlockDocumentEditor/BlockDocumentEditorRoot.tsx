@@ -296,11 +296,15 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
     const {title: editorTitle, body: editorBodyContent} =
       splitEditorContent(editorContent);
     const titleChanged = editorTitle !== title;
-    const isOwnStoreEcho =
-      syncSourceId === editorSourceIdRef.current &&
+    const isLastEmittedContent =
       lastEmittedContentKeyRef.current === normalizedValueKey;
+    const isOwnStoreEcho =
+      syncSourceId === editorSourceIdRef.current && isLastEmittedContent;
+    // Matching content is enough here, because it includes the IDs this editor
+    // just generated. `syncSourceId` is optional, and undo must work without it.
     const shouldBackfillEditorIds =
-      isOwnStoreEcho && hasUnnormalizedBlockDocumentIds(editorBodyContent);
+      isLastEmittedContent &&
+      hasUnnormalizedBlockDocumentIds(editorBodyContent);
 
     if (isOwnStoreEcho && !shouldBackfillEditorIds && !titleChanged) {
       return;
