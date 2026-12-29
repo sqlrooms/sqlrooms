@@ -96,11 +96,16 @@ unchanged.
 | --------------------------------------------------------------------- | ----------------------------------------------------- |
 | `@sqlrooms/crdt`, including `@sqlrooms/crdt/documents`                | Stay on 0.29, or own the Loro integration in your app |
 | `@sqlrooms/documents/crdt` and `createDocumentsCrdtMirror()`          | As above                                              |
-| `@sqlrooms/canvas/crdt` and `createCanvasCrdtMirror()`                | Remove the import; canvas state persists locally      |
+| `@sqlrooms/canvas/crdt` and `createCanvasCrdtMirror()`                | Remove the import and persist the canvas locally      |
 | `sqlrooms --experimental-sync` and `--sync`                           | Remove the flag; it now exits with an error           |
 | `sync_enabled`, `allow_client_snapshots` and `sync_storage` in Python | Remove the argument                                   |
 | `crdt-join` and `crdt-snapshot` WebSocket messages                    | None; the server replies with an error                |
 | The `sync` and `canvas-sync` examples                                 | See `canvas` and `query-websocket`                    |
+
+If a CRDT mirror was your app's only storage, edits are lost on reload once you
+remove it. Add each slice it covered to `sliceConfigSchemas` in
+`persistSliceConfigs()`, for example `canvas: CanvasSliceConfig` or
+`markdownDocuments: MarkdownDocumentsSliceConfig`.
 
 `@sqlrooms/crdt` also turned off Immer's auto-freeze for the whole page. Without
 it, state produced by Immer is frozen again, so code that mutates store state
@@ -163,11 +168,15 @@ Stop SQLRooms, back up your files, and export the snapshots at any time:
    body), `blockDocuments` (Tiptap JSON) and `artifacts` (titles).
 
 Each browser also kept its own copy in IndexedDB. To export it, open the same
-address and port you used before, then run this in the browser console:
+address and port you used before, then run this in the browser console. If your app
+passed `dbName` or `storeName` to `createIndexedDbDocStorage()`, change the first
+two lines to match:
 
 ```js
+const dbName = 'sqlrooms-crdt';
+const storeName = 'docs';
 const databases = await indexedDB.databases();
-if (!databases.some(({name}) => name === 'sqlrooms-crdt')) {
+if (!databases.some(({name}) => name === dbName)) {
   throw new Error('No sync snapshots in this browser');
 }
 const done = (request) =>
@@ -175,8 +184,8 @@ const done = (request) =>
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
-const db = await done(indexedDB.open('sqlrooms-crdt'));
-const store = db.transaction('docs').objectStore('docs');
+const db = await done(indexedDB.open(dbName));
+const store = db.transaction(storeName).objectStore(storeName);
 const [keys, values] = await Promise.all([
   done(store.getAllKeys()),
   done(store.getAll()),
