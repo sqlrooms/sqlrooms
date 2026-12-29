@@ -132,9 +132,9 @@ models = ["gpt-6-luna", "gpt-5.2"]
 
 [[ai.providers]]
 id = "anthropic"
-base_url = "https://api.anthropic.com"
+base_url = "https://api.anthropic.com/v1"
 api_key_env = "ANTHROPIC_API_KEY"
-models = ["claude-4-sonnet"]
+models = ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5"]
 
 [[ai.custom_models]]
 model_name = "local-qwen"

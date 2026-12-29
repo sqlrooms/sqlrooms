@@ -18,11 +18,17 @@ export function createDefaultAiSettingsConfig(
         ],
       },
       anthropic: {
-        baseUrl: 'https://api.anthropic.com',
+        baseUrl: 'https://api.anthropic.com/v1',
         apiKey: '',
         models: [
           {
-            modelName: 'claude-4-sonnet',
+            modelName: 'claude-sonnet-5-6',
+          },
+          {
+            modelName: 'claude-opus-5-6',
+          },
+          {
+            modelName: 'claude-haiku-5-5',
           },
         ],
       },

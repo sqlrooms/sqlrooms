@@ -36,6 +36,7 @@ export const {roomStore, useRoomStore} = createRoomStore<State>(
 
       // Ai slice with server-side endpoint
       ...createAiSlice({
+        defaultModel: 'gpt-5.2',
         // Point to the Next.js API route
         chatEndPoint: '/api/chat',
         remoteClientToolNames: ['weather'],

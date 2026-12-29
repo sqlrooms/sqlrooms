@@ -30,6 +30,8 @@ models keep their own native tool-output handling.
 
 Without a `defaultModel`, sessions use OpenAI's `gpt-6-luna` (`DEFAULT_OPENAI_MODEL`). OpenAI accepts function tools for this model, GPT-5.5, and GPT-5.6 on Chat Completions only with reasoning turned off, so the transport sends `reasoning_effort: 'none'` with tool requests to them on `api.openai.com`. A `reasoningEffort` returned by `getProviderOptions` takes precedence. Newer OpenAI models that reject `none`, such as `gpt-6.2-sol`, need the Responses API to call tools: supply them through `getCustomModel`.
 
+Claude models work through Anthropic's OpenAI-compatible endpoint (`https://api.anthropic.com/v1`). It has no prompt caching and does not return thinking; to get those, supply a native Anthropic model through `getCustomModel`.
+
 Build models for nested agents with the same helper, so they get the same handling:
 
 ```ts

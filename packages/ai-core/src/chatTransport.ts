@@ -220,7 +220,7 @@ export type ChatTransportConfig = {
   /**
    * Optional: supply a pre-configured custom model.
    * e.g. import {anthropic} from "@ai-sdk/anthropic";
-   * getCustomModel: () => anthropic('claude-sonnet-4-5')
+   * getCustomModel: () => anthropic('claude-sonnet-5-6')
    * If provided, this model will be used instead of the default OpenAI-compatible client.
    */
   getCustomModel?: () => LanguageModel | undefined;

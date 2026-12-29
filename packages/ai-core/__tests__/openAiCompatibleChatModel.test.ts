@@ -18,11 +18,13 @@ const tools = {echo: tool({inputSchema: z.object({text: z.string()})})};
 describe('createOpenAiCompatibleChatModel', () => {
   const originalFetch = globalThis.fetch;
   let url: string;
+  let headers: Headers;
   let body: Record<string, unknown>;
 
   beforeEach(() => {
     globalThis.fetch = jest.fn(async (input: unknown, init?: RequestInit) => {
       url = String(input);
+      headers = new Headers(init?.headers);
       body = JSON.parse(String(init?.body));
       return new Response(
         JSON.stringify({
@@ -33,7 +35,22 @@ describe('createOpenAiCompatibleChatModel', () => {
           choices: [
             {
               index: 0,
-              message: {role: 'assistant', content: 'ok'},
+              message: {
+                role: 'assistant',
+                content: 'ok',
+                // The AI SDK checks that a forced tool call was made.
+                ...(body.tools
+                  ? {
+                      tool_calls: [
+                        {
+                          id: 'call-1',
+                          type: 'function',
+                          function: {name: 'echo', arguments: '{"text":"hi"}'},
+                        },
+                      ],
+                    }
+                  : {}),
+              },
               finish_reason: 'stop',
             },
           ],
@@ -53,9 +70,10 @@ describe('createOpenAiCompatibleChatModel', () => {
       baseUrl?: string;
       withTools?: boolean;
       reasoningEffort?: string;
+      toolChoice?: 'required' | {type: 'tool'; toolName: 'echo'};
     } = {},
   ) {
-    const {baseUrl, withTools = true, reasoningEffort} = options;
+    const {baseUrl, withTools = true, reasoningEffort, toolChoice} = options;
     await generateText({
       model: createOpenAiCompatibleChatModel({
         provider: 'openai',
@@ -65,7 +83,7 @@ describe('createOpenAiCompatibleChatModel', () => {
       }),
       prompt: 'hi',
       maxRetries: 0,
-      ...(withTools ? {tools} : {}),
+      ...(withTools ? {tools, toolChoice} : {}),
       ...(reasoningEffort
         ? {providerOptions: {openai: {reasoningEffort}}}
         : {}),
@@ -107,9 +125,41 @@ describe('createOpenAiCompatibleChatModel', () => {
     ).toBe('low');
   });
 
+  test.each([
+    'https://api.anthropic.com',
+    'https://api.anthropic.com/',
+    'https://api.anthropic.com/v1',
+  ])('calls Anthropic from the browser with base URL %s', async (baseUrl) => {
+    await send('claude-sonnet-5-6', {baseUrl});
+    expect(url).toBe('https://api.anthropic.com/v1/chat/completions');
+    expect(headers.get('anthropic-dangerous-direct-browser-access')).toBe(
+      'true',
+    );
+  });
+
+  test.each([
+    'required' as const,
+    {type: 'tool' as const, toolName: 'echo' as const},
+  ])(
+    'replaces forced tool choice %j for Anthropic only',
+    async (toolChoice) => {
+      const baseUrl = 'https://api.anthropic.com/v1';
+      expect(
+        (await send('claude-sonnet-5-6', {baseUrl, toolChoice})).tool_choice,
+      ).toBe('auto');
+      expect(
+        (await send(DEFAULT_OPENAI_MODEL, {toolChoice})).tool_choice,
+      ).not.toBe('auto');
+    },
+  );
+
   test('does not touch requests to other providers', async () => {
     expect(
-      await send(DEFAULT_OPENAI_MODEL, {baseUrl: 'https://proxy.invalid/v1'}),
+      await send(DEFAULT_OPENAI_MODEL, {baseUrl: 'https://proxy.invalid'}),
     ).not.toHaveProperty('reasoning_effort');
+    expect(url).toBe('https://proxy.invalid/chat/completions');
+    expect(headers.has('anthropic-dangerous-direct-browser-access')).toBe(
+      false,
+    );
   });
 });

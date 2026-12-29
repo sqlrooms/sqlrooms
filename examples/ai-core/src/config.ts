@@ -19,7 +19,7 @@ export const LLM_MODELS = [
   },
   {
     name: 'anthropic',
-    models: ['claude-3-5-sonnet', 'claude-3-5-haiku'],
+    models: ['claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5'],
   },
   {
     name: 'google',

@@ -19,12 +19,25 @@ export const DEFAULT_OPENAI_MODEL = 'gpt-6-luna';
 const TOOLS_REQUIRE_NO_REASONING =
   /^gpt-(5\.5|5\.6(-(sol|terra|luna))?|6-luna)(-\d{4}-\d{2}-\d{2})?$/;
 
-function isOpenAiApi(baseUrl: string) {
+const ANTHROPIC_HOST = 'api.anthropic.com';
+
+function parseUrl(url: string) {
   try {
-    return new URL(baseUrl).hostname === 'api.openai.com';
+    return new URL(url);
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+/**
+ * Settings and config files saved from earlier defaults have the Anthropic URL
+ * without `/v1`, where the API answers 404.
+ */
+function normalizeBaseUrl(baseUrl: string) {
+  const url = parseUrl(baseUrl);
+  return url?.hostname === ANTHROPIC_HOST && url.pathname === '/'
+    ? `${url.origin}/v1`
+    : baseUrl;
 }
 
 function disableReasoningForTools(
@@ -40,6 +53,18 @@ function disableReasoningForTools(
     return body;
   }
   return {...body, reasoning_effort: 'none'};
+}
+
+/**
+ * Current Claude models answer 400 to a forced tool call. Tool-call repair asks
+ * for one, but it also names the tool in the prompt, so `auto` is enough.
+ */
+function avoidForcedToolChoice(
+  body: Record<string, unknown>,
+): Record<string, unknown> {
+  const isForced =
+    body.tool_choice === 'required' || typeof body.tool_choice === 'object';
+  return isForced ? {...body, tool_choice: 'auto'} : body;
 }
 
 /** Options for {@link createOpenAiCompatibleChatModel}. */
@@ -59,7 +84,9 @@ export type OpenAiCompatibleChatModelOptions = {
  * Use it for nested agents too, so they talk to the provider the same way the
  * main chat does. On OpenAI's own API it sends `reasoning_effort: 'none'` with
  * tool requests to models that otherwise reject them. A `reasoningEffort` set
- * through `providerOptions` always wins.
+ * through `providerOptions` always wins. On Anthropic's API it sends the header
+ * that allows calls from a browser, adds `/v1` to a bare base URL, and
+ * replaces a forced tool choice, which current Claude models reject, with `auto`.
  */
 export function createOpenAiCompatibleChatModel({
   provider,
@@ -68,15 +95,25 @@ export function createOpenAiCompatibleChatModel({
   baseUrl,
   headers,
 }: OpenAiCompatibleChatModelOptions): Exclude<LanguageModel, string> {
-  const baseURL = baseUrl ?? DEFAULT_OPENAI_BASE_URL;
+  const baseURL = normalizeBaseUrl(baseUrl ?? DEFAULT_OPENAI_BASE_URL);
+  const host = parseUrl(baseURL)?.hostname;
   return createOpenAICompatible({
     apiKey,
     name: provider,
     baseURL,
     headers,
     includeUsage: true,
-    ...(isOpenAiApi(baseURL)
+    ...(host === 'api.openai.com'
       ? {transformRequestBody: disableReasoningForTools}
+      : {}),
+    ...(host === ANTHROPIC_HOST
+      ? {
+          headers: {
+            'anthropic-dangerous-direct-browser-access': 'true',
+            ...headers,
+          },
+          transformRequestBody: avoidForcedToolChoice,
+        }
       : {}),
   }).chatModel(modelId);
 }

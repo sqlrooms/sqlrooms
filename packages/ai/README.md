@@ -486,6 +486,30 @@ accounted). It never recurses, never triggers tool side effects, caps repairs
 per tool (`maxRepairsPerTool`, default `2`), and never logs user data. See the
 [`@sqlrooms/ai-core` README](../ai-core/README.md#tool-call-repair) for details.
 
+## Models for nested agents
+
+Sessions without a model use `DEFAULT_OPENAI_MODEL`. To give a nested agent a
+model, use `createOpenAiCompatibleChatModel`, which handles the differences
+between the OpenAI and Anthropic APIs the same way the main chat does:
+
+```ts
+import {
+  createOpenAiCompatibleChatModel,
+  DEFAULT_OPENAI_MODEL,
+} from '@sqlrooms/ai';
+
+const session = state.ai.getCurrentSession();
+const model = createOpenAiCompatibleChatModel({
+  provider: session?.modelProvider || 'openai',
+  modelId: session?.model || DEFAULT_OPENAI_MODEL,
+  apiKey: state.ai.getApiKeyFromSettings(),
+  baseUrl: state.ai.getBaseUrlFromSettings(),
+});
+```
+
+See the [`@sqlrooms/ai-core` README](../ai-core/README.md#store-setup-core-mode)
+for the details.
+
 ## Use remote endpoint mode
 
 If you want server-side model calls, set `chatEndPoint` and optional `chatHeaders`:
