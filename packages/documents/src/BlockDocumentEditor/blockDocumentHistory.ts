@@ -1,6 +1,6 @@
 import {UndoRedo} from '@tiptap/extensions';
 import {history, isHistoryTransaction} from '@tiptap/pm/history';
-import {Fragment, type Node, Slice} from '@tiptap/pm/model';
+import type {Node, Slice} from '@tiptap/pm/model';
 import {Plugin, type Transaction} from '@tiptap/pm/state';
 import {type Mappable, Step, StepResult} from '@tiptap/pm/transform';
 
@@ -24,25 +24,56 @@ function stepRanges(step: Step, doc: Node): Range[] {
   return [{from: 0, to: doc.content.size}];
 }
 
-// IDs are assigned to new blocks after the edit that created them, so a
-// changed ID does not mean that the content changed.
-function withoutBlockIds(fragment: Fragment): Fragment {
-  const nodes: Node[] = [];
-  fragment.forEach((node) => {
-    if (node.isText) {
-      nodes.push(node);
-      return;
+// Only a missing or duplicate top-level ID can be backfilled. Record the
+// opening token so that replacing the block also revokes this exception.
+function backfillPositions(doc: Node, ranges: Range[]): number[] {
+  const seen = new Set<string>();
+  const positions: number[] = [];
+  doc.forEach((node, pos) => {
+    const id = node.attrs.id;
+    if (id && !seen.has(id)) seen.add(id);
+    else if (
+      'id' in node.attrs &&
+      ranges.some(({from, to}) => from <= pos && pos < to)
+    ) {
+      positions.push(pos);
     }
-    const attrs = 'id' in node.attrs ? {...node.attrs, id: null} : node.attrs;
-    const content = withoutBlockIds(node.content);
-    nodes.push(node.type.create(attrs, content, node.marks));
   });
-  return Fragment.fromArray(nodes);
+  return positions;
 }
 
-function contentIn(doc: Node, {from, to}: Range): Slice {
-  const {content, openStart, openEnd} = doc.slice(from, to);
-  return new Slice(withoutBlockIds(content), openStart, openEnd);
+function sameContent(
+  expected: Slice,
+  doc: Node,
+  {from, to}: Range,
+  backfills: ReadonlySet<number>,
+): boolean {
+  const actual = doc.slice(from, to);
+  if (expected.eq(actual)) return true;
+  if (
+    !backfills.size ||
+    expected.openStart !== actual.openStart ||
+    expected.openEnd !== actual.openEnd ||
+    expected.content.childCount !== actual.content.childCount
+  ) {
+    return false;
+  }
+  let pos = from - actual.openStart;
+  for (let i = 0; i < expected.content.childCount; i++) {
+    const before = expected.content.child(i);
+    const after = actual.content.child(i);
+    if (!before.eq(after)) {
+      if (!backfills.has(pos) || !('id' in before.attrs)) return false;
+      const normalized = before.type.create(
+        {...before.attrs, id: after.attrs.id},
+        before.content,
+        before.marks,
+      );
+      if (!normalized.eq(after)) return false;
+    }
+    pos += after.nodeSize;
+  }
+  return true;
 }
 
 function isInTextBlock(doc: Node, {from, to}: Range): boolean {
@@ -61,6 +92,7 @@ class GuardedStep extends Step {
     private readonly step: Step,
     /** The content to find, or `null` if each range is within a text block. */
     private readonly expected: Slice[] | null,
+    private readonly backfills: number[] = [],
   ) {
     super();
   }
@@ -74,11 +106,13 @@ class GuardedStep extends Step {
     // External changes replace whole blocks, which already drops the steps
     // inside them. These steps only have to stay within one block, in case it
     // was split since. Not comparing content lets ProseMirror merge typing.
+    if (ranges.every((range) => isInTextBlock(after, range))) {
+      return new GuardedStep(inverted, null);
+    }
     return new GuardedStep(
       inverted,
-      ranges.every((range) => isInTextBlock(after, range))
-        ? null
-        : ranges.map((range) => contentIn(after, range)),
+      ranges.map(({from, to}) => after.slice(from, to)),
+      backfillPositions(after, ranges),
     );
   }
 
@@ -86,12 +120,13 @@ class GuardedStep extends Step {
     const {expected} = this;
     const ranges = stepRanges(this.step, doc);
     if (!expected) return ranges.every((range) => isInTextBlock(doc, range));
+    const backfills = new Set(this.backfills);
     return (
       ranges.length === expected.length &&
       ranges.every(
         (range, i) =>
           range.to <= doc.content.size &&
-          contentIn(doc, range).eq(expected[i]!),
+          sameContent(expected[i]!, doc, range, backfills),
       )
     );
   }
@@ -120,7 +155,12 @@ class GuardedStep extends Step {
 
   map(mapping: Mappable) {
     const mapped = this.step.map(mapping);
-    return mapped && new GuardedStep(mapped, this.expected);
+    if (!mapped) return null;
+    const backfills = this.backfills.flatMap((pos) => {
+      const result = mapping.mapResult(pos, 1);
+      return result.deleted ? [] : [result.pos];
+    });
+    return new GuardedStep(mapped, this.expected, backfills);
   }
 
   toJSON() {

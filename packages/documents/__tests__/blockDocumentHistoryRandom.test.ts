@@ -24,7 +24,7 @@ const chart = (blockId: string, config: string) =>
 const doc = (blocks: readonly Node[]) => schema.node('doc', null, blocks);
 
 /** A person's edits interleaved with an agent's, in a repeatable order. */
-function createSession(run: number) {
+function createSession(run: number, includeCopies = false) {
   let seed = run * 7919 + 1;
   const random = (n: number) => ((seed = (seed * 48271) % 2147483647) >> 3) % n;
   let nextId = 0;
@@ -97,10 +97,18 @@ function createSession(run: number) {
   function agentEdits() {
     const blocks = [...state.doc.children];
     const index = random(blocks.length);
-    const kind = random(4);
+    const kind = random(includeCopies ? 5 : 4);
     if (kind === 3) {
       const [moved] = blocks.splice(index, 1);
       blocks.splice(random(blocks.length + 1), 0, moved!);
+    } else if (kind === 4) {
+      // A new block can have exactly the same content as its predecessor.
+      const old = blocks[index]!;
+      const blockId = `x${nextId++}`;
+      const block = old.type.create({...old.attrs, id: blockId}, old.content);
+      blocks[index] = block;
+      agentBlocks.delete(old.attrs.id);
+      agentBlocks.set(blockId, block);
     } else {
       // Insert a block, or rewrite an existing one.
       const blockId = kind === 2 ? blocks[index]!.attrs.id : `x${nextId}`;
@@ -131,22 +139,25 @@ function createSession(run: number) {
 }
 
 describe('blockDocumentHistory with random edits', () => {
-  it('never changes or removes blocks that an agent wrote', () => {
-    for (let run = 1; run <= 2000; run++) {
-      const session = createSession(run);
-      for (let i = 0; i < 8; i++) {
-        if (session.random(2)) session.personEdits();
-        else session.agentEdits();
-      }
-      for (const step of [session.undo, session.redo, session.undo]) {
-        while (step()) {
-          session.doc().check();
-          const lost = session.lostAgentBlocks().map(String);
-          expect({run, log: session.log, lost}).toMatchObject({lost: []});
+  it.each([false, true])(
+    'never changes or removes blocks that an agent wrote (include identical copies: %s)',
+    (includeCopies) => {
+      for (let run = 1; run <= 2000; run++) {
+        const session = createSession(run, includeCopies);
+        for (let i = 0; i < 8; i++) {
+          if (session.random(2)) session.personEdits();
+          else session.agentEdits();
+        }
+        for (const step of [session.undo, session.redo, session.undo]) {
+          while (step()) {
+            session.doc().check();
+            const lost = session.lostAgentBlocks().map(String);
+            expect({run, log: session.log, lost}).toMatchObject({lost: []});
+          }
         }
       }
-    }
-  });
+    },
+  );
 
   it('undoes and redoes everything when nothing changed externally', () => {
     for (let run = 1; run <= 500; run++) {

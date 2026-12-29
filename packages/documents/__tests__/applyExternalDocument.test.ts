@@ -151,6 +151,66 @@ describe('applyExternalDocument', () => {
     expect(editor.doc().toJSON()).toEqual(replacement.toJSON());
   });
 
+  it('keeps an identical replacement chart when undoing a node view edit', () => {
+    const editor = createEditor(doc(chart('a', 'old'), p('c', 'C')));
+    editor.edit((tr) =>
+      tr.setNodeMarkup(0, undefined, {id: 'a', config: 'new'}),
+    );
+    const replacement = doc(chart('x', 'new'), p('c', 'C'));
+    editor.external(replacement);
+    editor.undo();
+    expect(editor.doc().eq(replacement)).toBe(true);
+    expect(editor.redo()).toBe(false);
+  });
+
+  it.each(['C', ''])(
+    'preserves a replacement with identical text "%s" inside a paste',
+    (text) => {
+      const editor = createEditor(doc(p('a', 'A')));
+      editor.edit((tr) =>
+        tr.insert(3, [p('b', 'B'), p('c', text), p('d', 'D')]),
+      );
+      const replacement = doc(
+        p('a', 'A'),
+        p('b', 'B'),
+        p('x', text),
+        p('d', 'D'),
+      );
+      editor.external(replacement);
+      editor.undo();
+      expect(editor.doc().eq(replacement)).toBe(true);
+      expect(editor.redo()).toBe(false);
+    },
+  );
+
+  it.each([null, 'b'])(
+    'protects a replacement after a pasted ID %s was normalized',
+    (id) => {
+      const editor = createEditor(doc(p('a', 'A')));
+      editor.edit((tr) => tr.insert(3, [p('b', 'B'), p(id, 'C'), p('d', 'D')]));
+      editor.external(doc(p('a', 'A'), p('b', 'B'), p('c', 'C'), p('d', 'D')));
+      const replacement = doc(
+        p('a', 'A'),
+        p('b', 'B'),
+        p('x', 'C'),
+        p('d', 'D'),
+      );
+      editor.external(replacement);
+      editor.undo();
+      expect(editor.doc().eq(replacement)).toBe(true);
+    },
+  );
+
+  it('protects a replacement after the split ID has been assigned', () => {
+    const editor = createEditor(doc(p('a', 'AB')));
+    editor.edit((tr) => tr.split(2));
+    editor.external(doc(p('a', 'A'), p('b', 'B')));
+    const replacement = doc(p('a', 'A'), p('x', 'B'));
+    editor.external(replacement);
+    editor.undo();
+    expect(editor.doc().eq(replacement)).toBe(true);
+  });
+
   it('drops undo for a moved block and keeps it for the others', () => {
     const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
     editor.type('b', 'first ');
