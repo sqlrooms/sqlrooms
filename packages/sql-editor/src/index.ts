@@ -88,9 +88,8 @@ export type {QueryResultLimitSelectProps} from './components/QueryResultLimitSel
 export {SqlQueryPreview} from './components/SqlQueryPreview';
 export type {SqlQueryPreviewProps} from './components/SqlQueryPreview';
 
-// Re-export from @sqlrooms/sql-editor-config
 // Values also export their corresponding types automatically (Zod pattern)
 export {
   SqlEditorSliceConfig,
   createDefaultSqlEditorConfig,
-} from '@sqlrooms/sql-editor-config';
+} from './SqlEditorSliceConfig';

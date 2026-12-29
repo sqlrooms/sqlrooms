@@ -57,7 +57,7 @@ const rawSettings = {
     openai: {
       baseUrl: 'https://api.openai.com/v1',
       apiKey: '',
-      models: [{modelName: 'gpt-4.1'}],
+      models: [{modelName: 'gpt-6-luna'}],
     },
   },
   customModels: [],

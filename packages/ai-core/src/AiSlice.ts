@@ -81,7 +81,10 @@ import {
   type ForkSessionFromMessageArgs,
 } from './chatSessionForking';
 
-import {createOpenAICompatible} from '@ai-sdk/openai-compatible';
+import {
+  createOpenAiCompatibleChatModel,
+  DEFAULT_OPENAI_MODEL,
+} from './openAiCompatibleChatModel';
 import {z} from 'zod';
 import {
   createRunTimeoutError,
@@ -529,7 +532,7 @@ export function createAiSlice<TTools extends ToolSet = ToolSet>(
     timeouts = {},
     getInstructions,
     defaultProvider = 'openai',
-    defaultModel = 'gpt-4.1',
+    defaultModel = DEFAULT_OPENAI_MODEL,
     getAvailableModels,
     getCustomModel,
     getProviderOptions,
@@ -1909,12 +1912,12 @@ export function createAiSlice<TTools extends ToolSet = ToolSet>(
 
           const model =
             customModel ??
-            createOpenAICompatible({
+            createOpenAiCompatibleChatModel({
+              provider,
+              modelId,
               apiKey: state.ai.getApiKeyFromSettings(provider, modelId),
-              name: provider,
-              baseURL,
-              includeUsage: true,
-            }).chatModel(modelId);
+              baseUrl: baseURL,
+            });
 
           // Diagnostics follow the model actually invoked, which is not the
           // selection when a custom model wins. A string is a model id the AI

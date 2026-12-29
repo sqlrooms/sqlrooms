@@ -1,7 +1,7 @@
 import {FC} from 'react';
 import {LayoutPath} from '../../types';
 import {LayoutNodeProvider} from '../../LayoutNodeContext';
-import {getLayoutNodeId, LayoutSplitNode} from '@sqlrooms/layout-config';
+import {getLayoutNodeId, LayoutSplitNode} from '@sqlrooms/room-config';
 import {SplitLayoutPanel} from './SplitLayoutPanel';
 import {SplitLayoutPanelGroup} from './SplitLayoutPanelGroup';
 import {SplitLayoutPanelContent} from './SplitLayoutPanelContent';

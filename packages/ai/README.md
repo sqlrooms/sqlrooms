@@ -23,7 +23,11 @@ counts, and instructions to call
 default so apps can expose the same table discovery workflow. These tools
 search the current database `main` schema by default, and accept broader
 `schema`, `database`, and pattern filters for other visible schemas or attached
-databases.
+databases. The table context in the default instructions, `list_tables` and
+`read_table_schema` hide the same names as the data source panel: any
+database, schema or table starting with `__sqlrooms` (including app schemas
+named `__sqlrooms_app_*`) and DuckDB's `temp` database. See `isHiddenCatalogName`
+in `@sqlrooms/duckdb`.
 
 `createDefaultAiTools` also registers command-layer tools when the room store
 has a command registry:
@@ -481,6 +485,40 @@ inherits the run's configuration, is cancelled with it, and its tokens are
 accounted). It never recurses, never triggers tool side effects, caps repairs
 per tool (`maxRepairsPerTool`, default `2`), and never logs user data. See the
 [`@sqlrooms/ai-core` README](../ai-core/README.md#tool-call-repair) for details.
+
+## Models for nested agents
+
+Sessions without a model use `DEFAULT_OPENAI_MODEL`. To give a nested agent a
+model, use `createOpenAiCompatibleChatModel`, which handles the differences
+between the OpenAI and Anthropic APIs the same way the main chat does:
+
+```ts
+import {
+  createOpenAiCompatibleChatModel,
+  type AiToolExecutionContext,
+} from '@sqlrooms/ai';
+
+// Inside the tool's `execute: async (input, options) => {...}`.
+// `sessionId` is the chat that called the tool. The user may have
+// switched to another chat since, so don't use `getCurrentSession()`.
+const {sessionId} = options as AiToolExecutionContext;
+const {ai} = store.getState();
+const session = ai.config.sessions.find(({id}) => id === sessionId);
+const selected = ai.getSelectedModel();
+const provider = session?.modelProvider || selected.modelProvider;
+const modelId = session?.model || selected.model;
+
+const model = createOpenAiCompatibleChatModel({
+  provider,
+  modelId,
+  // Pass the same pair, so the key and URL match the model.
+  apiKey: ai.getApiKeyFromSettings(provider, modelId),
+  baseUrl: ai.getBaseUrlFromSettings(provider, modelId),
+});
+```
+
+See the [`@sqlrooms/ai-core` README](../ai-core/README.md#store-setup-core-mode)
+for the details.
 
 ## Use remote endpoint mode
 

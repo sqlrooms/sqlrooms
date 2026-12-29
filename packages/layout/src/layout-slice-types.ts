@@ -3,8 +3,8 @@ import type {
   LayoutNode,
   LayoutSplitNode,
   LayoutTabsNode,
-} from '@sqlrooms/layout-config';
-import {LayoutConfig} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
+import {LayoutConfig} from '@sqlrooms/room-config';
 import type {PanelDefinition, Panels} from './types';
 
 // ---------------------------------------------------------------------------

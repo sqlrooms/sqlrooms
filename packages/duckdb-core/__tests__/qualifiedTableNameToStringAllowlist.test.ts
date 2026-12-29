@@ -17,7 +17,7 @@ function findRepoRoot(start: string): string {
 }
 
 const repoRoot = findRepoRoot(process.cwd());
-const sourceRoots = ['packages', 'apps', 'examples'];
+const sourceRoots = ['packages', 'experimental', 'apps', 'examples'];
 const scannedExtensions = new Set(['.ts', '.tsx']);
 const approvedFiles = new Set(['packages/duckdb-core/src/duckdb-utils.ts']);
 

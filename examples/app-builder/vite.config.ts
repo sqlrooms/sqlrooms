@@ -11,7 +11,7 @@ export default defineConfig({
     alias: {
       'node:zlib': fileURLToPath(
         new URL(
-          '../../packages/webcontainer/src/shims/node-zlib.ts',
+          '../../experimental/webcontainer/src/shims/node-zlib.ts',
           import.meta.url,
         ),
       ),

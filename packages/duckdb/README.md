@@ -144,6 +144,33 @@ the last write.
 
 ### Table visibility and catalog inspection
 
+By default, any database, schema or table whose name starts with `__sqlrooms`
+(ignoring case), and DuckDB's `temp` database, is hidden from `db.tables`, the
+data source panel (`db.schemaTrees`) and the agent table tools (`list_tables` in
+`@sqlrooms/ai` and `@sqlrooms/mcp`). Hidden tables stay queryable by SQL.
+
+To keep an app's own helper tables out of these lists, put them in a schema named
+with `HIDDEN_APP_SCHEMA_PREFIX` (`__sqlrooms_app_`), for example
+`__sqlrooms_app_myapp`. The `_app_` part keeps app schemas apart from the ones
+SQLRooms packages create, such as `__sqlrooms_external`. A hidden table is not
+dropped for you, so create it with `CREATE OR REPLACE` and clean up leftovers.
+
+```ts
+import {HIDDEN_APP_SCHEMA_PREFIX, isHiddenCatalogName} from '@sqlrooms/duckdb';
+
+const schema = `${HIDDEN_APP_SCHEMA_PREFIX}myapp`;
+await connector.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
+await connector.query(
+  `CREATE OR REPLACE TABLE ${schema}.cache AS SELECT * FROM sales`,
+);
+
+isHiddenCatalogName({schema, table: 'cache'}); // true
+```
+
+Use `isHiddenCatalogName({database, schema, table})`, or `isHiddenName(name)`
+for a single name, wherever you list tables yourself, so your surface hides the
+same names as SQLRooms.
+
 `createDuckDbSlice({loadTableSchemasFilter})` filters `db.tables` and
 `db.loadTableSchemas()`, which provide table choices for charts and explorers.
 Its callback receives `(qualifiedName, metadata)`; metadata includes `isView` and
@@ -158,6 +185,32 @@ as a second argument; database/schema callbacks do not. When omitted, the table
 filter applies to catalog table entries too. `null` disables the respective filter.
 Hiding a database, schema, or table from the catalog does not remove tables
 accepted by `loadTableSchemasFilter` from `db.tables`.
+
+A custom filter replaces the default one, which hides `__sqlrooms*` names and
+DuckDB's `temp` database. Each filter receives that default as its third
+argument, so build on it to add rules and keep the default hiding:
+
+```ts
+import {createDuckDbSlice} from '@sqlrooms/duckdb';
+
+createDuckDbSlice({
+  // Also hides these tables from `db.schemaTrees`, since no catalog filter is set.
+  loadTableSchemasFilter: (table, metadata, defaultFilter) =>
+    defaultFilter(table, metadata) && !table.table.startsWith('staging_'),
+});
+```
+
+Add `loadSchemaCatalogFilter` only to hide whole schemas or databases from the
+catalog, again building on its default:
+`(entry, metadata, defaultFilter) => defaultFilter(entry, metadata) && !(entry.type === 'schema' && entry.schema === 'scratch')`.
+Its default is what the catalog shows without it: your `loadTableSchemasFilter`
+for table entries, and the built-in default for databases and schemas. So
+tables hidden by the table filter stay hidden from the catalog too.
+With `loadTableSchemasFilter: null`, nothing is hidden by default, so the
+catalog filter's default keeps every entry, including `temp` and `__sqlrooms*`
+databases.
+With `@sqlrooms/room-shell`, pass these options as
+`createRoomShellSlice({createDbProps: {duckDb: {...}}})`.
 
 ### Monitoring WebSocket DuckDB Connections
 
@@ -644,6 +697,12 @@ function AdvancedOperations() {
     // Parse SQL to JSON (analysis tool)
     const parsed = await sqlSelectToJson('SELECT id, name FROM users');
     console.log('Parsed query:', parsed);
+
+    // Pass a signal to be able to cancel it, e.g. if the SQL changes meanwhile
+    const controller = new AbortController();
+    const parsing = sqlSelectToJson('SELECT 1', {signal: controller.signal});
+    controller.abort(); // `parsing` rejects
+    await parsing.catch(() => console.log('Cancelled'));
 
     // Safety check before destructive operations
     const exists = await checkTableExists('users');

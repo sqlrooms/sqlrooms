@@ -1,6 +1,6 @@
 import {FC} from 'react';
 import {useSplitNodeContext} from '../../LayoutNodeContext';
-import {LayoutNode} from '@sqlrooms/layout-config';
+import {LayoutNode} from '@sqlrooms/room-config';
 import {useRenderNode} from '../RenderNodeContext';
 
 type SplitLayoutPanelContentProps = {

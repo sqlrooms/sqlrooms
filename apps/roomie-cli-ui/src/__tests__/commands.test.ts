@@ -194,6 +194,20 @@ describe('Roomie authoring commands', () => {
       validate('block-document.create', {
         blocks: [
           {
+            id: 'tasks',
+            type: 'todo',
+            items: [
+              {checked: false, text: [{type: 'text', text: 'fine'}]},
+              {checked: false, text: [{type: 'futureInline'}]},
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow('Unsupported document node');
+    await expect(
+      validate('block-document.create', {
+        blocks: [
+          {
             id: 'paragraph',
             type: 'paragraph',
             text: [{type: 'futureInline', text: 'keep me'}],
@@ -293,6 +307,17 @@ describe('Roomie authoring commands', () => {
         blocks: [tableBlock('one'), tableBlock('two')],
       }),
     ).rejects.toThrow();
+  });
+
+  it('ignores an empty replacement ID when validating an update', async () => {
+    const {validate} = setup({document: [tableBlock('existing')]});
+    await expect(
+      validate('block-document.update-block', {
+        artifactId: 'document',
+        blockId: 'existing',
+        block: tableBlock(''),
+      }),
+    ).resolves.toBeDefined();
   });
 
   it('uses the owning document as well as the local block ID when replacing a block', async () => {

@@ -25,7 +25,7 @@ npm install @sqlrooms/layout
   - `removeLayoutNodeByKey`
   - `findNodeById`, `findTabsNodeForPanel`
   - `movePanel`
-- Layout config schemas/types re-exported from `@sqlrooms/layout-config`
+- Layout config schemas/types re-exported from `@sqlrooms/room-config`
 
 ## Store usage
 
@@ -53,6 +53,7 @@ export const {roomStore, useRoomStore} = createRoomStore<State>(
     ...createLayoutSlice({
       config: {
         type: 'split',
+        id: 'workspace',
         direction: 'row',
         children: [
           {type: 'panel', id: 'data', defaultSize: '30%'},

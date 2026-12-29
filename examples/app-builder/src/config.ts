@@ -15,11 +15,11 @@ export const PROVIDER_DEFAULT_BASE_URLS = {
 export const LLM_MODELS = [
   {
     name: 'openai',
-    models: ['gpt-5.2', 'gpt-5'],
+    models: ['gpt-6-luna', 'gpt-5.2'],
   },
   {
     name: 'anthropic',
-    models: ['claude-3-5-sonnet', 'claude-3-5-haiku'],
+    models: ['claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5'],
   },
   {
     name: 'google',

@@ -12,16 +12,19 @@ import {
 import type {GeometryDecoder} from './geometryDecoder';
 import {buildBinaryGeoJsonData} from './toGeoJsonBinary';
 import type {
+  GeoJsonBinaryOptions,
   PreparedGeoArrowLayerData,
   ResolvedGeometryEncoding,
 } from './types';
 import {
+  parseWKBGeometryCollection,
   parseWKBHeader,
   readWKBLineStringXY,
   readWKBMultiLineStringXY,
   readWKBPointXY,
   visitWKBMultiPolygonCoordinates,
   visitWKBPolygonCoordinates,
+  WKB_GEOMETRYCOLLECTION,
   WKB_LINESTRING,
   WKB_MULTILINESTRING,
   WKB_MULTIPOLYGON,
@@ -122,8 +125,14 @@ function parseGeometryValue(
       );
     }
 
+    const buf = toArrayBuffer(value);
+    const header = parseWKBHeader(buf);
+    if (header?.geomType === WKB_GEOMETRYCOLLECTION) {
+      return parseWKBGeometryCollection(buf);
+    }
+
     return (
-      WKBLoader.parseSync?.(toArrayBuffer(value), {
+      WKBLoader.parseSync?.(buf, {
         wkb: {shape: 'geojson-geometry'},
       }) ?? null
     );
@@ -724,8 +733,10 @@ export const wkbGeometryDecoder: GeometryDecoder = {
     table: arrow.Table,
     columnName: string,
     encoding: ResolvedGeometryEncoding,
+    options?: GeoJsonBinaryOptions,
   ) {
     return buildBinaryGeoJsonData({
+      ...options,
       table,
       geometryColumnName: columnName,
       getGeometryAt: (rowIndex) => {

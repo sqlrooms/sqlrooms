@@ -9,7 +9,7 @@ import type {
 import type {z} from 'zod';
 import type {TableSettings} from './model';
 
-/** Roomie's minimal persisted domain; no AI, provider, or CRDT slices. */
+/** Roomie's minimal persisted domain; no AI or provider slices. */
 export type RoomState = RoomShellSliceState &
   ArtifactsSliceState &
   BlockDocumentsSliceState &

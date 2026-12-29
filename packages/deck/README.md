@@ -766,6 +766,14 @@ It then produces canonical deck-facing geometry outputs for:
 - GeoArrow-native layers such as `GeoArrowScatterplotLayer`
 - GeoJSON-binary fallback layers such as `GeoJsonLayer`
 
+GeoJSON-binary positions are Float32 by default, which can only represent
+longitudes in steps of up to 1.7 m. To keep closer vertices distinct at high
+zoom, ask for Float64 positions:
+
+```ts
+prepared.getGeoJsonBinaryData(undefined, {positionPrecision: 'float64'});
+```
+
 Specialized layers such as `GeoArrowArcLayer`, `GeoArrowTripsLayer`, and
 `GeoArrowH3HexagonLayer` reuse the prepared table but bind additional
 configured columns on top for source/target geometry,

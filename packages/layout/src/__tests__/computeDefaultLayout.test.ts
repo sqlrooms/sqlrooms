@@ -1,4 +1,4 @@
-import type {LayoutNode} from '@sqlrooms/layout-config';
+import type {LayoutNode} from '@sqlrooms/room-config';
 import {
   computeDefaultLayout,
   parsePercentSize,

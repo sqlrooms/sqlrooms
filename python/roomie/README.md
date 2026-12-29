@@ -71,8 +71,8 @@ external data through the approved database commands before rendering it. Views,
 attached databases, dynamic SQL and unverified functions are rejected in rendered
 queries.
 
-Roomie initializes no sync or embedded assistant. The SQLRooms dependency still
-installs Loro and SQLRooms assets; this is not a CRDT-free dependency tree. Native
+Roomie initializes no embedded assistant. The SQLRooms dependency still installs
+SQLRooms assets. Native
 credential storage currently supports POSIX platforms; Windows ACLs are unverified.
 
 ## Development and release

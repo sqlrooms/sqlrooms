@@ -296,6 +296,10 @@ Canonical package combos:
           },
           ...apiSidebarConfig,
           {
+            text: 'Community Integrations',
+            link: '/community-integrations',
+          },
+          {
             text: 'Docs for LLMs',
             link: '/llms',
           },

@@ -19,12 +19,17 @@
     "build": "tsc",
     "dev": "tsc -w",
     "lint": "eslint .",
+    "test": "jest",
+    "test:watch": "jest --watch",
     "typecheck": "tsc --noEmit",
     "typedoc": "typedoc"
   },
   "dependencies": {
-    "@sqlrooms/layout-config": "workspace:*",
     "zod": "^4.1.8"
+  },
+  "devDependencies": {
+    "@sqlrooms/preset-jest": "workspace:*",
+    "ts-jest": "^29.4.4"
   },
   "publishConfig": {
     "access": "public"

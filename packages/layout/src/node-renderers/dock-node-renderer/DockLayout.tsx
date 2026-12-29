@@ -1,5 +1,5 @@
 import {FC} from 'react';
-import {LayoutDockNode} from '@sqlrooms/layout-config';
+import {LayoutDockNode} from '@sqlrooms/room-config';
 import {useGetPanel} from '../../useGetPanel';
 import {useRenderNode} from '../RenderNodeContext';
 import {RendererSwitcher} from '../RendererSwitcher';

@@ -31,6 +31,10 @@
         "description": "Shared DuckDB connector contracts and core query and import utilities."
       },
       {
+        "name": "duckdb-node",
+        "description": "Node.js DuckDB connector primarily intended for automated testing and server-side SQLRooms runtimes; requires DuckDB's nanoarrow community extension."
+      },
+      {
         "name": "ui",
         "description": "Tailwind-powered component library and theme manager used across SQLRooms packages."
       },
@@ -82,15 +86,11 @@
       },
       {
         "name": "documents",
-        "description": "Markdown document artifacts, structured BlockDocument and Document surfaces, rich editors, document assets, and document CRDT sync."
+        "description": "Markdown document artifacts, structured BlockDocument and Document surfaces, rich editors, and document assets."
       },
       {
         "name": "dropzone",
         "description": "Drag-and-drop file uploads with type validation and progress tracking."
-      },
-      {
-        "name": "kepler",
-        "description": "Kepler.gl integration for map-first SQLRooms analytics experiences."
       },
       {
         "name": "monaco-editor",
@@ -142,20 +142,12 @@
         "description": "Shared cells model and UI primitives used by notebook and canvas views."
       },
       {
-        "name": "crdt",
-        "description": "Loro-backed CRDT slice, persistence, and sync helpers."
-      },
-      {
         "name": "db-settings",
         "description": "Database connection settings state and UI components."
       },
       {
         "name": "discuss",
         "description": "Threaded discussion system with anchor links to data points."
-      },
-      {
-        "name": "duckdb-node",
-        "description": "Node.js DuckDB connector primarily intended for automated testing and server-side SQLRooms runtimes; requires DuckDB's nanoarrow community extension."
       },
       {
         "name": "notebook",
@@ -172,10 +164,6 @@
       {
         "name": "python",
         "description": "Python runtime, Pyodide adapter, commands, and block primitives for SQLRooms block documents."
-      },
-      {
-        "name": "s3-browser",
-        "description": "S3-compatible storage browser with uploads and directory management."
       },
       {
         "name": "webcontainer",

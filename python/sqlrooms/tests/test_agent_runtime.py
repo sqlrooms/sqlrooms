@@ -199,9 +199,8 @@ def test_browser_open_rejects_stopping_runtime(server):
         assert response.json()["code"] == "workspace_busy"
 
 
-@pytest.mark.parametrize("resource", ["sync", "checkpoint"])
 def test_managed_persistence_failure_can_retry_without_false_success(
-    server, monkeypatch, resource
+    server, monkeypatch
 ):
     from unittest.mock import AsyncMock
 
@@ -211,22 +210,17 @@ def test_managed_persistence_failure_can_retry_without_false_success(
     app = server._build_app()
     with TestClient(app, base_url=server._ui_url()) as client:
         resources = app.state.resources
-        if resource == "sync":
-            resources.sync = SimpleNamespace(
-                close=AsyncMock(side_effect=[OSError("disk full"), None, None])
-            )
-        else:
-            original = resources.runtime.close
-            calls = 0
+        original = resources.runtime.close
+        calls = 0
 
-            async def close():
-                nonlocal calls
-                calls += 1
-                if calls == 1:
-                    raise OSError("checkpoint failed")
-                await original()
+        async def close():
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise OSError("checkpoint failed")
+            await original()
 
-            monkeypatch.setattr(resources.runtime, "close", close)
+        monkeypatch.setattr(resources.runtime, "close", close)
         failed = client.post("/api/agent/close", headers=headers(server)).json()
         assert failed["code"] == "persistence_failed"
         assert not server._http_server.should_exit

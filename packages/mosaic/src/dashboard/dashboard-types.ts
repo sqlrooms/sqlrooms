@@ -2,7 +2,7 @@
  * Core dashboard types - separated to avoid circular dependencies.
  */
 
-import {LayoutNode as LayoutNodeSchema} from '@sqlrooms/layout-config';
+import {LayoutNode as LayoutNodeSchema} from '@sqlrooms/room-config';
 import {z} from 'zod';
 import {ChartConfig} from '../charts/chart-types/chart-config';
 import {

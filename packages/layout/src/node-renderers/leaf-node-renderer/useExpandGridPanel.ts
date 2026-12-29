@@ -2,7 +2,7 @@ import {
   getLayoutNodeId,
   isLayoutGridNode,
   LayoutNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {useCallback, useMemo} from 'react';
 import {
   createDefaultGridLayouts,

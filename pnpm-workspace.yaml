@@ -1,5 +1,6 @@
 packages:
   - 'packages/*'
+  - 'experimental/*'
   - 'examples/*'
   - '!packages/kepler.gl'
   - 'packages/kepler.gl/src/*'
@@ -13,7 +14,7 @@ overrides:
   '@duckdb/duckdb-wasm': 1.32.0
   # deck.gl throws when more than one @deck.gl/core is loaded; Kepler's
   # prerelease ranges otherwise pull in older cores next to ours.
-  '@deck.gl/core': 9.4.2
+  '@deck.gl/core': 9.4.3
   '@hono/node-server@>=2.0.0 <2.1.6': 2.1.11
   # One jest for the whole workspace. Packages without their own jest dep run the
   # hoisted bin, which otherwise resolves to a newer jest pulled in via ts-jest's
@@ -25,17 +26,22 @@ overrides:
   # packages instead so the kepler example shares a single room store.
   '@kepler.gl/sqlrooms>@sqlrooms/duckdb-core': workspace:*
   '@kepler.gl/sqlrooms>@sqlrooms/room-shell': workspace:*
-  '@kepler.gl/sqlrooms>@sqlrooms/s3-browser': workspace:*
   '@kepler.gl/sqlrooms>@sqlrooms/ui': workspace:*
+  # That Kepler version also needs the removed @sqlrooms/s3-browser, which comes
+  # from npm. Link its @sqlrooms/* dependencies too.
+  '@sqlrooms/s3-browser>@sqlrooms/room-shell': workspace:*
+  '@sqlrooms/s3-browser>@sqlrooms/ui': workspace:*
+  '@sqlrooms/s3-browser>@sqlrooms/utils': workspace:*
   '@loaders.gl/wms': 4.4.2
   '@loaders.gl/xml': 4.4.2
   # Keep the complete luma.gl rendering stack aligned with Kepler and Deck.
-  # examples/kepler/package.json mirrors the deck.gl and luma.gl versions in npm
-  # `overrides`, because the synced standalone example is installed without this file.
+  # The kepler, deckgl and deckgl-mosaic examples mirror the deck.gl and luma.gl
+  # versions in npm `overrides` in their package.json, because the synced standalone
+  # examples are installed without this file.
   '@luma.gl/constants': 9.4.2
-  '@luma.gl/core': 9.4.2
+  '@luma.gl/core': 9.4.3
   '@luma.gl/effects': 9.4.2
-  '@luma.gl/engine': 9.4.2
+  '@luma.gl/engine': 9.4.3
   '@luma.gl/gltf': 9.4.2
   '@luma.gl/shadertools': 9.4.2
   '@luma.gl/webgl': 9.4.2
@@ -117,23 +123,6 @@ packageExtensions:
   '@protomaps/basemaps@5.7.2':
     dependencies:
       '@maplibre/maplibre-gl-style-spec': ^26.5.1
-  # Kepler table imports these packages at runtime without declaring them.
-  '@kepler.gl/table@3.3.0-alpha.0':
-    dependencies:
-      '@loaders.gl/core': 4.4.1
-      '@loaders.gl/wms': 4.4.2
-  # Kepler layers also import these loaders at runtime.
-  '@kepler.gl/layers@3.3.0-alpha.0':
-    dependencies:
-      '@loaders.gl/images': 4.4.1
-      '@loaders.gl/terrain': 4.4.1
-      '@loaders.gl/textures': 4.4.1
-      '@loaders.gl/tiles': 4.4.1
-  # Kepler's Deck layers import these packages at runtime.
-  '@kepler.gl/deckgl-layers@3.3.0-alpha.0':
-    dependencies:
-      '@deck.gl/mesh-layers': 9.4.1
-      '@luma.gl/shadertools': 9.4.2
   # These loaders.gl releases import schema-utils without declaring it.
   '@loaders.gl/csv@4.4.1':
     dependencies:
@@ -151,9 +140,6 @@ packageExtensions:
     dependencies:
       '@loaders.gl/schema-utils': 4.5.4
   '@loaders.gl/parquet@4.4.1':
-    dependencies:
-      '@loaders.gl/schema-utils': 4.4.1
-  '@loaders.gl/terrain@4.4.1':
     dependencies:
       '@loaders.gl/schema-utils': 4.4.1
   '@loaders.gl/terrain@4.5.4':

@@ -1,5 +1,5 @@
 import {resolvePanelIdentity} from '../resolvePanelIdentity';
-import {LayoutNode} from '@sqlrooms/layout-config';
+import {LayoutNode} from '@sqlrooms/room-config';
 
 describe('resolvePanelIdentity', () => {
   test('returns panel identity from string panel property', () => {

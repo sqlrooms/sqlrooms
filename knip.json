@@ -11,7 +11,7 @@
     "examples/app-builder/app-scaffolds/**",
     "apps/sqlrooms-cli-ui/app-scaffolds/get-started/**",
     "tests/tailwind-consumer/**",
-    "packages/*/tailwind.css"
+    "{packages,experimental}/*/tailwind.css"
   ],
   "exclude": ["exports", "types", "duplicates"],
   "ignoreIssues": {
@@ -41,6 +41,9 @@
     "packages/*": {
       "entry": ["src/index.{ts,tsx}"]
     },
+    "experimental/*": {
+      "entry": ["src/index.{ts,tsx}"]
+    },
     "packages/artifacts": {
       "ignoreDependencies": ["ts-jest"]
     },
@@ -68,7 +71,7 @@
     },
     "examples/kepler": {
       "entry": ["src/main.{ts,tsx}"],
-      "ignoreDependencies": ["@luma.gl/gltf", "@sqlrooms/s3-browser"]
+      "ignoreDependencies": ["@luma.gl/gltf"]
     },
     "apps/*": {},
     "apps/roomie-cli-ui": {

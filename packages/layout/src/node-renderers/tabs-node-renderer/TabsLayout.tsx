@@ -1,4 +1,4 @@
-import {LayoutTabsNode as LayoutTabsNodeType} from '@sqlrooms/layout-config';
+import {LayoutTabsNode as LayoutTabsNodeType} from '@sqlrooms/room-config';
 import {FC} from 'react';
 import {LayoutPath} from '../../types';
 import {TabsLayoutTabStrip} from './TabsLayoutTabStrip';

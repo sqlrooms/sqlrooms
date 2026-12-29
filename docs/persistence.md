@@ -66,8 +66,7 @@ import {
   createRoomStorePersistence,
   persistSliceConfigs,
 } from '@sqlrooms/room-store';
-import {BaseRoomConfig} from '@sqlrooms/room-config';
-import {LayoutConfig} from '@sqlrooms/layout-config';
+import {BaseRoomConfig, LayoutConfig} from '@sqlrooms/room-config';
 
 const sliceConfigSchemas = {
   room: BaseRoomConfig,

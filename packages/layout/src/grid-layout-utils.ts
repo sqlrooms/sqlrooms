@@ -3,7 +3,7 @@ import {
   LayoutGridItem,
   LayoutGridNode,
   LayoutNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 
 export const DEFAULT_GRID_BREAKPOINTS = {
   lg: 768,

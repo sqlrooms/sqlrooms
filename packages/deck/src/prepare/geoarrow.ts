@@ -1,6 +1,10 @@
 import type * as arrow from 'apache-arrow';
 import {buildBinaryGeoJsonData} from './toGeoJsonBinary';
-import type {ResolvedGeometryColumn, ResolvedGeometryEncoding} from './types';
+import type {
+  GeoJsonBinaryOptions,
+  ResolvedGeometryColumn,
+  ResolvedGeometryEncoding,
+} from './types';
 
 function itemLength(value: unknown) {
   if (Array.isArray(value)) {
@@ -129,8 +133,10 @@ export function convertGeoArrowCellToGeometry(
 export function buildNativeGeoArrowBinaryData(
   table: arrow.Table,
   geometry: ResolvedGeometryColumn,
+  options?: GeoJsonBinaryOptions,
 ): unknown {
   return buildBinaryGeoJsonData({
+    ...options,
     table,
     geometryColumnName: geometry.columnName,
     getGeometryAt: (rowIndex) =>

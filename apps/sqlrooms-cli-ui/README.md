@@ -213,12 +213,11 @@ Their canonical artifact type is `block-document`; the UI label remains
 “Document”. Loading an existing workspace migrates `worksheet` artifacts and
 `document` artifacts with block-document backing state to `block-document`.
 Markdown document artifacts and embedded blocks use `markdown-document`, commands use
-`markdown-document.*`, and their backing store and CRDT field are `markdownDocuments`.
+`markdown-document.*`, and their backing store is `markdownDocuments`.
 Local workspaces migrate the persisted `documents` slice to `markdownDocuments`
 and normalize `markdown` artifact and embedded block types to `markdown-document`.
 When both slice keys exist, disjoint records are preserved and canonical records
-take precedence for overlapping IDs. Experimental CRDT snapshots are not migrated;
-reset incompatible development sync state when upgrading.
+take precedence for overlapping IDs.
 They can contain editable text, images, standalone Mosaic/vgplot chart blocks, and
 direct stateful blocks such as dashboards, pivot tables, Data Table Explorers,
 SQL queries, and Markdown documents.
@@ -337,8 +336,7 @@ buffer through deck.gl/luma.gl's default and are checked as well. Maps with an u
 explicitly disabled buffer preservation return an actionable error.
 Iframe-backed content is still unsupported.
 
-Pre-release CRDT snapshots and saved AI run context are not migrated across
-document naming changes. Reset incompatible development sync state and saved
+Saved AI run context is not migrated across document naming changes. Reset saved
 sessions when upgrading. Existing local workspace migrations remain supported.
 
 ### Headless external harness evaluation

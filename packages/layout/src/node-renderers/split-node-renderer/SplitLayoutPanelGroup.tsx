@@ -3,7 +3,7 @@ import {
   getLayoutNodeId,
   isLayoutNodeKey,
   LayoutNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {ResizablePanelGroup} from '@sqlrooms/ui';
 import {useSplitNodeContext} from '../../LayoutNodeContext';
 import {useLayoutRendererContext} from '../../LayoutRendererContext';

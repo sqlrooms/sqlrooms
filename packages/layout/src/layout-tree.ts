@@ -12,7 +12,7 @@ import {
   LayoutPanelNode,
   LayoutSplitNode,
   LayoutTabsNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 
 export type FindNodeByIdResult = {node: LayoutNode; ancestors: LayoutNode[]};
 

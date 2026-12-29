@@ -29,6 +29,7 @@ SQLRooms is a local-first, modular analytics workspace built around DuckDB, Reac
 ## GitHub Pull Requests
 
 - Use Conventional Commit format for PR titles, for example `feat: add query snapshots` or `fix(cli): handle empty inputs`. Plain descriptive PR titles without an allowed type prefix will fail the [CI check](.github/workflows/pr-title.yml).
+- Before calling T3 Code’s `pull_request_create` tool, push the branch with `git push -u origin <branch>`. The tool then has nothing left to push and does not need to ask for push hook approval.
 
 ## Review guidelines
 
@@ -37,6 +38,7 @@ For GitHub PR reviews, prefer one consolidated review with all blocking findings
 ## Repository Structure
 
 - `packages/` contains reusable `@sqlrooms/*` packages. Treat public exports here as library APIs: keep them generic, composable, documented, and free of app/example-specific assumptions.
+- `experimental/` contains published `@sqlrooms/*` packages whose API may still change or be removed. Packages in `packages/` must not depend on them. See [when to add a package](dev-docs/contributing/adding-features.md) before creating one in either folder.
 - `examples/` contains small runnable examples and integration testbeds. Prefer clarity and focused demonstrations over abstraction; examples may wire packages together but should avoid becoming new framework layers.
 - `apps/` contains real applications built from the packages. App-specific product decisions belong here unless they are clearly reusable across SQLRooms.
 - Before moving code from an app or example into `packages/`, check that it is genuinely reusable and has a stable API shape. Avoid pushing one-off product decisions into shared packages too early.
