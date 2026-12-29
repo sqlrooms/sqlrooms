@@ -35,6 +35,47 @@ without readers, and missing backing instances return explicit failures. The
 command contains no map-specific lookup or AI dependency. Host authorization and
 transport result limits still apply.
 
+## Block versions
+
+`block-document.get` and `block-document.inspect-block` return a `version` with
+each block. Pass it as `expectedVersion` to `block-document.update-block`,
+`remove-block` or `move-block` to make sure that you change the block you read:
+
+```ts
+const result = await commands.invokeCommand('block-document.update-block', {
+  artifactId,
+  blockId: block.id,
+  expectedVersion: block.version,
+  block: {...block, caption: 'Revenue by region'},
+});
+if (result.code === BLOCK_DOCUMENT_VERSION_CONFLICT_CODE) {
+  const {reason} = result.data as BlockDocumentVersionConflict;
+  // 'changed' or 'deleted'. Nothing was written: read the block again.
+}
+```
+
+A successful change returns the new version in `data.block.version`. The check
+and the write happen in one synchronous step. `expectedVersion` is optional
+unless the host passes `requireBlockVersions: true` to
+`createBlockDocumentCommands`. UI code that reads nodes from the store can get
+the same version from `blockDocumentNodeVersion(node)`.
+
+The version is an opaque hash of the block's content and settings. It survives
+saving and reloading, and does not change when the block moves or when the editor
+saves the document after an edit to another block. Limits:
+
+- It covers a whole top-level block, but not `intent`, which the editor does not
+  keep. For a stateful block it covers the reference, not the backing state.
+- Retrying an update that changed the block returns a conflict. Retrying an
+  update that changed nothing, or a move, succeeds again.
+- Pasting a copy above its original gives the copy the original's ID. The
+  version tells them apart only once their content differs.
+- It checks what is in the store. Text typed in a paragraph is stored
+  immediately, but a caption only when the person presses Enter or leaves the
+  field. An update that arrives before then replaces the unsaved caption.
+- Two browser tabs have separate stores, so it does not detect changes made in
+  another tab.
+
 ## Usage
 
 ```tsx

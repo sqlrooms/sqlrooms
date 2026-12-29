@@ -185,7 +185,7 @@ describe('block document commands', () => {
       expect(result).toMatchObject({success: true});
       expect(result.data).toEqual({
         artifactId,
-        block,
+        block: {...block, version: expect.any(String)},
         ...(block.type === 'statefulBlock' ? {backingState} : {}),
       });
     }

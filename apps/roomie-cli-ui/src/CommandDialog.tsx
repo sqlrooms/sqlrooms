@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {getTableIdentity} from '@sqlrooms/duckdb';
 import {authorizedFetch} from './auth';
 import {connector, roomStore, useRoomStore} from './store';
-import {documentBlocks} from './Document';
+import {documentBlocks, documentBlockVersion} from './Document';
 
 /** Manual commands use the same registry and schema validation as MCP. */
 export function CommandDialog({
@@ -22,6 +22,8 @@ export function CommandDialog({
   const [path, setPath] = useState('');
   const [result, setResult] = useState('');
   const [selected, setSelected] = useState('');
+  // Version of the selected block when its content was loaded for editing.
+  const [version, setVersion] = useState<string>();
   const [name, setName] = useState('');
   const tables = useRoomStore((s) => s.db.tables);
   const [tableName, setTableName] = useState(
@@ -88,6 +90,7 @@ export function CommandDialog({
           await call('block-document.update-block', {
             artifactId: currentId,
             blockId: chosen.id,
+            expectedVersion: version,
             block: JSON.parse(text),
           });
       } else if (command) {
@@ -221,8 +224,18 @@ export function CommandDialog({
                 className="w-full"
                 value={selected}
                 onChange={(e) => {
-                  const block = blocks.find((b) => b.id === e.target.value);
+                  // Read the content and its version together. The list from the
+                  // last render may be older than the stored document.
+                  const block = currentId
+                    ? documentBlocks(currentId).find(
+                        (b) => b.id === e.target.value,
+                      )
+                    : undefined;
                   setSelected(e.target.value);
+                  setVersion(
+                    currentId &&
+                      documentBlockVersion(currentId, e.target.value),
+                  );
                   if (
                     block?.type === 'statefulBlock' &&
                     block.blockType === 'html-app'

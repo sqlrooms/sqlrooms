@@ -11,6 +11,8 @@ import {
   type BlockDocumentChartRendererProps,
   blockDocumentBlockToNode,
   blockDocumentContentToBlocks,
+  blockDocumentNodeId,
+  blockDocumentNodeVersion,
 } from '@sqlrooms/documents';
 import {
   ChartBlockRenderer,
@@ -250,4 +252,14 @@ export function Document({id}: {id: string}) {
 export function documentBlocks(id: string) {
   const document = roomStore.getState().blockDocuments.config.artifacts[id];
   return document ? blockDocumentContentToBlocks(document.content) : [];
+}
+
+/** Version to send when changing a block that was read from the document. */
+export function documentBlockVersion(id: string, blockId: string) {
+  const node = roomStore
+    .getState()
+    .blockDocuments.config.artifacts[
+      id
+    ]?.content.content.find((node) => blockDocumentNodeId(node) === blockId);
+  return node && blockDocumentNodeVersion(node);
 }

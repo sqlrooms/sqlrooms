@@ -315,9 +315,27 @@ describe('Roomie authoring commands', () => {
       validate('block-document.update-block', {
         artifactId: 'document',
         blockId: 'existing',
+        expectedVersion: 'version',
         block: tableBlock(''),
       }),
     ).resolves.toBeDefined();
+  });
+
+  it('rejects updating, moving or removing a block without a version', async () => {
+    const {validate} = setup({document: [tableBlock('existing')]});
+    const input = {artifactId: 'document', blockId: 'existing'};
+    for (const [id, extra] of [
+      ['block-document.update-block', {block: tableBlock('existing')}],
+      ['block-document.move-block', {toIndex: 0}],
+      ['block-document.remove-block', {}],
+    ] as const) {
+      await expect(validate(id, {...input, ...extra})).rejects.toThrow(
+        'expectedVersion',
+      );
+      await expect(
+        validate(id, {...input, ...extra, expectedVersion: 'version'}),
+      ).resolves.toBeDefined();
+    }
   });
 
   it('uses the owning document as well as the local block ID when replacing a block', async () => {
@@ -329,6 +347,7 @@ describe('Roomie authoring commands', () => {
       validate('block-document.update-block', {
         artifactId: 'second',
         blockId: 'same-local-id',
+        expectedVersion: 'version',
         block: tableBlock('same-local-id', 'first-instance'),
       }),
     ).rejects.toThrow();
@@ -336,6 +355,7 @@ describe('Roomie authoring commands', () => {
       validate('block-document.update-block', {
         artifactId: 'second',
         blockId: 'same-local-id',
+        expectedVersion: 'version',
         block: tableBlock('same-local-id', 'second-instance'),
       }),
     ).resolves.toBeDefined();

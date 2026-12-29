@@ -114,14 +114,17 @@ export {
   type BlockDocumentDataUrlResolver,
 } from './blockDocumentToMarkdown';
 export {documentAssetToDataUrl} from './BlockDocumentEditor/node-views/nodeViewUtils';
+export {blockDocumentNodeVersion} from './blockDocumentNodeVersion';
 export {
   BLOCK_DOCUMENT_COMMAND_SUFFIXES,
+  BLOCK_DOCUMENT_VERSION_CONFLICT_CODE,
   createBlockDocumentCommandIds,
   createBlockDocumentCommands,
   type BlockDocumentChartCommandOptions,
   type BlockDocumentStatefulBlockCommandContext,
   type BlockDocumentStatefulBlockCommandType,
   type BlockDocumentCommandSuffix,
+  type BlockDocumentVersionConflict,
   type CreateBlockDocumentCommandsOptions,
 } from './BlockDocumentCommands';
 export {
