@@ -11,6 +11,7 @@ npm install @sqlrooms/room-config
 ## Main exports
 
 - `BaseRoomConfig`, `createDefaultBaseRoomConfig()`, `DEFAULT_ROOM_TITLE`
+- `DuckDbExtension`: an entry of the room config's optional `extensions` list, with a `name` and a `repository` label such as `community`
 - data source schemas: `DataSource`, `FileDataSource`, `UrlDataSource`, `SqlQueryDataSource`
 - data source type guards: `isFileDataSource`, `isUrlDataSource`, `isSqlQueryDataSource`
 - file load option schemas/types (`LoadFileOptions`, `StandardLoadFileOptions`, etc.)

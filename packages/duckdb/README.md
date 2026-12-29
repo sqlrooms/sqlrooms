@@ -633,6 +633,12 @@ function AdvancedOperations() {
     const parsed = await sqlSelectToJson('SELECT id, name FROM users');
     console.log('Parsed query:', parsed);
 
+    // Pass a signal to be able to cancel it, e.g. if the SQL changes meanwhile
+    const controller = new AbortController();
+    const parsing = sqlSelectToJson('SELECT 1', {signal: controller.signal});
+    controller.abort(); // `parsing` rejects
+    await parsing.catch(() => console.log('Cancelled'));
+
     // Safety check before destructive operations
     const exists = await checkTableExists('users');
     console.log('Table exists:', exists);

@@ -62,3 +62,5 @@ export {
   getVisibleTabChildren,
   getHiddenTabChildren,
 } from './layout/tabs-helpers';
+
+export {DuckDbExtension} from './DuckDbExtension';

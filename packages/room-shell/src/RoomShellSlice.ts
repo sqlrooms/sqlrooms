@@ -3,7 +3,12 @@ import {
   type CreateDbSliceProps,
   DbSliceState,
 } from '@sqlrooms/db';
-import {DataTable, DuckDbConnector, LoadFileOptions} from '@sqlrooms/duckdb';
+import {
+  DataTable,
+  DuckDbConnector,
+  LoadFileOptions,
+  loadDuckDbExtensions,
+} from '@sqlrooms/duckdb';
 import {
   CreateLayoutSliceProps,
   LayoutSliceState,
@@ -13,6 +18,7 @@ import {
   BaseRoomConfig,
   DataSource,
   DataSourceTypes,
+  DuckDbExtension,
   FileDataSource,
   LayoutConfig,
   SqlQueryDataSource,
@@ -52,6 +58,10 @@ import {
   RoomFileInfo,
   RoomFileState,
 } from './types';
+import {
+  resolveDuckDbExtension,
+  type DuckDbExtensionRepositories,
+} from './extensionRepositories';
 
 export type RoomShellSliceConfig = BaseRoomConfig;
 
@@ -127,6 +137,25 @@ export type RoomShellSliceState = {
     setDescription(description: string): void;
 
     /**
+     * Why extensions in `config.extensions` could not be loaded, by name. The
+     * room still opens: only queries that need such an extension fail.
+     */
+    extensionErrors: Record<string, string>;
+    /**
+     * Install and load a DuckDB extension, then save it in the room config so
+     * that it is loaded again when the room is opened. Replaces an entry with
+     * the same name. Rejects, without saving, if the extension cannot be loaded,
+     * the app does not allow it (see `extensionRepositories`), or it is removed
+     * while it is loading.
+     */
+    addExtension(extension: DuckDbExtension): Promise<void>;
+    /**
+     * Remove a DuckDB extension from the room config. It stays loaded until the
+     * database is closed.
+     */
+    removeExtension(name: string): void;
+
+    /**
      * Add or update a SQL query data source.
      * @param tableName - The name of the table to create or update.
      * @param query - The SQL query to execute.
@@ -186,6 +215,14 @@ type CreateRoomShellSliceProps = CreateBaseRoomSliceProps & {
   CustomErrorBoundary?: RoomShellSliceState['room']['CustomErrorBoundary'];
   createCommandProps?: CreateCommandSliceProps;
   createDbProps?: CreateDbSliceProps;
+  /**
+   * Repositories that rooms may install DuckDB extensions from, by label. Rooms
+   * and agents can only refer to these labels, never to a URL. Extensions are
+   * native code, so only allow those you trust. By default, all core and
+   * community extensions are allowed on the sandboxed WASM connector, and none
+   * on other connectors. Passing this option replaces the defaults.
+   */
+  extensionRepositories?: DuckDbExtensionRepositories;
   /** @deprecated Use direct props instead e.g. layout.panels */
   room?: Partial<Pick<LayoutSliceState['layout'], 'panels'>>;
 };
@@ -292,6 +329,15 @@ const RoomAddSqlDataSourceInput = z.object({
 });
 type RoomAddSqlDataSourceInput = z.infer<typeof RoomAddSqlDataSourceInput>;
 
+const RoomRemoveExtensionInput = z.object({
+  name: DuckDbExtension.shape.name,
+});
+type RoomRemoveExtensionInput = z.infer<typeof RoomRemoveExtensionInput>;
+
+function isSameExtensionName(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
 export function createRoomShellSlice(
   props: CreateRoomShellSliceProps,
 ): StateCreator<RoomShellSliceState> {
@@ -305,9 +351,13 @@ export function createRoomShellSlice(
       CustomErrorBoundary,
       createCommandProps,
       createDbProps,
+      extensionRepositories,
       captureException = (exception) => console.error(exception),
       ...restProps
     } = props;
+
+    /** `addExtension` calls in progress that were not overruled since. */
+    const pendingExtensions = new Set<DuckDbExtension>();
 
     const createLayoutProps: CreateLayoutSliceProps = {
       ...layoutProps,
@@ -343,10 +393,12 @@ export function createRoomShellSlice(
         roomFilesProgress: {},
         isDataAvailable: false,
         dataSourceStates: {},
+        extensionErrors: {},
         tasksProgress: {},
         fileDataSourceLoader,
 
         setConfig: (config) => {
+          pendingExtensions.clear();
           set((state) =>
             produce(state, (draft) => {
               draft.room.config = config;
@@ -384,6 +436,7 @@ export function createRoomShellSlice(
               progress: undefined,
             });
 
+            await loadRoomExtensions();
             if (get().room.config.dataSources.length > 0) {
               // db.initialize() doesn't wait for the table schemas. Without them
               // a table from an earlier session looks missing, and its source
@@ -465,6 +518,54 @@ export function createRoomShellSlice(
             }),
           ),
 
+        async addExtension(extension) {
+          const parsed = DuckDbExtension.parse(extension);
+          pendingExtensions.add(parsed);
+          try {
+            await loadExtension(parsed);
+            if (!pendingExtensions.has(parsed)) {
+              throw new Error(
+                `DuckDB extension "${parsed.name}" was not added: it was removed, or the room config was replaced, while it was loading.`,
+              );
+            }
+          } finally {
+            pendingExtensions.delete(parsed);
+          }
+          set((state) =>
+            produce(state, (draft) => {
+              const {config} = draft.room;
+              const extensions = config.extensions ?? [];
+              const index = extensions.findIndex((e) =>
+                isSameExtensionName(e.name, parsed.name),
+              );
+              if (index >= 0) {
+                extensions[index] = parsed;
+              } else {
+                extensions.push(parsed);
+              }
+              config.extensions = extensions;
+            }),
+          );
+          setExtensionError(parsed.name, undefined);
+        },
+
+        removeExtension(name) {
+          for (const pending of pendingExtensions) {
+            if (isSameExtensionName(pending.name, name)) {
+              pendingExtensions.delete(pending);
+            }
+          }
+          set((state) =>
+            produce(state, (draft) => {
+              const {config} = draft.room;
+              config.extensions = config.extensions?.filter(
+                (e) => !isSameExtensionName(e.name, name),
+              );
+            }),
+          );
+          setExtensionError(name, undefined);
+        },
+
         addDataSource: async (
           dataSource,
           status = DataSourceStatus.PENDING,
@@ -495,6 +596,7 @@ export function createRoomShellSlice(
         ) {
           const {schema} = get().db;
           const {db} = get();
+          await loadRoomExtensions(abortSignal);
           const dbConnectors = get().db.connectors;
           const newTableName =
             tableName !== oldTableName
@@ -913,6 +1015,84 @@ export function createRoomShellSlice(
       }
     }
 
+    /**
+     * Loads an extension, or throws if it is not allowed. Repeating this for a
+     * loaded extension is cheap, so loaded extensions are not tracked: that
+     * would go stale when the database is closed and opened again.
+     */
+    async function loadExtension(
+      extension: DuckDbExtension,
+      signal?: AbortSignal,
+    ) {
+      const connector = await get().db.getConnector();
+      const spec = resolveDuckDbExtension(
+        extension,
+        connector,
+        extensionRepositories,
+      );
+      await loadDuckDbExtensions(connector, [spec], {signal});
+    }
+
+    /**
+     * Loads the extensions in the room config. Failures are recorded in
+     * `extensionErrors` rather than thrown, except for cancellation. Each result
+     * is recorded right away, so that it can't overwrite a newer one. Starts
+     * over if the list changes meanwhile. Returns the list that was loaded.
+     */
+    async function loadRoomExtensions(
+      signal?: AbortSignal,
+    ): Promise<DuckDbExtension[] | undefined> {
+      const {extensions} = get().room.config;
+      for (const extension of extensions ?? []) {
+        signal?.throwIfAborted();
+        let message: string | undefined;
+        try {
+          await loadExtension(extension, signal);
+        } catch (error) {
+          signal?.throwIfAborted();
+          message = getErrorMessage(error);
+        }
+        // Skip an extension that was removed or replaced in the meantime.
+        const isCurrent = get().room.config.extensions?.some(
+          (e) =>
+            e.name === extension.name && e.repository === extension.repository,
+        );
+        if (isCurrent) setExtensionError(extension.name, message);
+      }
+      // Forget errors of extensions that are not in the config any more.
+      const {config, extensionErrors} = get().room;
+      for (const name of Object.keys(extensionErrors)) {
+        if (
+          !config.extensions?.some((e) => isSameExtensionName(e.name, name))
+        ) {
+          setExtensionError(name, undefined);
+        }
+      }
+      return config.extensions === extensions
+        ? extensions
+        : loadRoomExtensions(signal);
+    }
+
+    /** Sets the error of an extension, or clears it if there is no message. */
+    function setExtensionError(name: string, message: string | undefined) {
+      const {extensionErrors} = get().room;
+      const others = Object.entries(extensionErrors).filter(
+        ([key]) => !isSameExtensionName(key, name),
+      );
+      const isUnchanged = message
+        ? extensionErrors[name] === message
+        : others.length === Object.keys(extensionErrors).length;
+      if (isUnchanged) return;
+      set((state) =>
+        produce(state, (draft) => {
+          // `fromEntries` is also safe for names such as `__proto__`.
+          draft.room.extensionErrors = Object.fromEntries(
+            message ? [...others, [name, message]] : others,
+          );
+        }),
+      );
+    }
+
     async function runDataSourceQueries(queries: SqlQueryDataSource[]) {
       const dbConnectors = (get() as any).db.connectors as
         | {
@@ -924,6 +1104,7 @@ export function createRoomShellSlice(
             }) => Promise<{relationName?: string}>;
           }
         | undefined;
+      let loaded: {extensions?: DuckDbExtension[]} | undefined;
       for (const ds of queries) {
         try {
           const {tableName, sqlQuery} = ds;
@@ -936,6 +1117,11 @@ export function createRoomShellSlice(
                 };
               }),
             );
+            // Not before the first source has left PENDING, see
+            // writeTableIfCurrent.
+            if (loaded?.extensions !== get().room.config.extensions) {
+              loaded = {extensions: await loadRoomExtensions()};
+            }
             let rowCount: number | undefined;
             if (dbConnectors?.runQuery) {
               const routed = await dbConnectors.runQuery({
@@ -1138,6 +1324,62 @@ function createRoomShellCommands(): RoomCommand<RoomShellCommandStoreState>[] {
           success: true,
           commandId: 'room.add-sql-data-source',
           message: `Added SQL data source "${tableName}".`,
+        };
+      },
+    },
+    {
+      id: 'room.add-extension',
+      name: 'Add DuckDB extension',
+      description:
+        'Install and load a DuckDB extension that the room needs, now and whenever it is opened. Only extensions allowed by the app can be added.',
+      group: 'Room',
+      keywords: ['room', 'duckdb', 'extension', 'install', 'load', 'add'],
+      inputSchema: DuckDbExtension,
+      inputDescription:
+        'Provide the extension name, and the repository label unless it is a core extension, e.g. {"name":"h3","repository":"community"}.',
+      metadata: {
+        readOnly: false,
+        idempotent: true,
+        riskLevel: 'medium',
+      },
+      execute: async ({getState}, input) => {
+        const extension = input as DuckDbExtension;
+        await getState().room.addExtension(extension);
+        return {
+          success: true,
+          commandId: 'room.add-extension',
+          message: `Added DuckDB extension "${extension.name}".`,
+        };
+      },
+    },
+    {
+      id: 'room.remove-extension',
+      name: 'Remove DuckDB extension',
+      description:
+        'Stop loading a DuckDB extension when the room is opened. Queries that use it will then fail.',
+      group: 'Room',
+      keywords: ['room', 'duckdb', 'extension', 'remove'],
+      inputSchema: RoomRemoveExtensionInput,
+      inputDescription: 'Provide the name of the extension to remove.',
+      metadata: {
+        readOnly: false,
+        idempotent: true,
+        riskLevel: 'medium',
+      },
+      validateInput: (input, {getState}) => {
+        const {name} = input as RoomRemoveExtensionInput;
+        const {extensions = []} = getState().room.config;
+        if (!extensions.some((e) => isSameExtensionName(e.name, name))) {
+          throw new Error(`Unknown DuckDB extension "${name}".`);
+        }
+      },
+      execute: ({getState}, input) => {
+        const {name} = input as RoomRemoveExtensionInput;
+        getState().room.removeExtension(name);
+        return {
+          success: true,
+          commandId: 'room.remove-extension',
+          message: `Removed DuckDB extension "${name}".`,
         };
       },
     },

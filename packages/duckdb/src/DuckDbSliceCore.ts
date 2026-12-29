@@ -16,6 +16,7 @@ import {
   QueryHandle,
   SchemaWithTables,
   separateLastStatement,
+  type QueryOptions,
 } from '@sqlrooms/duckdb-core';
 import {
   BaseRoomStoreState,
@@ -334,9 +335,13 @@ export type DuckDbSliceState = {
     /**
      * Parse a SQL SELECT statement to JSON
      * @param sql - The SQL SELECT statement to parse.
+     * @param options - Optional abort signal.
      * @returns A promise that resolves to the parsed JSON.
      */
-    sqlSelectToJson: (sql: string) => Promise<
+    sqlSelectToJson: (
+      sql: string,
+      options?: QueryOptions,
+    ) => Promise<
       | {
           error: true;
           error_type: string;
@@ -640,7 +645,9 @@ export function createDuckDbSlice({
             }
 
             // The last statement must be a SELECT
-            const parsedQuery = await get().db.sqlSelectToJson(lastStatement);
+            const parsedQuery = await get().db.sqlSelectToJson(lastStatement, {
+              signal: abortSignal,
+            });
             if (!isReadOnlySqlSelect(parsedQuery)) {
               throw new Error(
                 'Final statement must be a valid SELECT statement',
@@ -983,11 +990,12 @@ export function createDuckDbSlice({
             return refreshPromise;
           },
 
-          async sqlSelectToJson(sql: string) {
+          async sqlSelectToJson(sql: string, options?: QueryOptions) {
             const connector = await get().db.getConnector();
             const parsedQuery = (
               await connector.query(
                 `SELECT json_serialize_sql(${escapeVal(sql)})`,
+                options,
               )
             )
               .getChildAt(0)

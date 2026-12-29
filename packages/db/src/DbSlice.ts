@@ -1,5 +1,10 @@
 import {createDuckDbSlice, CreateDuckDbSliceProps} from '@sqlrooms/duckdb';
-import {escapeId, getRawSqlTableReference} from '@sqlrooms/duckdb-core';
+import {
+  escapeId,
+  getRawSqlTableReference,
+  isReadOnlySqlSelect,
+  separateLastStatement,
+} from '@sqlrooms/duckdb-core';
 import {createSlice, useBaseRoomStore} from '@sqlrooms/room-store';
 import * as arrow from 'apache-arrow';
 import {produce} from 'immer';
@@ -24,6 +29,9 @@ import type {
   QueryExecutionRequest,
   QueryExecutionResult,
 } from './types';
+
+// Words that start a statement which can change data inside a CTE (DuckDB 2.0+).
+const DATA_MODIFYING_WORD = /\b(?:insert|update|delete|merge|truncate|copy)\b/i;
 
 /** Initial database definitions, runtime diagnostics, and core DuckDB options. */
 export type CreateDbSliceProps = {
@@ -72,7 +80,7 @@ export function createDbSlice(props?: CreateDbSliceProps) {
 
       const attachPromise = (async () => {
         try {
-          await core.query(`ATTACH ':memory:' AS "${attachedName}"`);
+          await core.query(`ATTACH ':memory:' AS ${escapeId(attachedName)}`);
         } catch (err) {
           if (!isDuplicateAttachError(err, attachedName)) {
             throw err;
@@ -105,6 +113,44 @@ export function createDbSlice(props?: CreateDbSliceProps) {
         return;
       }
       await core.query(`CREATE SCHEMA IF NOT EXISTS ${escapeId(schema)}`);
+    };
+    /**
+     * Returns `sql` as a single statement that is safe to wrap in parentheses,
+     * or throws. DuckDB must be able to parse it on its own, so it cannot close
+     * the wrapping parenthesis and append statements.
+     */
+    const getMaterializableQuery = async (
+      sql: string,
+      signal?: AbortSignal,
+    ): Promise<string> => {
+      signal?.throwIfAborted();
+      const {precedingStatements, lastStatement} = separateLastStatement(sql);
+      if (precedingStatements.length > 0) {
+        throw new Error('Query must contain exactly one statement');
+      }
+      const parsed = await get().db.sqlSelectToJson(lastStatement, {signal});
+      signal?.throwIfAborted();
+      // DuckDB parses dynamic PIVOT queries but cannot serialize them, so check
+      // their text instead. This also matches words in strings and comments:
+      // telling those apart here could be fooled into missing a real one.
+      const isDynamicPivot =
+        parsed.error &&
+        parsed.error_type === 'not implemented' &&
+        /\bpivot(?:_wider)?\b/i.test(lastStatement);
+      if (isDynamicPivot) {
+        const word = DATA_MODIFYING_WORD.exec(lastStatement)?.[0];
+        if (word) {
+          throw new Error(
+            `Cannot check that this PIVOT query only reads data, because it contains the word "${word}". List the pivoted values with PIVOT ... ON ... IN (...), or remove the word.`,
+          );
+        }
+      } else if (!isReadOnlySqlSelect(parsed)) {
+        throw new Error(
+          (parsed.error && parsed.error_message) ||
+            'Query must be a valid SELECT statement',
+        );
+      }
+      return lastStatement;
     };
     const resolveMaterializationTarget = async (args: {
       relationName: string;
@@ -322,6 +368,10 @@ export function createDbSlice(props?: CreateDbSliceProps) {
         }
         const shouldMaterialize = request.materialize === true;
         if (shouldMaterialize) {
+          const query = await getMaterializableQuery(
+            request.sql,
+            request.signal,
+          );
           const relationName =
             request.materializedName || `ext_${Date.now().toString(36)}`;
           const qualifiedRelation = await resolveMaterializationTarget({
@@ -330,7 +380,7 @@ export function createDbSlice(props?: CreateDbSliceProps) {
             database: request.materializedDatabase,
           });
           await core.query(
-            `CREATE OR REPLACE TABLE ${qualifiedRelation} AS (${request.sql})`,
+            `CREATE OR REPLACE TABLE ${qualifiedRelation} AS (\n${query}\n)`,
             {
               signal: request.signal,
             },

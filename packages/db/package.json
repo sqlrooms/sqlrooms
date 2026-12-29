@@ -37,6 +37,7 @@
     "build": "tsc",
     "dev": "tsc -w",
     "lint": "eslint .",
+    "test": "NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest",
     "typecheck": "tsc --noEmit",
     "typedoc": "typedoc"
   },
@@ -49,6 +50,7 @@
   },
   "devDependencies": {
     "@jest/globals": "^30.3.0",
+    "@sqlrooms/duckdb-node": "workspace:*",
     "@types/jest": "^30.0.0",
     "jest": "^30.3.0",
     "ts-jest": "^29.4.4",
