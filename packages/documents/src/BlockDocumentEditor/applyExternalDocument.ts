@@ -40,6 +40,12 @@ function matchBlocks(current: Block[], next: Block[]): [number, number][] {
     return typeof index === 'number' ? [[index, nextIndex]] : [];
   });
 
+  // Edits, insertions and deletions usually leave the shared blocks in order.
+  // In that case every pair belongs to the longest increasing subsequence.
+  if (pairs.every(([index], i) => i === 0 || pairs[i - 1]![0] < index)) {
+    return pairs;
+  }
+
   // Longest increasing subsequence of the current indexes.
   const lengths: number[] = [];
   const previous: number[] = [];

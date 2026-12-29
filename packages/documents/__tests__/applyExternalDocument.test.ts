@@ -80,6 +80,14 @@ describe('applyExternalDocument', () => {
     );
   });
 
+  it('updates only the changed chart in a large ordered document', () => {
+    const blocks = Array.from({length: 10_000}, (_, i) => p(String(i), 'text'));
+    blocks[5000] = chart('5000', 'initial');
+    const editor = createEditor(doc(...blocks));
+    blocks[5000] = chart('5000', 'updated');
+    expect(editor.external(doc(...blocks)).steps).toHaveLength(1);
+  });
+
   it('undoes only the local edit after another block changed', () => {
     const editor = createEditor(doc(title('T'), p('a', 'A'), p('b', 'B')));
     editor.type('a', 'human ');
