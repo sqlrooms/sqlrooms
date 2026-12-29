@@ -319,6 +319,7 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
     const tr = applyExternalDocument(
       state.tr,
       editor.schema.nodeFromJSON(editorValue),
+      shouldBackfillEditorIds ? 'editor-normalization' : 'external',
     );
 
     // Restore selection in the same transaction to prevent intermediate selectionUpdate events

@@ -82,6 +82,9 @@ async function renderEditor(content: BlockDocumentNode[]) {
   return {
     ids: () => value.content.map((node) => node.attrs?.id),
     texts: () => value.content.map((node) => node.content?.[0]?.text),
+    /** Leave the emitted value pending so an external update can arrive first. */
+    editBeforeEcho: (change: (editor: Editor) => void) =>
+      act(async () => change(editor)),
     /** Runs an editor change, then renders the value it saved. */
     async edit(change: (editor: Editor) => void) {
       await act(async () => change(editor));
@@ -164,6 +167,21 @@ describe('BlockDocumentEditorRoot undo', () => {
       editor.commands.insertContent('!');
     });
     expect(view.texts()).toEqual(['B!B', 'CC', 'AA']);
+    await view.unmount();
+  });
+
+  it('preserves an external replacement that arrives before the split ID echo', async () => {
+    const view = await renderEditor([p('a', 'AB')]);
+    await view.editBeforeEcho((editor) => {
+      editor.commands.setTextSelection(view.endOf('a') - 1);
+      editor.commands.splitBlock();
+    });
+    expect(view.texts()).toEqual(['A', 'B']);
+    expect(view.ids()[1]).not.toBe('x');
+    await view.external([p('a', 'A'), p('x', 'B')]);
+    await view.edit((editor) => editor.commands.undo());
+    expect(view.ids()).toEqual(['a', 'x']);
+    expect(view.texts()).toEqual(['A', 'B']);
     await view.unmount();
   });
 

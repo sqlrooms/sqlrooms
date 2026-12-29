@@ -94,6 +94,7 @@ function setBlockAttributes(
 export function applyExternalDocument(
   tr: Transaction,
   nextDoc: ProseMirrorNode,
+  source: 'external' | 'editor-normalization' = 'external',
 ): Transaction {
   const current = topLevelBlocks(tr.doc);
   const next = topLevelBlocks(nextDoc);
@@ -105,11 +106,12 @@ export function applyExternalDocument(
   for (let i = matches.length - 1; i >= -1; i--) {
     const [currentIndex, nextIndex] = matches[i] ?? [-1, -1];
 
-    // Unmatched blocks after this match: inserted, removed, moved, or waiting
-    // for an ID. Only the last kind may take over the new block's attributes.
+    // Identical content cannot distinguish a split awaiting an ID from
+    // another writer's replacement. Only the editor's own echo can backfill.
     const removed = current.slice(currentIndex + 1, currentEnd);
     const added = next.slice(nextIndex + 1, nextEnd);
     const onlyMissingIds =
+      source === 'editor-normalization' &&
       removed.length === added.length &&
       removed.every(
         ({node, key}, j) => !key && sameContent(node, added[j]!.node),
@@ -118,7 +120,7 @@ export function applyExternalDocument(
       removed.forEach((block, j) =>
         setBlockAttributes(tr, block, added[j]!.node),
       );
-    } else {
+    } else if (removed.length || added.length) {
       const from = current[currentIndex + 1]?.pos ?? tr.doc.content.size;
       const to = removed.reduce((end, {node}) => end + node.nodeSize, from);
       tr.replaceWith(

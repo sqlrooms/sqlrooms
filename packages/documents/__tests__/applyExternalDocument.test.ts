@@ -57,6 +57,10 @@ function createEditor(initial: Node) {
     type: (blockId: string, text: string) =>
       dispatch(state.tr.insertText(text, positionOf(blockId) + 1)),
     positionOf,
+    normalize(next: Node) {
+      dispatch(applyExternalDocument(state.tr, next, 'editor-normalization'));
+      expect(state.doc.eq(next)).toBe(true);
+    },
     external(next: Node) {
       const tr = applyExternalDocument(state.tr, next);
       expect(tr.doc.eq(next)).toBe(true);
@@ -197,7 +201,7 @@ describe('applyExternalDocument', () => {
     (id) => {
       const editor = createEditor(doc(p('a', 'A')));
       editor.edit((tr) => tr.insert(3, [p('b', 'B'), p(id, 'C'), p('d', 'D')]));
-      editor.external(doc(p('a', 'A'), p('b', 'B'), p('c', 'C'), p('d', 'D')));
+      editor.normalize(doc(p('a', 'A'), p('b', 'B'), p('c', 'C'), p('d', 'D')));
       const replacement = doc(
         p('a', 'A'),
         p('b', 'B'),
@@ -219,7 +223,7 @@ describe('applyExternalDocument', () => {
       const editor = createEditor(doc(original));
       editor.edit((tr) => tr.insert(1, original));
       const normalized = doc(original, block('b', 'b'));
-      editor.external(normalized);
+      editor.normalize(normalized);
       const external = doc(original, block('b', 'external'));
       if (changed) editor.external(external);
       editor.undo();
@@ -234,7 +238,7 @@ describe('applyExternalDocument', () => {
   it('protects a replacement after the split ID has been assigned', () => {
     const editor = createEditor(doc(p('a', 'AB')));
     editor.edit((tr) => tr.split(2));
-    editor.external(doc(p('a', 'A'), p('b', 'B')));
+    editor.normalize(doc(p('a', 'A'), p('b', 'B')));
     const replacement = doc(p('a', 'A'), p('x', 'B'));
     editor.external(replacement);
     editor.undo();
@@ -258,7 +262,7 @@ describe('applyExternalDocument', () => {
     editor.type('c', 'first ');
     editor.edit(closeHistory);
     editor.edit((tr) => tr.split(2));
-    editor.external(doc(p('a', 'A'), p('b', 'B'), p('c', 'first C')));
+    editor.normalize(doc(p('a', 'A'), p('b', 'B'), p('c', 'first C')));
     const inserted = doc(
       p('a', 'A'),
       chart('x', 'agent'),
@@ -291,7 +295,7 @@ describe('applyExternalDocument', () => {
   it('keeps a split undoable when both halves move together', () => {
     const editor = createEditor(doc(p('a', 'AB'), p('c', 'C')));
     editor.edit((tr) => tr.split(2));
-    editor.external(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.normalize(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
     editor.external(doc(p('c', 'C'), p('a', 'A'), p('b', 'B')));
     editor.undo();
     expect(editor.blocks()).toEqual(['C', 'AB']);
@@ -517,7 +521,7 @@ describe('applyExternalDocument', () => {
   it('keeps typing undoable when a missing ID is assigned', () => {
     const editor = createEditor(doc(p(null, 'A')));
     editor.edit((tr) => tr.insertText('human ', 1));
-    editor.external(doc(p('a', 'human A')));
+    editor.normalize(doc(p('a', 'human A')));
     editor.undo();
     expect(editor.doc().eq(doc(p('a', 'A')))).toBe(true);
   });
@@ -525,7 +529,7 @@ describe('applyExternalDocument', () => {
   it('keeps a split undoable after normalization assigns the new ID', () => {
     const editor = createEditor(doc(p('a', 'AB'), p('c', 'C')));
     editor.edit((tr) => tr.split(2));
-    editor.external(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.normalize(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
     editor.undo();
     expect(editor.blocks()).toEqual(['AB', 'C']);
   });

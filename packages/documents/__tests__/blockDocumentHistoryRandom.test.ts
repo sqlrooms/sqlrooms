@@ -36,8 +36,10 @@ function createSession(run: number, includeCopies = false) {
   const dispatch = (tr: Transaction) => {
     state = state.apply(tr);
   };
-  const external = (blocks: readonly Node[]) =>
-    dispatch(applyExternalDocument(state.tr, doc(blocks)));
+  const sync = (
+    blocks: readonly Node[],
+    source: 'external' | 'editor-normalization',
+  ) => dispatch(applyExternalDocument(state.tr, doc(blocks), source));
   // Blocks the agent wrote. The person never edits these.
   const agentBlocks = new Map<string, Node>();
   const log: string[] = [];
@@ -82,7 +84,7 @@ function createSession(run: number, includeCopies = false) {
 
     // The editor assigns IDs after the edit, outside the undo history.
     const seen = new Set<string>();
-    external(
+    sync(
       state.doc.children.map((block) => {
         const known = block.attrs.id && !seen.has(block.attrs.id);
         const blockId = known ? block.attrs.id : `p${nextId++}`;
@@ -91,6 +93,7 @@ function createSession(run: number, includeCopies = false) {
           ? block
           : block.type.create({...block.attrs, id: blockId}, block.content);
       }),
+      'editor-normalization',
     );
   }
 
@@ -119,7 +122,7 @@ function createSession(run: number, includeCopies = false) {
       agentBlocks.set(blockId, block);
     }
     log.push(`agent:${kind}`);
-    external(blocks);
+    sync(blocks, 'external');
   }
 
   return {
