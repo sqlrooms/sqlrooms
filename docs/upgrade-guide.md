@@ -87,7 +87,8 @@ wrap it so it only gets the first two arguments, for example
 ### `@sqlrooms/layout-config` and `@sqlrooms/sql-editor-config` removed (breaking)
 
 Both schema packages are now part of other packages. If you depend on them directly,
-remove them and update the imports. The exported names are the same:
+replace them in your dependencies with `@sqlrooms/room-config` or
+`@sqlrooms/sql-editor`, and update the imports. The exported names are the same:
 
 | Before                        | After                                                   |
 | ----------------------------- | ------------------------------------------------------- |
