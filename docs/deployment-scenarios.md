@@ -43,7 +43,7 @@ Reference:
 
 ## 3) Collaborative shared rooms with `sqlrooms server` (coming soon)
 
-> SQLRooms has no built-in shared editing today. The experimental Loro sync was removed; [#1126](https://github.com/sqlrooms/sqlrooms/issues/1126) tracks its successor.
+> SQLRooms has no built-in shared editing today. The experimental Loro sync was removed; [#1134](https://github.com/sqlrooms/sqlrooms/issues/1134) tracks its successor.
 
 Use server-backed sessions when many users need to see and edit the same analytical workspace in near real time.
 

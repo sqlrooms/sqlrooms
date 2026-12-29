@@ -88,7 +88,7 @@ wrap it so it only gets the first two arguments, for example
 
 SQLRooms no longer includes the experimental Loro sync path. **There is no
 built-in replacement for shared editing in this release.**
-[#1126](https://github.com/sqlrooms/sqlrooms/issues/1126) tracks its successor.
+[#1134](https://github.com/sqlrooms/sqlrooms/issues/1134) tracks its successor.
 Local editing, workspace persistence and the DuckDB WebSocket connector are
 unchanged.
 
