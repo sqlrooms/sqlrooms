@@ -252,7 +252,7 @@ importers:
         version: link:../../packages/duckdb
       '@sqlrooms/mcp':
         specifier: workspace:*
-        version: link:../../packages/mcp
+        version: link:../../experimental/mcp
       '@sqlrooms/mosaic':
         specifier: workspace:*
         version: link:../../packages/mosaic
@@ -373,7 +373,7 @@ importers:
         version: link:../../packages/layout
       '@sqlrooms/mcp':
         specifier: workspace:*
-        version: link:../../packages/mcp
+        version: link:../../experimental/mcp
       '@sqlrooms/mosaic':
         specifier: workspace:*
         version: link:../../packages/mosaic
@@ -3021,6 +3021,46 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  experimental/mcp:
+    dependencies:
+      '@sqlrooms/duckdb':
+        specifier: workspace:*
+        version: link:../../packages/duckdb
+      '@sqlrooms/room-shell':
+        specifier: workspace:*
+        version: link:../../packages/room-shell
+      '@sqlrooms/room-store':
+        specifier: workspace:*
+        version: link:../../packages/room-store
+      ajv:
+        specifier: ^8.17.1
+        version: 8.20.0
+      react:
+        specifier: 19.2.1
+        version: 19.2.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+      zustand:
+        specifier: ^5.0.8
+        version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
+    devDependencies:
+      '@jest/globals':
+        specifier: ^30.3.0
+        version: 30.4.1(supports-color@8.1.1)
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
+      apache-arrow:
+        specifier: 17.0.0
+        version: 17.0.0
+      jest:
+        specifier: 30.4.2
+        version: 30.4.2(@types/node@24.12.4)(supports-color@8.1.1)
+      ts-jest:
+        specifier: ^29.4.4
+        version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
+
   experimental/notebook:
     dependencies:
       '@paralleldrive/cuid2':
@@ -4159,46 +4199,6 @@ importers:
       '@sqlrooms/preset-jest':
         specifier: workspace:*
         version: link:../preset-jest
-      ts-jest:
-        specifier: ^29.4.4
-        version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
-
-  packages/mcp:
-    dependencies:
-      '@sqlrooms/duckdb':
-        specifier: workspace:*
-        version: link:../duckdb
-      '@sqlrooms/room-shell':
-        specifier: workspace:*
-        version: link:../room-shell
-      '@sqlrooms/room-store':
-        specifier: workspace:*
-        version: link:../room-store
-      ajv:
-        specifier: ^8.17.1
-        version: 8.20.0
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-      zustand:
-        specifier: ^5.0.8
-        version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
-    devDependencies:
-      '@jest/globals':
-        specifier: ^30.3.0
-        version: 30.4.1(supports-color@8.1.1)
-      '@types/jest':
-        specifier: ^30.0.0
-        version: 30.0.0
-      apache-arrow:
-        specifier: 17.0.0
-        version: 17.0.0
-      jest:
-        specifier: 30.4.2
-        version: 30.4.2(@types/node@24.12.4)(supports-color@8.1.1)
       ts-jest:
         specifier: ^29.4.4
         version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
