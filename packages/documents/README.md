@@ -51,7 +51,6 @@ import {
   createMarkdownDocumentsSlice,
   createMarkdownDocumentBlockDefinition,
 } from '@sqlrooms/documents';
-import {createDocumentsCrdtMirror} from '@sqlrooms/documents/crdt';
 import {
   createArtifactTypeFromStatefulBlock,
   defineArtifactTypes,
@@ -351,6 +350,16 @@ The slice can create block documents, replace the Tiptap JSON body, and
 append/insert/update/remove/reorder top-level blocks. Supported block DTOs
 include headings, paragraphs, lists, todos, images, chart images,
 standalone chart blocks, and direct stateful blocks.
+
+A `todo` block with one task has `checked` and `text`. A task list with several
+has `items: [{checked, text}]` instead. Provide one form or the other.
+
+Text content that these types cannot hold without losing part of it is read as
+an `unsupported` block with its `nodeType` and complete Tiptap `node`. This
+includes code blocks, tables, blockquotes, horizontal rules, nested lists,
+lists with paragraph IDs, ordered lists with custom numbering or a start
+other than 1, and headings below level 3. Commands can
+read, move and remove these blocks, but not create or update them.
 
 `BlockDocumentArtifact` and `BlockDocumentEditor` provide the first rich
 editor surface for this structured state. `BlockDocumentArtifact` injects an
@@ -787,30 +796,6 @@ such as the question a chart should answer or the job an embedded dashboard
 should serve. It is persisted with the block, unlike transient mutation
 metadata.
 
-## CRDT
-
-`@sqlrooms/documents/crdt` exposes Loro Mirror bindings for document state:
-
-```ts
-createCrdtSlice({
-  mirrors: {
-    documentState: createDocumentsCrdtMirror(),
-  },
-});
-```
-
-`createDocumentsCrdtMirror()` syncs Markdown bodies, block document Tiptap JSON
-content, document-owned assets, standalone chart block configs, block document
-and Markdown artifact metadata, and their artifact tab order.
-The current artifact selection is kept local.
-
-The mirror syncs `block-document` and `markdown-document` artifact metadata without
-legacy aliases. Pre-release sync snapshots and saved AI context are not migrated;
-reset incompatible development state when upgrading.
-
-Hosted dashboard state should continue to use the host app's Mosaic persistence,
-or a future Mosaic-specific CRDT mirror.
-
 ## Knowledge Index
 
 `buildKnowledgeIndex` is a pure derived index. It does not persist data.
@@ -835,12 +820,11 @@ use `markdown-document.*`. Use `createMarkdownDocumentsSlice`,
 `createMarkdownDocumentCommands` provides the command family. These replace the
 former generic `DocumentsSlice*` APIs and `markdown.*` commands.
 
-The room state and CRDT field both use `markdownDocuments`. The CLI migrates local
+The room state uses `markdownDocuments`. The CLI migrates local
 workspace snapshots from the persisted `documents` slice and `markdown` artifact/block
 types, preserving document content and assets. If both slice keys exist, canonical
-records take precedence while disjoint legacy records are retained. Experimental
-CRDT snapshots and saved AI context are not migrated; reset incompatible development
-sync and saved-session state when upgrading.
+records take precedence while disjoint legacy records are retained. Saved AI
+context is not migrated; reset saved-session state when upgrading.
 `DocumentAsset` stays shared by both document families.
 
 ## Tailwind CSS

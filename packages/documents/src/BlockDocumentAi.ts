@@ -57,6 +57,8 @@ export type BlockDocumentBlockSummary = {
   blockId: string;
   index: number;
   type: string;
+  /** Tiptap node type of an `unsupported` block, such as `codeBlock`. */
+  nodeType?: string;
   title?: string;
   caption?: string;
   tableName?: string;

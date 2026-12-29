@@ -5,6 +5,7 @@ import {
   isDirectGeoArrowEncoding,
 } from './geoarrow';
 import type {
+  GeoJsonBinaryOptions,
   GeometryEncodingHint,
   PreparedDeckDataset,
   PreparedGeoArrowLayerData,
@@ -124,8 +125,12 @@ export function prepareDeckDataset(
       geoArrowCache.set(cacheKey, prepared);
       return prepared;
     },
-    getGeoJsonBinaryData(geometryColumnOverride?: string) {
-      const cacheKey = geometryColumnOverride ?? '__default__';
+    getGeoJsonBinaryData(
+      geometryColumnOverride?: string,
+      options?: GeoJsonBinaryOptions,
+    ) {
+      const positionPrecision = options?.positionPrecision ?? 'float32';
+      const cacheKey = `${positionPrecision}:${geometryColumnOverride ?? '__default__'}`;
       const cached = geoJsonBinaryCache.get(cacheKey);
       if (cached) {
         return cached;
@@ -133,11 +138,12 @@ export function prepareDeckDataset(
 
       const resolved = resolveGeometry(geometryColumnOverride);
       const binaryData = resolved.nativeGeoArrow
-        ? buildNativeGeoArrowBinaryData(table, resolved)
+        ? buildNativeGeoArrowBinaryData(table, resolved, {positionPrecision})
         : wkbGeometryDecoder.toGeoJsonBinary(
             table,
             resolved.columnName,
             resolved.encoding,
+            {positionPrecision},
           );
 
       geoJsonBinaryCache.set(cacheKey, binaryData);

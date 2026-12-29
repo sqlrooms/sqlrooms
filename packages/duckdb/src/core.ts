@@ -54,6 +54,13 @@ export {
 } from './DuckDbSliceCore';
 
 export {
+  HIDDEN_APP_SCHEMA_PREFIX,
+  HIDDEN_NAME_PREFIX,
+  isHiddenCatalogName,
+  isHiddenName,
+} from './hiddenNames';
+
+export {
   loadSchemaCatalog,
   type LoadSchemaCatalogFilterFunction,
   type LoadSchemaCatalogOptions,
@@ -95,6 +102,8 @@ export {
   joinStatements,
   literalToSQL,
   load,
+  loadDuckDbExtensions,
+  makeLoadExtensionsSql,
   loadCSV,
   loadJSON,
   loadObjects,
@@ -126,6 +135,7 @@ export {
   type DataTable,
   type DbSchemaNode,
   type DuckDbConnector,
+  type DuckDbExtensionSpec,
   type FunctionSuggestion,
   type SplitSqlStatementsOptions,
   type FullTableIdentity,

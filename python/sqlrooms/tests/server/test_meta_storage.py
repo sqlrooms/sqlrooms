@@ -1,6 +1,8 @@
-import json
 import asyncio
+import json
 
+import duckdb
+import pytest
 
 from sqlrooms.server.runtime import DuckDBRuntime
 
@@ -33,10 +35,6 @@ def test_meta_storage_main_db(tmp_path):
         if isinstance(payload, str):
             payload = json.loads(payload)
         assert payload == {"ok": True}
-
-        asyncio.run(runtime.save_crdt_snapshot("room1", b"\x01\x02\x03"))
-        loaded = asyncio.run(runtime.load_crdt_snapshot("room1"))
-        assert loaded == b"\x01\x02\x03"
     finally:
         asyncio.run(runtime.close())
 
@@ -69,16 +67,64 @@ def test_meta_storage_attached_db(tmp_path):
         if isinstance(payload, str):
             payload = json.loads(payload)
         assert payload == {"mode": "attached"}
+    finally:
+        asyncio.run(runtime.close())
 
-        asyncio.run(runtime.save_crdt_snapshot("room2", b"\xaa\xbb"))
-        loaded = asyncio.run(runtime.load_crdt_snapshot("room2"))
-        assert loaded == b"\xaa\xbb"
 
-        # Ensure it really went to the attached namespace.
-        row2 = _query_one_sync(
-            runtime,
-            "SELECT snapshot FROM meta.sync_rooms WHERE room_id='room2' LIMIT 1",
+@pytest.mark.parametrize("attached", [False, True])
+def test_opening_preserves_snapshots_from_removed_sync(tmp_path, attached):
+    """Workspaces written by releases with experimental sync keep their snapshots."""
+    main_db = tmp_path / "main.db"
+    meta_db = tmp_path / "meta.db"
+    schema = "main" if attached else "__sqlrooms"
+    legacy_path = str(meta_db if attached else main_db)
+    with duckdb.connect(legacy_path) as db:
+        db.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
+        db.execute(
+            f"CREATE TABLE {schema}.ui_state (key TEXT PRIMARY KEY, "
+            "payload_json JSON, updated_at TIMESTAMPTZ DEFAULT now())"
         )
-        assert row2 is not None and row2[0] == b"\xaa\xbb"
+        db.execute(
+            f"CREATE TABLE {schema}.sync_rooms (room_id TEXT PRIMARY KEY, "
+            "snapshot BLOB, updated_at TIMESTAMPTZ DEFAULT now())"
+        )
+        db.execute(
+            f"INSERT INTO {schema}.sync_rooms(room_id, snapshot) VALUES ('room', ?)",
+            [b"\x01\x02"],
+        )
+
+    for value in (1, 2):
+        runtime = DuckDBRuntime(
+            str(main_db),
+            tmp_path,
+            extensions=[],
+            meta_db_path=str(meta_db) if attached else None,
+        )
+        asyncio.run(runtime.start())
+        try:
+            _query_one_sync(
+                runtime,
+                "INSERT OR REPLACE INTO __sqlrooms.ui_state(key, payload_json) "
+                f"VALUES ('default', '{{\"value\": {value}}}')",
+            )
+        finally:
+            asyncio.run(runtime.close())
+
+    with duckdb.connect(legacy_path, read_only=True) as db:
+        assert db.execute(
+            f"SELECT room_id, snapshot FROM {schema}.sync_rooms"
+        ).fetchall() == [("room", b"\x01\x02")]
+        payload = db.execute(f"SELECT payload_json FROM {schema}.ui_state").fetchone()
+        assert json.loads(payload[0]) == {"value": 2}
+
+
+def test_new_workspace_has_no_sync_table(tmp_path):
+    runtime = DuckDBRuntime(str(tmp_path / "main.db"), tmp_path, extensions=[])
+    asyncio.run(runtime.start())
+    try:
+        assert _query_one_sync(
+            runtime,
+            "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'sync_rooms'",
+        ) == (0,)
     finally:
         asyncio.run(runtime.close())

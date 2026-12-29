@@ -1,5 +1,7 @@
-import {createOpenAICompatible} from '@ai-sdk/openai-compatible';
-import type {AiSliceState} from '@sqlrooms/ai-core';
+import {
+  createOpenAiCompatibleChatModel,
+  type AiSliceState,
+} from '@sqlrooms/ai-core';
 import type {StoreApi} from '@sqlrooms/room-store';
 import type {LanguageModel} from 'ai';
 
@@ -10,13 +12,14 @@ import type {LanguageModel} from 'ai';
 export function getModel(store: StoreApi<AiSliceState>): LanguageModel {
   const state = store.getState();
   const currentSession = state.ai.getCurrentSession();
-  const provider = currentSession?.modelProvider || 'openai';
-  const modelId = currentSession?.model || 'gpt-4o';
+  const selected = state.ai.getSelectedModel();
+  const provider = currentSession?.modelProvider || selected.modelProvider;
+  const modelId = currentSession?.model || selected.model;
 
-  return createOpenAICompatible({
-    apiKey: state.ai.getApiKeyFromSettings(),
-    name: provider || '',
-    baseURL: state.ai.getBaseUrlFromSettings() || 'https://api.openai.com/v1',
-    includeUsage: true,
-  }).chatModel(modelId);
+  return createOpenAiCompatibleChatModel({
+    provider,
+    modelId,
+    apiKey: state.ai.getApiKeyFromSettings(provider, modelId),
+    baseUrl: state.ai.getBaseUrlFromSettings(provider, modelId) || undefined,
+  });
 }

@@ -12,7 +12,7 @@ import {
   LayoutPanelNode,
   LayoutSplitNode,
   LayoutTabsNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {createContext, FC, PropsWithChildren, useContext} from 'react';
 import type {
   LayoutPath,

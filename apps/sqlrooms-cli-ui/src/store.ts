@@ -16,6 +16,7 @@ import {
   createAiSettingsSlice,
   createAiSlice,
   createDefaultAiToolRenderers,
+  DEFAULT_OPENAI_MODEL,
 } from '@sqlrooms/ai';
 import {
   createHtmlAppRuntimeSlice,
@@ -31,21 +32,13 @@ import {DeckMapsSliceConfig} from '@sqlrooms/deck';
 import {createDeckMapDashboardSliceOptions} from '@sqlrooms/deck/mosaic';
 import {
   arrowTableToJson,
-  createDefaultLoadTableSchemasFilter,
   defaultLoadSchemaCatalogFilter,
   escapeVal,
   isReadOnlySqlSelect,
   makeQualifiedTableName,
   QualifiedTableName,
   quoteParsedRawSqlTableReference,
-  type SchemaCatalogFilterEntry,
 } from '@sqlrooms/duckdb';
-import {
-  CrdtSliceState,
-  createCrdtSlice,
-  createIndexedDbDocStorage,
-  createWebSocketSyncConnector,
-} from '@sqlrooms/crdt';
 import {
   createDefaultChartTypes,
   createDefaultMosaicDashboardPanelRenderers,
@@ -90,7 +83,6 @@ import {
   createMarkdownDocumentsSlice,
   MarkdownDocumentsSliceConfig,
 } from '@sqlrooms/documents';
-import {createDocumentsCrdtMirror} from '@sqlrooms/documents/crdt';
 import {toast} from '@sqlrooms/ui';
 import {artifactChatAssociationMiddleware} from './artifactChatAssociation';
 import {createCliArtifactTypes} from './artifactTypes';
@@ -146,14 +138,8 @@ const defaultProviderFromConfig =
 const defaultModelFromProvider =
   runtimeAiProviders[defaultProviderFromConfig]?.models?.[0]?.modelName;
 const defaultModelFromConfig =
-  runtimeConfig.llmModel || defaultModelFromProvider || 'gpt-4o-mini';
+  runtimeConfig.llmModel || defaultModelFromProvider || DEFAULT_OPENAI_MODEL;
 const CLI_PYTHON_EXECUTION_TIMEOUT_MS = 120_000;
-const CRDT_STORAGE_KEY = [
-  'sqlrooms-cli',
-  runtimeConfig.metaNamespace || '__sqlrooms',
-  runtimeConfig.dbPath || 'memory',
-  'documents',
-].join(':');
 const AI_SETTINGS_TOML_SAVE_DEBOUNCE_MS = 500;
 
 function getDefaultWorkspaceTitle(config: RuntimeConfig) {
@@ -190,31 +176,6 @@ function migrateCliRoomConfig(roomConfig: unknown) {
   }
 
   return roomConfig;
-}
-
-function createCliCrdtSyncConnector() {
-  if (!runtimeConfig.syncEnabled) return undefined;
-  return createWebSocketSyncConnector({
-    url:
-      runtimeConfig.crdtWsUrl || runtimeConfig.wsUrl || 'ws://localhost:4000',
-    roomId:
-      runtimeConfig.crdtRoomId ||
-      `sqlrooms-cli:${runtimeConfig.metaNamespace || '__sqlrooms'}:${runtimeConfig.dbPath || 'memory'}`,
-    token: runtimeConfig.wsAuthToken,
-    sendSnapshotOnConnect: false,
-  });
-}
-
-function createDisabledCrdtState(): CrdtSliceState {
-  return {
-    crdt: {
-      status: 'idle',
-      connectionStatus: 'idle',
-      setConnectionStatus: () => {},
-      initialize: async () => {},
-      destroy: async () => {},
-    },
-  };
 }
 
 const baseLoadFile = connector.loadFile.bind(connector);
@@ -843,38 +804,21 @@ export const {roomStore, useRoomStore} = createRoomStore<RoomState>(
               },
               diagnostics: runtimeConfig.dbBridge?.diagnostics ?? [],
               duckDb: {
-                loadTableSchemasFilter: (() => {
-                  const filter = createDefaultLoadTableSchemasFilter();
-                  return (table: QualifiedTableName) => {
-                    return (
-                      filter(table) &&
-                      !(
-                        table.database === get().db.currentDatabase &&
-                        table.schema === 'mosaic'
-                      )
-                    );
-                  };
-                })(),
-                loadSchemaCatalogFilter: (entry: SchemaCatalogFilterEntry) => {
-                  if (!defaultLoadSchemaCatalogFilter(entry)) {
-                    return false;
-                  }
-                  if (
+                loadTableSchemasFilter: (table, metadata, defaultFilter) =>
+                  defaultFilter(table, metadata) &&
+                  !(
+                    table.database === get().db.currentDatabase &&
+                    table.schema === 'mosaic'
+                  ),
+                // The default already applies the table filter to table
+                // entries, so only the schema needs hiding here.
+                loadSchemaCatalogFilter: (entry, metadata, defaultFilter) =>
+                  defaultFilter(entry, metadata) &&
+                  !(
                     entry.type === 'schema' &&
                     entry.database === get().db.currentDatabase &&
                     entry.schema === 'mosaic'
-                  ) {
-                    return false;
-                  }
-                  if (
-                    entry.type === 'table' &&
-                    entry.table.database === get().db.currentDatabase &&
-                    entry.table.schema === 'mosaic'
-                  ) {
-                    return false;
-                  }
-                  return true;
-                },
+                  ),
               },
             },
           },
@@ -921,16 +865,6 @@ export const {roomStore, useRoomStore} = createRoomStore<RoomState>(
         ...createCanvasSlice()(set, get, store),
 
         ...createMarkdownDocumentsSlice()(set, get, store),
-
-        ...(runtimeConfig.syncEnabled
-          ? createCrdtSlice<RoomState>({
-              storage: createIndexedDbDocStorage({key: CRDT_STORAGE_KEY}),
-              sync: createCliCrdtSyncConnector(),
-              mirrors: {
-                documentState: createDocumentsCrdtMirror<RoomState>(),
-              },
-            })(set, get, store)
-          : createDisabledCrdtState()),
 
         ...createWebContainerSlice({
           autoInitialize: false,

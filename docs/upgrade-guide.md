@@ -8,7 +8,7 @@ This document provides detailed guidance for upgrading between different version
 
 When upgrading, please follow the version-specific instructions below that apply to your project. If you encounter any issues during the upgrade process, please refer to our [GitHub issues](https://github.com/sqlrooms/sqlrooms/issues) or contact support.
 
-## 0.29.0 (upcoming)
+## 0.30.0 (upcoming)
 
 ### `@sqlrooms/duckdb`: resolvers must support `exports` maps
 
@@ -100,12 +100,205 @@ defined in it:
 DROP SCHEMA IF EXISTS mosaic CASCADE;
 ```
 
-### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (deprecated)
+### `@sqlrooms/duckdb`, `@sqlrooms/ai`, `@sqlrooms/mcp`: one hidden-name check
+
+The data source panel, `db.tables` and the agent table tools now share
+`isHiddenCatalogName` from `@sqlrooms/duckdb`: any database, schema or table
+whose name starts with `__sqlrooms` (now ignoring case), and DuckDB's `temp`
+database, is hidden. Previously `list_tables` in `@sqlrooms/ai` hid only schemas
+starting with `__sqlrooms_`, so with a custom or `null` table filter it could list
+`__sqlrooms*` tables and databases, `read_table_schema` could read them, and the
+table context in the default AI instructions could include them.
+
+For an app's own hidden tables, use a schema named with `HIDDEN_APP_SCHEMA_PREFIX`
+(`__sqlrooms_app_`), for example `__sqlrooms_app_myapp`.
+
+### `@sqlrooms/duckdb`: schema filters receive the default filter
+
+`loadTableSchemasFilter` and `loadSchemaCatalogFilter` on `createDuckDbSlice`
+now get the default filter as a third argument, so a custom filter can keep the
+default hiding: `(table, metadata, defaultFilter) => defaultFilter(table, metadata) && ...`.
+The catalog filter's default applies your `loadTableSchemasFilter` to table
+entries, so a catalog filter no longer needs to repeat its table rules.
+If you pass a function that has its own optional third parameter directly,
+wrap it so it only gets the first two arguments, for example
+`(table, metadata) => myFilter(table, metadata)`.
+
+### `@sqlrooms/layout-config` and `@sqlrooms/sql-editor-config` removed (breaking)
+
+Both schema packages are now part of other packages. If you depend on them directly,
+replace them in your dependencies with `@sqlrooms/room-config` or
+`@sqlrooms/sql-editor`, and update the imports. The exported names are the same:
+
+| Before                        | After                                                   |
+| ----------------------------- | ------------------------------------------------------- |
+| `@sqlrooms/layout-config`     | `@sqlrooms/room-config`                                 |
+| `@sqlrooms/sql-editor-config` | `@sqlrooms/sql-editor/config` or `@sqlrooms/sql-editor` |
+
+`@sqlrooms/sql-editor/config` doesn't load React. Persisted state is unchanged.
+
+### `@sqlrooms/documents`: blocks no longer lose content (breaking types)
+
+Reading a task list used to return only its first task, and code blocks, tables
+and blockquotes were missing from `getBlocks()` and the document commands. Two
+changes to `BlockDocumentBlock` fix this:
+
+- **`todo`:** a list with several tasks has `items: [{checked, text}]` instead of
+  `checked` and `text`, which are now optional in the type. A single task still
+  uses `checked` and `text`, and existing input keeps working.
+- **`unsupported`:** new block type for text content that the other types would
+  lose part of. It has the Tiptap `nodeType` and the complete `node`. Nested
+  lists, lists with paragraph IDs, ordered lists with custom numbering or a
+  start other than 1, and headings below level 3 are
+  now read this way too, so `update-block` rejects them instead of dropping
+  content.
+
+If you switch over `block.type`, handle `unsupported`. If you read `todo` blocks,
+check `items` first. Saved documents do not need migrating.
+
+### Experimental Loro sync removed (breaking)
+
+SQLRooms no longer includes the experimental Loro sync path. **There is no
+built-in replacement for shared editing in this release.**
+[#1134](https://github.com/sqlrooms/sqlrooms/issues/1134) tracks its successor.
+Local editing, workspace persistence and the DuckDB WebSocket connector are
+unchanged.
+
+| Removed                                                               | What to do                                            |
+| --------------------------------------------------------------------- | ----------------------------------------------------- |
+| `@sqlrooms/crdt`, including `@sqlrooms/crdt/documents`                | Stay on 0.29, or own the Loro integration in your app |
+| `@sqlrooms/documents/crdt` and `createDocumentsCrdtMirror()`          | As above                                              |
+| `@sqlrooms/canvas/crdt` and `createCanvasCrdtMirror()`                | Remove the import and persist the canvas locally      |
+| `sqlrooms --experimental-sync` and `--sync`                           | Remove the flag; it now exits with an error           |
+| `sync_enabled`, `allow_client_snapshots` and `sync_storage` in Python | Remove the argument                                   |
+| `crdt-join` and `crdt-snapshot` WebSocket messages                    | None; the server replies with an error                |
+| The `sync` and `canvas-sync` examples                                 | See `canvas` and `query-websocket`                    |
+
+If a CRDT mirror was your app's only storage, edits are lost on reload once you
+remove it. Add the slices your app needs to `sliceConfigSchemas` in
+`persistSliceConfigs()`:
+
+- **Canvas:** `canvas: CanvasSliceConfig` and `cells: CellsSliceConfig`. Cell
+  content lives in the `cells` slice, and the canvas skips nodes whose cell is
+  missing.
+- **Documents:** `markdownDocuments: MarkdownDocumentsSliceConfig`,
+  `blockDocuments: BlockDocumentsSliceConfig` and
+  `artifacts: ArtifactsSliceConfig`, for the ones you use.
+
+If you pass your own `partialize` or `merge`, update those callbacks to save and
+restore the added slices too. They replace the generated ones, so adding a schema
+alone has no effect.
+
+`@sqlrooms/crdt` also turned off Immer's auto-freeze for the whole page. Without
+it, state produced by Immer is frozen again, so code that mutates store state
+directly will throw. Update state through slice actions or `produce()`.
+
+#### Recover work from sync snapshots
+
+The CLI saved synced documents to the regular workspace state as well, so most
+workspaces reopen with their content. Work can exist only in a snapshot if a
+session ended before the workspace was saved, or if an app used
+`@sqlrooms/crdt` as its only storage.
+
+Upgrading does not read, change or delete `sync_rooms` tables or browser data.
+Stop SQLRooms, back up your files, and export the snapshots at any time:
+
+1. Save this as `export_sync_snapshots.py`:
+
+   ```python
+   import json, pathlib, sys
+   import duckdb
+   from loro import LoroDoc
+
+   source, output = map(pathlib.Path, sys.argv[1:3])
+   output.mkdir(parents=True, exist_ok=True)
+   if source.suffix == ".loro":
+       snapshots = [(source.stem, source.read_bytes())]
+   else:
+       snapshots = []
+       with duckdb.connect(str(source), read_only=True) as db:
+           tables = db.execute(
+               "SELECT schema_name FROM duckdb_tables() WHERE table_name = 'sync_rooms'"
+           ).fetchall()
+           for (schema,) in tables:
+               name = schema.replace('"', '""')
+               snapshots += db.execute(
+                   f'SELECT room_id, snapshot FROM "{name}".sync_rooms'
+               ).fetchall()
+   for index, (room, data) in enumerate(snapshots):
+       doc = LoroDoc()
+       doc.import_(data)
+       target = output / f"{source.stem}-{index}.json"
+       content = {"room": room, "state": doc.get_deep_value()}
+       with target.open("x", encoding="utf-8") as file:  # Never overwrite an export
+           json.dump(content, file, indent=2, ensure_ascii=False)
+       print(f"{room} -> {target}")
+   if not snapshots:
+       print("No sync snapshots found")
+   ```
+
+2. Run it on the workspace database. If you used `--meta-db`, run it on that file
+   instead:
+
+   ```sh
+   uv run --no-project --with 'duckdb>=2,<2.1' --with 'loro>=1.10,<2' \
+     python export_sync_snapshots.py workspace.duckdb recovered
+   ```
+
+3. Copy what you need from the JSON files into a new document. In CLI snapshots,
+   `state.documentState` holds `markdownDocuments` (each with its `markdown`
+   body), `blockDocuments` (Tiptap JSON) and `artifacts` (titles).
+
+Each browser also kept its own copy in IndexedDB. To export it, open the same
+address and port you used before, then run this in the browser console. If your app
+passed `dbName` or `storeName` to `createIndexedDbDocStorage()`, change the first
+two lines to match:
+
+```js
+const dbName = 'sqlrooms-crdt';
+const storeName = 'docs';
+const databases = await indexedDB.databases();
+if (!databases.some(({name}) => name === dbName)) {
+  throw new Error('No sync snapshots in this browser');
+}
+const done = (request) =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+const db = await done(indexedDB.open(dbName));
+const store = db.transaction(storeName).objectStore(storeName);
+const [keys, values] = await Promise.all([
+  done(store.getAllKeys()),
+  done(store.getAll()),
+]);
+db.close();
+keys.forEach((key, index) => {
+  // Some older snapshots were stored as base64 text.
+  const value = values[index];
+  const bytes =
+    typeof value === 'string'
+      ? Uint8Array.from(atob(value), (char) => char.charCodeAt(0))
+      : value;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([bytes]));
+  link.download = `${String(key).replace(/[^\w.-]+/g, '_')}.loro`;
+  link.click();
+});
+```
+
+Run the script on each downloaded `.loro` file; they can share one output folder. If your app used
+`createLocalStorageDocStorage()`, its snapshot is a base64 string under the key
+you chose; decode it to a `.loro` file first. Snapshots from in-memory servers
+are not recoverable from the server after it stops.
+
+### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (breaking)
 
 The Kepler.gl integration now lives in the
 [kepler.gl repository](https://github.com/keplergl/kepler.gl/tree/master/src/sqlrooms)
 and is published as `@kepler.gl/sqlrooms`. `@sqlrooms/kepler` and
-`@sqlrooms/kepler-config` are deprecated and will not receive further updates.
+`@sqlrooms/kepler-config` have been removed from this repository. Versions already
+on npm stay available but are deprecated and will not receive further updates.
 
 Swap the dependency and update imports:
 
@@ -144,8 +337,31 @@ that same version. Otherwise npm installs a second copy inside
 Check the pins for the version you install, for example
 `npm view @kepler.gl/sqlrooms@3.3.0-alpha.19 dependencies`.
 
-If your Tailwind CSS scans `@sqlrooms/*/dist/` for classes, add the new package.
-Otherwise Kepler-specific utilities are not generated:
+Update your Tailwind CSS too, or the build fails or misses Kepler's classes.
+`@kepler.gl/sqlrooms` has no `tailwind.css` entry, so add its `dist` folder as a
+source.
+
+If you import `@sqlrooms/kepler/tailwind.css`, replace that import. Import the
+`@sqlrooms/room-shell` entry directly, because the old one included it:
+
+```css
+/* Before */
+@import '@sqlrooms/kepler/tailwind.css';
+
+/* After */
+@import '@sqlrooms/room-shell/tailwind.css';
+@source '../node_modules/@kepler.gl/sqlrooms/dist/';
+```
+
+The old entry also covered `@sqlrooms/s3-browser`. If you render `KeplerS3Browser`,
+install `@sqlrooms/s3-browser` directly and add its `dist` folder as a source too:
+
+```css
+@source '../node_modules/@sqlrooms/s3-browser/dist/';
+```
+
+The `tailwind.css` entries were added after `0.29.0`. With that version, or if you
+already scan `@sqlrooms/*/dist/`, add the new package next to that source:
 
 ```css
 @source '../node_modules/@sqlrooms/*/dist/';
@@ -154,6 +370,41 @@ Otherwise Kepler-specific utilities are not generated:
 
 `@source` paths are relative to the stylesheet. The example assumes it is at
 `src/index.css`; adjust the `../` prefix if yours lives elsewhere.
+
+### `@sqlrooms/s3-browser` and `@sqlrooms/s3-browser-config` removed (breaking)
+
+Both packages are no longer maintained and are not part of new SQLRooms releases.
+There is no direct replacement. Published versions stay available on npm, but they
+depend on the SQLRooms version they were released with. To use them with newer
+versions, copy the
+[components](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser/src)
+and [schemas](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser-config/src)
+you need into your app.
+
+`@kepler.gl/sqlrooms` versions up to at least 3.3.0-alpha.48 still need
+`@sqlrooms/s3-browser`. With those, keep all `@sqlrooms/*` packages at `0.29.0`.
+
+### `@sqlrooms/room-shell`: failed data sources keep their status
+
+A schema refresh no longer marks every data source whose table exists as
+`READY`. That used to hide a failed replacement while the previous table was
+still there, so `areDatasetsReady()` could return `true` after a failed load.
+Now only a load of the table's current source sets `READY` or `ERROR`. Sources
+with no status yet still start `READY` when their table already exists.
+
+If your code relied on a schema refresh to mark a source ready after loading its
+table yourself, set the status explicitly, for example with
+`addDataSource(dataSource, DataSourceStatus.READY)`. Adding a file or URL source
+with `addDataSource` now downloads it again even if it loaded or failed before,
+unless the same file or URL is still loading into that table.
+
+File and URL sources now replace an existing table when they load; before, the
+old table was silently kept unless `loadOptions.replace` was `true`. Set
+`loadOptions.replace` to `false` to keep the old behavior. During room
+initialization, a source whose table already exists is not loaded again. This
+includes SQL sources, whose query could previously run again at startup.
+
+## 0.29.0
 
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
@@ -180,8 +431,7 @@ and command callers:
 | `buildKnowledgeIndex({documents, artifacts})`       | `buildKnowledgeIndex({markdownDocuments, artifacts})`               |
 
 Persist `MarkdownDocumentsSliceConfig` under the `markdownDocuments` key.
-`DocumentAsset` and `createDocumentsCrdtMirror()` remain shared by both document
-families and keep their names.
+`DocumentAsset` remains shared by both document families and keeps its name.
 
 `createBlockDocumentCommands()` and `createPythonBlockCommands()` no longer
 accept `artifactType`, `artifactLabel`, or `commandNamespace`. Remove those
@@ -192,8 +442,7 @@ retains `defaultTitle`.
 
 `createBlockDocumentCommandIds()` no longer accepts a namespace argument.
 `createBlockDocumentCommandAiAdapter()` no longer accepts
-`isBlockDocumentArtifact`, and `createDocumentsCrdtMirror()` no longer accepts
-`blockDocumentArtifactTypes`.
+`isBlockDocumentArtifact`.
 
 #### Persisted workspace data
 
@@ -209,10 +458,8 @@ migration before parsing with the new schema; the package schema does not
 rename the outer slice key automatically. Preserve both the Markdown content
 and the document-owned asset map when moving each record.
 
-The CRDT Markdown field is also named `markdownDocuments`. Experimental CRDT
-snapshots and saved AI context are not migrated. Reset incompatible development
-sync snapshots and saved sessions when upgrading; this does not replace the
-local workspace migration above.
+Saved AI context is not migrated. Reset saved sessions when upgrading; this does
+not replace the local workspace migration above.
 
 ### `@sqlrooms/artifacts`: artifact AI sessions use pure many-to-many associations (breaking)
 
@@ -332,7 +579,7 @@ import {ArtifactsSliceConfig} from '@sqlrooms/artifacts';
 import {
   KeplerSliceConfig,
   migrateKeplerTabsToArtifacts,
-} from '@sqlrooms/kepler-config';
+} from '@kepler.gl/sqlrooms/config';
 
 const migrated = migrateKeplerTabsToArtifacts(rawKeplerConfig, {
   artifactType: 'kepler-map',

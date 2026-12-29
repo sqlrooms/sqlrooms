@@ -3,7 +3,7 @@ import {
   getVisibleTabChildren,
   LayoutNode,
   LayoutTabsNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {LayoutPath} from '../../types';
 import {useMemo} from 'react';
 import {useTabsNodeContext} from '../../LayoutNodeContext';

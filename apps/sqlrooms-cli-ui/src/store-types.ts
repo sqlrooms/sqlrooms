@@ -5,7 +5,6 @@ import {type ArtifactAiSliceState} from '@sqlrooms/artifacts/ai';
 import type {DeckMapsSliceState} from '@sqlrooms/deck';
 import {CanvasSliceState} from '@sqlrooms/canvas';
 import {CellsSliceState} from '@sqlrooms/cells';
-import {CrdtSliceState} from '@sqlrooms/crdt';
 import {
   BlockDocumentsSliceState,
   BlockSettingsSliceState,
@@ -61,7 +60,6 @@ export type RoomState = RoomShellSliceState &
   MarkdownDocumentsSliceState &
   BlockDocumentsSliceState &
   BlockSettingsSliceState &
-  CrdtSliceState &
   WebContainerSliceState &
   DbSettingsSliceState & {
     workspaceUi: {

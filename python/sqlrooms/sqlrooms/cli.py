@@ -54,6 +54,18 @@ DEFAULT_CAPABILITY_PROFILE = "default"
 EXPERIMENTAL_CAPABILITY_PROFILE = "experimental"
 
 
+def _reject_removed_sync(value: bool) -> None:
+    """Fail while parsing, so the flag is rejected before any subcommand runs."""
+    if value:
+        typer.echo(
+            "--experimental-sync and --sync were removed; shared editing is not available. "
+            "Existing sync snapshots are left untouched. Recovery steps: "
+            "https://sqlrooms.org/upgrade-guide#experimental-loro-sync-removed-breaking",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+
 def _get_cli_version() -> str:
     package_json = Path(__file__).resolve().parents[1] / "package.json"
     try:
@@ -549,15 +561,13 @@ def main(
         "--profile",
         help="Named capability profile: default, experimental, or document-charts-maps. Overrides [app].profile from the config file.",
     ),
-    experimental_sync: bool = typer.Option(
+    _removed_sync: bool = typer.Option(
         False,
         "--experimental-sync",
-        help="Enable experimental sync (CRDT) over WebSocket (Loro). Requires the experimental capability profile.",
-    ),
-    legacy_sync: bool = typer.Option(
-        False,
         "--sync",
         hidden=True,
+        is_eager=True,
+        callback=_reject_removed_sync,
     ),
     ai_devtools: bool = typer.Option(
         False,
@@ -594,7 +604,7 @@ def main(
     meta_db: str | None = typer.Option(
         None,
         "--meta-db",
-        help="Optional path to a dedicated DuckDB file for SQLRooms meta state (UI state + CRDT snapshots). If omitted, stores meta tables in the main DB.",
+        help="Optional path to a dedicated DuckDB file for SQLRooms meta state (UI state). If omitted, stores meta tables in the main DB.",
     ),
     meta_namespace: str = typer.Option(
         "__sqlrooms",
@@ -633,12 +643,6 @@ def main(
         )
         logging.getLogger().handlers = [handler]
 
-    if legacy_sync:
-        typer.echo(
-            "--sync has been renamed to --experimental-sync and is not part of the public launch surface.",
-            err=True,
-        )
-        raise typer.Exit(code=1)
     if execution_mode not in {"embedded", "external"}:
         raise typer.BadParameter(
             "Expected embedded or external", param_hint="--execution-mode"
@@ -684,16 +688,6 @@ def main(
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc
 
-    if (
-        experimental_sync
-        and resolved_capability_profile != EXPERIMENTAL_CAPABILITY_PROFILE
-    ):
-        typer.echo(
-            "--experimental-sync requires --experimental or --profile experimental.",
-            err=True,
-        )
-        raise typer.Exit(code=1)
-
     resolved_db_path = db_path if db_path is not None else db_path_option
     if resolved_db_path is None or not resolved_db_path.strip():
         typer.echo(
@@ -726,7 +720,6 @@ def main(
         host=host,
         port=selected_port,
         ws_port=ws_port,
-        sync_enabled=experimental_sync,
         capability_profile=resolved_capability_profile,
         meta_db=meta_db,
         meta_namespace=meta_namespace,

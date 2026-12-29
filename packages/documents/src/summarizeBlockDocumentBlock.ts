@@ -51,6 +51,25 @@ export function summarizeBlockDocumentBlock(
     };
   }
 
+  if (block.type === 'unsupported') {
+    return {
+      blockId: block.id,
+      index,
+      type: block.type,
+      nodeType: block.nodeType,
+    };
+  }
+
+  if (block.type === 'todo') {
+    const texts = block.items?.map((item) => item.text) ?? [block.text ?? []];
+    return {
+      blockId: block.id,
+      index,
+      type: block.type,
+      title: texts.map(extractTextFromNodes).join('; '),
+    };
+  }
+
   return {
     blockId: block.id,
     index,

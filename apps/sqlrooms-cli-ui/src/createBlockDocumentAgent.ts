@@ -1,4 +1,3 @@
-import {createOpenAICompatible} from '@ai-sdk/openai-compatible';
 import {createDefaultAiTools, streamSubAgent} from '@sqlrooms/ai';
 import type {BaseAgentToolOptions} from '@sqlrooms/mosaic/ai';
 import {tool, type Tool} from 'ai';
@@ -7,6 +6,7 @@ import type {StoreApi} from 'zustand';
 import type {RoomState} from './store-types';
 import {createCliBlockDocumentAiAdapter} from './createCliBlockDocumentAiAdapter';
 import {createDatabaseAiAdapter} from './createDatabaseAiAdapter';
+import {createSessionChatModel} from './createSessionChatModel';
 import {createDashboardAgentToolWithDeckMaps} from '@sqlrooms/deck/mosaic';
 import {getDeckMapResourceAiInstructions} from '@sqlrooms/deck';
 import {htmlAppAgentTool} from './createHtmlAppAgent';
@@ -97,20 +97,7 @@ export function blockDocumentAgentTool(
 
   const baseOptions: BaseAgentToolOptions<RoomState> = {
     store,
-    getModel:
-      getModel ??
-      (({state}) => {
-        const currentSession = state.ai.getCurrentSession();
-        const provider = currentSession?.modelProvider || 'openai';
-        const modelId = currentSession?.model || 'gpt-4.1';
-
-        return createOpenAICompatible({
-          apiKey: state.ai.getApiKeyFromSettings(),
-          name: provider || '',
-          baseURL:
-            state.ai.getBaseUrlFromSettings() || 'https://api.openai.com/v1',
-        }).chatModel(modelId);
-      }),
+    getModel: getModel ?? (({state}) => createSessionChatModel(state)),
     createDataTools: () =>
       createDefaultAiTools(store, {query: {}, tables: true, commands: false}),
     runSubAgent: ({agent, prompt, parentToolCallId, abortSignal}) =>

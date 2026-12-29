@@ -2,7 +2,7 @@ import {
   isLayoutNodeKey,
   LayoutNode,
   LayoutNodeSize,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 
 /**
  * Normalizes a size value for react-resizable-panels.

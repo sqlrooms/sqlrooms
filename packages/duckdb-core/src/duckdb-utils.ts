@@ -512,10 +512,14 @@ export const escapeVal = (val: unknown) => {
   return `'${String(val).replace(/'/g, "''")}'`;
 };
 
+/** One or more quoted identifiers joined by dots, with inner quotes doubled. */
+const QUOTED_IDENTIFIER = /^"(?:[^"]|"")*"(?:\."(?:[^"]|"")*")*$/;
+
 /**
  * Escapes an identifier (like table or column names) for use in DuckDB SQL queries
  * by wrapping it in double quotes and escaping any existing double quotes by doubling them.
- * If the identifier is already properly quoted, returns it as is.
+ * If the identifier is already properly quoted (including qualified names such as
+ * `"schema"."table"`), returns it as is.
  *
  * @param id - The identifier string to escape
  * @returns The escaped identifier wrapped in double quotes
@@ -525,7 +529,7 @@ export const escapeVal = (val: unknown) => {
  */
 export const escapeId = (id: string) => {
   const str = String(id);
-  if (str.startsWith('"') && str.endsWith('"')) {
+  if (QUOTED_IDENTIFIER.test(str)) {
     return str;
   }
   return `"${str.replace(/"/g, '""')}"`;
@@ -830,15 +834,12 @@ export function splitSqlStatements(
 }
 
 /**
- * Sanitizes a SQL query by removing trailing semicolons, comments, and normalizing whitespace
+ * Sanitizes a SQL query by removing comments, trailing semicolons and
+ * surrounding whitespace. String literals and quoted identifiers are kept as
+ * written.
  */
 export function sanitizeQuery(query: string): string {
-  return query
-    .trim() // Remove leading/trailing whitespace
-    .replace(/;+$/, '') // Remove all trailing semicolons
-    .replace(/--.*$/gm, '') // Remove single-line comments
-    .replace(/\/\*[\s\S]*?\*\//g, '') // Remove multi-line comments
-    .replace(/\s+/g, ' '); // Normalize whitespace to single spaces
+  return splitSqlStatements(query).join(';\n');
 }
 
 /**

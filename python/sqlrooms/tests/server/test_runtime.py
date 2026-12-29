@@ -35,12 +35,11 @@ def alternate_app(tmp_path, **kwargs):
     ), access
 
 
-def test_alternate_application_has_own_assets_no_sync_and_preserves_database(tmp_path):
+def test_alternate_application_has_own_assets_and_preserves_database(tmp_path):
     app, access = alternate_app(tmp_path)
     with TestClient(app) as client:
         assert "Alternate analysis app" in client.get("/").text
         assert client.get("/readyz").status_code == 200
-        assert app.state.resources.sync is None
         with client.websocket_connect("/ws/duckdb") as ws:
             ws.send_json({"type": "auth", "token": access.native_token})
             assert ws.receive_json() == {"type": "authAck"}
@@ -276,28 +275,22 @@ def test_alternate_app_never_dispatches_before_auth(tmp_path, message):
             assert error.value.code == 1008
 
 
-def test_sync_persists_and_reopens(tmp_path):
-    import base64
-    from loro import LoroDoc, ExportMode
-
-    for iteration in range(2):
-        app, access = alternate_app(tmp_path, sync_enabled=True)
-        with TestClient(app) as client:
-            with client.websocket_connect("/ws/duckdb") as ws:
-                ws.send_json({"type": "auth", "token": access.native_token})
-                ws.receive_json()
-                ws.send_json({"type": "crdt-join", "roomId": "saved"})
-                ws.receive_json()
-                doc = LoroDoc()
-                doc.import_(base64.b64decode(ws.receive_json()["data"]))
-                if iteration == 0:
-                    doc.get_map("test").insert("value", "persisted")
-                    doc.commit()
-                    ws.send_bytes(doc.export(ExportMode.Snapshot()))
-                    assert isinstance(ws.receive_bytes(), bytes)
-                    assert ws.receive_json()["type"] == "crdt-update-ack"
-                else:
-                    assert doc.get_map("test").get("value").value == "persisted"
+def test_removed_sync_messages_fail_clearly_and_keep_the_socket_usable(tmp_path):
+    app, access = alternate_app(tmp_path)
+    with TestClient(app) as client:
+        with client.websocket_connect("/ws/duckdb") as ws:
+            ws.send_json({"type": "auth", "token": access.native_token})
+            ws.receive_json()
+            for kind in ("crdt-join", "crdt-snapshot"):
+                ws.send_json({"type": kind, "roomId": "room", "data": ""})
+                assert ws.receive_json() == {
+                    "type": "error",
+                    "error": "Experimental sync was removed; this session is not shared",
+                }
+            ws.send_bytes(b"\x00\x00\x00\x00update")
+            assert ws.receive_json()["error"] == "binary not supported"
+            ws.send_json({"type": "json", "sql": "SELECT 1 AS n", "queryId": "q"})
+            assert json.loads(ws.receive_json()["data"]) == [{"n": 1}]
 
 
 def test_explicit_transport_configuration():
@@ -308,29 +301,14 @@ def test_explicit_transport_configuration():
     assert UVICORN_OPTIONS["ws_ping_timeout"] == 20
 
 
-def test_runtime_imports_no_ui_cli_or_sync():
+def test_runtime_imports_no_ui_or_cli():
     import subprocess
 
     subprocess.run(
         [
             sys.executable,
             "-c",
-            "from sqlrooms.server.app import create_app; import sys; assert not any(k.startswith(('sqlrooms.web', 'sqlrooms.cli', 'sqlrooms.server.crdt', 'loro')) for k in sys.modules)",
+            "from sqlrooms.server.app import create_app; import sys; assert not any(k.startswith(('sqlrooms.web', 'sqlrooms.cli')) for k in sys.modules)",
         ],
         check=True,
     )
-
-
-def test_switching_sync_rooms_detaches_previous_subscription(tmp_path):
-    app, access = alternate_app(tmp_path, sync_enabled=True)
-    with TestClient(app) as client:
-        with client.websocket_connect("/ws/duckdb") as ws:
-            ws.send_json({"type": "auth", "token": access.native_token})
-            ws.receive_json()
-            for room in ("first", "second"):
-                ws.send_json({"type": "crdt-join", "roomId": room})
-                assert ws.receive_json() == {"type": "crdt-joined", "roomId": room}
-                assert ws.receive_json()["type"] == "crdt-snapshot"
-            connection = next(iter(app.state.resources.transport.connections))
-            assert "first" not in connection.channels
-            assert "second" in connection.channels

@@ -1,8 +1,11 @@
 import {StoreApi} from '@sqlrooms/room-store';
 import {LanguageModel, ToolLoopAgent, stepCountIs, tool} from 'ai';
 import {z} from 'zod';
-import {AiSliceState, streamSubAgent} from '@sqlrooms/ai-core';
-import {createOpenAICompatible} from '@ai-sdk/openai-compatible';
+import {
+  AiSliceState,
+  createOpenAiCompatibleChatModel,
+  streamSubAgent,
+} from '@sqlrooms/ai-core';
 
 // ---------------------------------------------------------------------------
 // Schema for the hotel booking tool (exported for use in the renderer)
@@ -25,15 +28,16 @@ export type BookHotelInput = z.infer<typeof bookHotelInputSchema>;
 function getModel(store: StoreApi<AiSliceState>): LanguageModel {
   const state = store.getState();
   const currentSession = state.ai.getCurrentSession();
-  const provider = currentSession?.modelProvider || 'openai';
-  const modelId = currentSession?.model || 'gpt-4.1';
+  const selected = state.ai.getSelectedModel();
+  const provider = currentSession?.modelProvider || selected.modelProvider;
+  const modelId = currentSession?.model || selected.model;
 
-  return createOpenAICompatible({
-    apiKey: state.ai.getApiKeyFromSettings(),
-    name: provider || '',
-    baseURL: state.ai.getBaseUrlFromSettings() || 'https://api.openai.com/v1',
-    includeUsage: true,
-  }).chatModel(modelId);
+  return createOpenAiCompatibleChatModel({
+    provider,
+    modelId,
+    apiKey: state.ai.getApiKeyFromSettings(provider, modelId),
+    baseUrl: state.ai.getBaseUrlFromSettings(provider, modelId) || undefined,
+  });
 }
 
 // ---------------------------------------------------------------------------

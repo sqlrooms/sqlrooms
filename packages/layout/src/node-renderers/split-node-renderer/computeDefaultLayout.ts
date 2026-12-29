@@ -2,7 +2,7 @@ import {
   getLayoutNodeId,
   isLayoutNodeKey,
   LayoutNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import type {Layout} from 'react-resizable-panels';
 import {isCollapsed} from '../utils';
 

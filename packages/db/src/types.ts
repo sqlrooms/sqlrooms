@@ -219,6 +219,9 @@ export type QueryExecutionRequest = {
   /**
    * Whether arrow results from non-core connectors should be materialized into
    * core DuckDB. Defaults to true for arrow queries.
+   *
+   * On the core connection the default is false. When true, `sql` must be a
+   * single read-only query; anything else is rejected.
    */
   materialize?: boolean;
   /**

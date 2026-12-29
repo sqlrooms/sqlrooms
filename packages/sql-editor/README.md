@@ -189,9 +189,25 @@ export function StandaloneEditor() {
 }
 ```
 
+## Persisted config
+
+`SqlEditorSliceConfig` is the Zod schema for the persisted editor state, and
+`createDefaultSqlEditorConfig()` creates an empty one. Import them from the package
+root, or from `@sqlrooms/sql-editor/config` if you don't want to load React:
+
+```ts
+import {SqlEditorSliceConfig} from '@sqlrooms/sql-editor/config';
+
+const sliceConfigSchemas = {
+  sqlEditor: SqlEditorSliceConfig,
+};
+```
+
+Older saved state still loads: if `openTabs` is missing, the schema computes it from
+the legacy `closedTabIds`.
+
 ## Related packages
 
-- `@sqlrooms/sql-editor-config` for persisted SQL editor config schema
 - `@sqlrooms/duckdb` for query execution and table state
 - `@sqlrooms/schema-tree` for database tree rendering
 

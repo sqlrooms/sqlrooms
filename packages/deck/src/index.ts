@@ -151,6 +151,7 @@ export {prepareDeckDataset} from './prepare/prepareDeckDataset';
 
 export type {ColorLegendConfig, ColorScaleConfig} from '@sqlrooms/color-scales';
 export type {
+  GeoJsonBinaryOptions,
   GeometryEncodingHint,
   PreparedDeckDataset,
   PreparedGeoArrowLayerData,

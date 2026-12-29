@@ -6,7 +6,7 @@ import {
   isLayoutGridNode,
   isLayoutSplitNode,
   isLayoutTabsNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 
 export type PanelIdentityResult = {
   panelId: string | null;

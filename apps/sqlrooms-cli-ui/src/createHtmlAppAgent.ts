@@ -1,4 +1,3 @@
-import {createOpenAICompatible} from '@ai-sdk/openai-compatible';
 import {createDefaultAiTools, streamSubAgent} from '@sqlrooms/ai';
 import {tool} from 'ai';
 import {ToolLoopAgent, stepCountIs} from 'ai';
@@ -11,6 +10,7 @@ import {
   type HtmlAppDependency,
   type HtmlAppRevision,
 } from '@sqlrooms/app-runtime';
+import {createSessionChatModel} from './createSessionChatModel';
 import type {RoomState} from './store-types';
 
 const HtmlAppDependencySchema = z.object({
@@ -296,7 +296,7 @@ Use this after making the requested scoped edit to the existing files. Preserve 
   });
 
   const agent = new ToolLoopAgent({
-    model: createHtmlAppModel(state),
+    model: createSessionChatModel(state),
     tools: {
       write_html_app_source: writeHtmlAppSourceTool,
     },
@@ -374,7 +374,7 @@ For a self-contained iframe app, prefer the html field. Use files only when mult
   });
 
   const agent = new ToolLoopAgent({
-    model: createHtmlAppModel(state),
+    model: createSessionChatModel(state),
     tools: {
       ...dataTools,
       write_html_app_source: writeHtmlAppSourceTool,
@@ -772,17 +772,6 @@ function normalizeHtmlAppFiles(
     return {'/index.html': input.html};
   }
   return input.files;
-}
-
-function createHtmlAppModel(state: RoomState) {
-  const currentSession = state.ai.getCurrentSession();
-  const provider = currentSession?.modelProvider || 'openai';
-  const modelId = currentSession?.model || 'gpt-4.1';
-  return createOpenAICompatible({
-    apiKey: state.ai.getApiKeyFromSettings(),
-    name: provider || '',
-    baseURL: state.ai.getBaseUrlFromSettings() || 'https://api.openai.com/v1',
-  }).chatModel(modelId);
 }
 
 function getHtmlAppAgentInstructions() {

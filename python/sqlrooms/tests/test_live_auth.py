@@ -27,7 +27,7 @@ from pathlib import Path
 from sqlrooms.web.launcher import SqlroomsHttpServer
 root = Path(os.environ["AUTH_TEST_DIRECTORY"])
 http_port, = json.loads(os.environ["AUTH_TEST_PORTS"])
-runtime = SqlroomsHttpServer(":memory:", "127.0.0.1", http_port, None, serve_ui=False, open_browser=False, mcp_enabled=True, capability_profile="experimental", sync_enabled=True)
+runtime = SqlroomsHttpServer(":memory:", "127.0.0.1", http_port, None, serve_ui=False, open_browser=False, mcp_enabled=True, capability_profile="experimental")
 runtime.access.page_ttl = 8
 # Exercise the production server startup while avoiding extension downloads.
 runtime.runtime.extensions = []
@@ -71,10 +71,7 @@ asyncio.run(runtime.start(ready))
 
 
 @pytest.mark.asyncio
-async def test_real_crdt_authentication_and_binary_sync(live_runtime):
-    import base64
-    from loro import LoroDoc, ExportMode
-
+async def test_two_page_sockets_share_authenticated_notifications(live_runtime):
     ports, record = live_runtime
     origin = f"http://127.0.0.1:{ports[0]}"
     async with aiohttp.ClientSession(
@@ -96,25 +93,19 @@ async def test_real_crdt_authentication_and_binary_sync(live_runtime):
             session.ws_connect(origin + "/ws/duckdb", origin=origin) as first,
             session.ws_connect(origin + "/ws/duckdb", origin=origin) as second,
         ):
-            for index, ws in enumerate((first, second)):
+            for ws in (first, second):
                 await ws.send_json({"type": "auth", "token": token})
                 assert await ws.receive_json() == {"type": "authAck"}
-                await ws.send_json(
-                    {"type": "crdt-join", "roomId": "live-crdt", "clientId": str(index)}
-                )
-                assert (await ws.receive_json())["type"] == "crdt-joined"
-                snapshot = await ws.receive_json()
-                assert snapshot["type"] == "crdt-snapshot"
-            doc = LoroDoc()
-            doc.import_(base64.b64decode(snapshot["data"]))
-            doc.get_map("test").insert("key", "authenticated sync")
-            doc.commit()
-            await first.send_bytes(doc.export(ExportMode.Snapshot()))
-            message = await second.receive()
-            assert message.type == aiohttp.WSMsgType.BINARY
-            received = LoroDoc()
-            received.import_(message.data)
-            assert received.get_map("test").get("key").value == "authenticated sync"
+                await ws.send_json({"type": "subscribe", "channel": "live"})
+                assert (await ws.receive_json())["type"] == "subscribed"
+            await first.send_json(
+                {"type": "notify", "channel": "live", "payload": {"n": 1}}
+            )
+            assert await second.receive_json() == {
+                "type": "notify",
+                "channel": "live",
+                "payload": {"n": 1},
+            }
 
 
 @pytest.mark.asyncio

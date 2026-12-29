@@ -20,7 +20,7 @@ import {
 import {
   createDefaultSqlEditorConfig,
   SqlEditorSliceConfig,
-} from '@sqlrooms/sql-editor-config';
+} from './SqlEditorSliceConfig';
 import {generateUniqueName} from '@sqlrooms/utils';
 import * as arrow from 'apache-arrow';
 import {csvFormat} from 'd3-dsv';

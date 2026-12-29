@@ -39,6 +39,10 @@ CI checks Prettier formatting for TypeScript, TSX, and Markdown files using the
 repository's Prettier configuration and ignore rules. Run `pnpm format:check`
 before submitting a PR, and use `pnpm format:ts` to fix formatting issues.
 
+Before proposing a new package, read [when a package belongs in this repository](dev-docs/contributing/adding-features.md#does-it-need-a-new-package).
+Integrations with third-party libraries are often a better fit as a
+[community package](docs/community-integrations.md).
+
 We actively welcome pull requests. If you want to submit one, please follow the following process:
 
 1. Fork the repo and create your branch from `main`
