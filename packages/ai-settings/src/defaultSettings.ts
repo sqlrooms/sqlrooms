@@ -10,10 +10,10 @@ export function createDefaultAiSettingsConfig(
         apiKey: '',
         models: [
           {
-            modelName: 'gpt-4.1',
+            modelName: 'gpt-6-luna',
           },
           {
-            modelName: 'gpt-5',
+            modelName: 'gpt-5.2',
           },
         ],
       },

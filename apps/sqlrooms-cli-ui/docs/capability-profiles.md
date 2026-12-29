@@ -67,9 +67,9 @@ workspace under this narrower profile does not delete disabled content.
 The top-level assistant receives its provider and model from runtime AI
 configuration and the current session. Dashboard, document, embedded
 dashboard, and HTML-app agents reuse the current session's provider, base URL,
-API key, and model through an OpenAI-compatible AI SDK model. Their historical
-fallback remains `openai` / `gpt-4.1`; the top-level historical fallback remains
-the configured provider's first model or `gpt-4o-mini`.
+API key, and model through an OpenAI-compatible AI SDK model. Their fallback is
+`openai` / `DEFAULT_OPENAI_MODEL` (from `@sqlrooms/ai-core`); the top-level
+fallback is the configured provider's first model or `DEFAULT_OPENAI_MODEL`.
 
 Profile extraction does not change model construction, maximum steps, transport,
 history, persistence, retry, or cancellation behavior.

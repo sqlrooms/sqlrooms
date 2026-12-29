@@ -250,7 +250,7 @@ async function answerQuestion(question: string): Promise<string> {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'gpt-4',
+      model: 'gpt-6-luna',
       messages: [
         {
           role: 'system',

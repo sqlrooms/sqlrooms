@@ -614,9 +614,6 @@ importers:
 
   examples/ai-agent:
     dependencies:
-      '@ai-sdk/openai-compatible':
-        specifier: ^1.0.22
-        version: 1.0.65(zod@4.6.7)
       '@sqlrooms/ai':
         specifier: workspace:*
         version: link:../../packages/ai
@@ -909,9 +906,6 @@ importers:
 
   examples/ai-subagents:
     dependencies:
-      '@ai-sdk/openai-compatible':
-        specifier: ^1.0.22
-        version: 1.0.65(zod@4.6.7)
       '@sqlrooms/ai-config':
         specifier: workspace:*
         version: link:../../packages/ai-config

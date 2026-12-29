@@ -13,7 +13,7 @@ export const PROVIDER_DEFAULT_BASE_URLS = {
 export const LLM_MODELS = [
   {
     name: 'openai',
-    models: ['gpt-5.2', 'gpt-5'],
+    models: ['gpt-6-luna', 'gpt-5.2'],
   },
   {
     name: 'anthropic',

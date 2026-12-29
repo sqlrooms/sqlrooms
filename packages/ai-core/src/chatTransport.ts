@@ -1,4 +1,3 @@
-import {createOpenAICompatible} from '@ai-sdk/openai-compatible';
 import {createId} from '@paralleldrive/cuid2';
 import {
   setAiRunContextPrimaryItem,
@@ -22,6 +21,7 @@ import {
 } from 'ai';
 import {produce} from 'immer';
 import {TOOL_CALL_CANCELLED} from './constants';
+import {createOpenAiCompatibleChatModel} from './openAiCompatibleChatModel';
 import {
   CHAT_REQUEST_ERROR_PART_TYPE,
   createChatRequestErrorPart,
@@ -558,14 +558,13 @@ export function createLocalChatTransportFactory({
 
       // Fallback to OpenAI-compatible if no custom model provided
       if (!model) {
-        const openai = createOpenAICompatible({
+        model = createOpenAiCompatibleChatModel({
+          provider,
+          modelId,
           apiKey,
-          name: provider,
-          baseURL: baseUrl ?? 'https://api.openai.com/v1',
+          baseUrl,
           headers,
-          includeUsage: true,
         });
-        model = openai.chatModel(modelId);
       }
 
       const messagesCopy = Array.isArray(parsedObj.messages)
