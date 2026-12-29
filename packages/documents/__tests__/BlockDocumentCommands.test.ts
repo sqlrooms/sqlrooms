@@ -92,6 +92,60 @@ const VEGA_LITE_CHART_BLOCK_OPTIONS = {
 };
 
 describe('block document commands', () => {
+  it('lists, moves and removes unsupported blocks but does not update them', async () => {
+    const {store} = createTestStore({allowedBlockTypes: ['paragraph']});
+    const {artifacts, blockDocuments, commands} = store.getState();
+    const artifactId = artifacts.createArtifact({type: 'block-document'});
+    const code = {
+      type: 'codeBlock',
+      attrs: {id: 'code', language: 'sql'},
+      content: [{type: 'text', text: 'SELECT 1'}],
+    };
+    const note = {type: 'paragraph', attrs: {id: 'note'}};
+    blockDocuments.setContent(artifactId, {
+      type: 'doc',
+      content: [note, {type: 'table', attrs: {id: 'table'}}, code],
+    });
+    const invoke = (suffix: string, input: object) =>
+      commands.invokeCommand(`block-document.${suffix}`, {
+        artifactId,
+        ...input,
+      });
+    const block = {
+      id: 'code',
+      type: 'unsupported',
+      nodeType: 'codeBlock',
+      node: code,
+    };
+
+    expect(await invoke('inspect-block', {blockId: 'code'})).toMatchObject({
+      success: true,
+      data: {block},
+    });
+    expect(
+      await invoke('update-block', {
+        blockId: 'code',
+        block: {id: 'code', type: 'paragraph', text: 'New'},
+      }),
+    ).toMatchObject({
+      success: false,
+      error: expect.stringContaining('codeBlock'),
+    });
+    expect(
+      await invoke('append-blocks', {blocks: [{...block, id: 'copy'}]}),
+    ).toMatchObject({success: false});
+
+    expect(
+      await invoke('move-block', {blockId: 'code', toIndex: 0}),
+    ).toMatchObject({success: true});
+    expect(await invoke('remove-block', {blockId: 'table'})).toMatchObject({
+      success: true,
+    });
+    expect(
+      blockDocuments.getBlockDocument(artifactId)?.content.content,
+    ).toEqual([code, note]);
+  });
+
   it('inspects inline blocks and registered backing state without changing the document', async () => {
     const reads: string[] = [];
     const backingState = {title: 'Backing dashboard', charts: []};

@@ -52,6 +52,7 @@ accept artifact type, label, or command namespace overrides.
 canonical Tiptap/ProseMirror JSON:
 
 - headings, paragraphs, lists, and todos
+- read-only `unsupported` blocks for other text, such as code blocks and tables
 - images and chart images backed by document assets
 - standalone `chart` blocks for a focused chart bound to a table
 - `statefulBlock` blocks for feature-owned surfaces such as a dashboard or

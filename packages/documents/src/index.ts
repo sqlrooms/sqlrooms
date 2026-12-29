@@ -28,6 +28,7 @@ export {
   BlockDocumentParagraphBlock,
   BlockDocumentStatefulBlockBlock,
   BlockDocumentTodoBlock,
+  BlockDocumentUnsupportedBlock,
   blockDocumentBlockToNode,
   blockDocumentContentToBlocks,
   blockDocumentNodeId,
