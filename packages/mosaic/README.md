@@ -73,14 +73,45 @@ otherwise reports a configuration error.
 
 Mosaic's pre-aggregation optimization creates `preagg_*` cache tables lazily
 when users interact with cross-filtered selections. When backed by the room's
-DuckDB slice, `createMosaicSlice` defaults `preagg.schema` to
-`DEFAULT_MOSAIC_PREAGG_SCHEMA` (`'__sqlrooms_mosaic'`) when the shared default
-coordinator still uses Mosaic's built-in `'mosaic'` schema, so
-`@sqlrooms/duckdb`'s default catalog and schema filters hide internal cache
-tables automatically without overwriting an explicit schema configured for the
-same DuckDB connector (a caller-supplied `coordinator` keeps its own schema
-unless `preagg.schema` is specified). If the DuckDB database is a user project
-file, point pre-aggregates at an attached cache database or disable them:
+DuckDB slice, `createMosaicSlice` writes them to the persistent
+`DEFAULT_MOSAIC_PREAGG_SCHEMA` (`'__sqlrooms_mosaic'`) schema instead of
+Mosaic's built-in `'mosaic'` schema, so `@sqlrooms/duckdb`'s default catalog and
+schema filters hide them. A custom `loadTableSchemasFilter` or
+`loadSchemaCatalogFilter` replaces the default filter, so it must hide this
+schema itself, for example by calling `defaultLoadTableSchemasFilter` or
+`defaultLoadSchemaCatalogFilter` first.
+
+On the shared default coordinator, the default replaces the built-in `'mosaic'`
+schema, and also an explicit `preagg.schema` left there by a room on another
+DuckDB connector. It does not replace an explicit `preagg.schema` configured for
+the same DuckDB connector, or a schema other than `'mosaic'` set on the
+coordinator directly. A caller-supplied `coordinator` keeps its own schema
+unless `preagg.schema` is specified.
+
+These tables persist in the database, across sessions when it is a file or
+OPFS, and are not refreshed when source data changes: Mosaic names each table
+after a hash of its query and reuses a table that already exists. To clear
+them, call `dropSchema()` on the pre-aggregator:
+
+```tsx
+const {connection} = roomStore.getState().mosaic;
+if (connection.status === 'ready') {
+  await connection.coordinator.preaggregator.dropSchema();
+}
+```
+
+`dropSchema()` removes everything in the configured schema, so use that schema
+only for this cache. It quotes the configured value as a single name, so it does
+nothing for a schema in an attached database such as `cache.mosaic`.
+
+You can also drop the schema in SQL, for example
+`DROP SCHEMA IF EXISTS __sqlrooms_mosaic CASCADE` or
+`DROP SCHEMA IF EXISTS cache.mosaic CASCADE`. If Mosaic is running, call
+`preaggregator.clear()` afterwards; otherwise it keeps querying the tables it
+remembers creating.
+
+If the DuckDB database is a user project file, point pre-aggregates at an
+attached cache database or disable them:
 
 ```tsx
 const mosaicCacheDatabase = '__sqlrooms_mosaic_cache';
