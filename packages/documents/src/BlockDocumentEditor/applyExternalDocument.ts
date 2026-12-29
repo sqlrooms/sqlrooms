@@ -1,5 +1,6 @@
 import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
 import type {Transaction} from '@tiptap/pm/state';
+import {AttrStep, type StepMap} from '@tiptap/pm/transform';
 import {BLOCK_DOCUMENT_TITLE_NODE_NAME} from './extensions/BlockDocumentTitleNode';
 
 type Block = {node: ProseMirrorNode; pos: number; key?: string};
@@ -71,6 +72,25 @@ function sameContent(a: ProseMirrorNode, b: ProseMirrorNode): boolean {
   return a.type === b.type && a.content.eq(b.content);
 }
 
+// History retains only step maps for changes excluded from undo. Give this
+// attribute change its own identity map so history can recognize the assigned
+// instance without modifying ProseMirror's shared empty map.
+class InstanceBackfillStep extends AttrStep {
+  override getMap(): StepMap {
+    return Object.create(super.getMap(), {instanceBackfill: {value: this}});
+  }
+}
+
+/** Returns the editor-assigned instance recorded on a normalization map. */
+export function instanceBackfill(map: StepMap) {
+  if (
+    'instanceBackfill' in map &&
+    map.instanceBackfill instanceof InstanceBackfillStep
+  ) {
+    return map.instanceBackfill;
+  }
+}
+
 /**
  * Attribute steps do not move or delete positions, so undo steps recorded for
  * the block stay valid.
@@ -79,9 +99,15 @@ function setBlockAttributes(
   tr: Transaction,
   {node, pos}: Block,
   next: ProseMirrorNode,
+  normalizing: boolean,
 ) {
   for (const [name, value] of Object.entries(next.attrs)) {
-    if (node.attrs[name] !== value) tr.setNodeAttribute(pos, name, value);
+    if (node.attrs[name] === value) continue;
+    if (normalizing && name === 'blockInstanceId') {
+      tr.step(new InstanceBackfillStep(pos, name, value));
+    } else {
+      tr.setNodeAttribute(pos, name, value);
+    }
   }
 }
 
@@ -102,6 +128,7 @@ export function applyExternalDocument(
   nextDoc: ProseMirrorNode,
   source: 'external' | 'editor-normalization' = 'external',
 ): Transaction {
+  const normalizing = source === 'editor-normalization';
   const current = topLevelBlocks(tr.doc);
   const next = topLevelBlocks(nextDoc);
   const matches = matchBlocks(current, next);
@@ -117,14 +144,14 @@ export function applyExternalDocument(
     const removed = current.slice(currentIndex + 1, currentEnd);
     const added = next.slice(nextIndex + 1, nextEnd);
     const onlyMissingIds =
-      source === 'editor-normalization' &&
+      normalizing &&
       removed.length === added.length &&
       removed.every(
         ({node, key}, j) => !key && sameContent(node, added[j]!.node),
       );
     if (onlyMissingIds) {
       removed.forEach((block, j) =>
-        setBlockAttributes(tr, block, added[j]!.node),
+        setBlockAttributes(tr, block, added[j]!.node, true),
       );
     } else if (removed.length || added.length) {
       const from = current[currentIndex + 1]?.pos ?? tr.doc.content.size;
@@ -140,7 +167,9 @@ export function applyExternalDocument(
     const block = current[currentIndex]!;
     const nextNode = next[nextIndex]!.node;
     if (sameContent(block.node, nextNode)) {
-      if (!block.node.eq(nextNode)) setBlockAttributes(tr, block, nextNode);
+      if (!block.node.eq(nextNode)) {
+        setBlockAttributes(tr, block, nextNode, normalizing);
+      }
     } else {
       tr.replaceWith(block.pos, block.pos + block.node.nodeSize, nextNode);
     }

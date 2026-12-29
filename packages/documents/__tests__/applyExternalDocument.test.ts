@@ -243,6 +243,30 @@ describe('applyExternalDocument', () => {
     },
   );
 
+  it.each([null, 'external', 'b'])(
+    'tracks a generated instance when the copy ID is taken (external instance: %s)',
+    (externalId) => {
+      const block = (id: string, blockInstanceId: string) =>
+        schema.node('blockDocumentStatefulBlock', {id, blockInstanceId});
+      const original = block('a', 'b');
+      const editor = createEditor(doc(original));
+      editor.edit((tr) => tr.insert(1, block('b', 'b')));
+      const normalized = doc(original, block('b', 'generated'));
+      editor.normalize(normalized);
+      if (externalId) {
+        const replacement = doc(original, block('b', externalId));
+        editor.external(replacement);
+        editor.undo();
+        expect(editor.doc().eq(replacement)).toBe(true);
+      } else {
+        editor.undo();
+        expect(editor.doc().eq(doc(original))).toBe(true);
+        editor.redo();
+        expect(editor.doc().eq(normalized)).toBe(true);
+      }
+    },
+  );
+
   it('protects a replacement after the split ID has been assigned', () => {
     const editor = createEditor(doc(p('a', 'AB')));
     editor.edit((tr) => tr.split(2));

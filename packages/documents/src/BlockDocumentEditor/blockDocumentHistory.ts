@@ -2,7 +2,8 @@ import {UndoRedo} from '@tiptap/extensions';
 import {history, isHistoryTransaction} from '@tiptap/pm/history';
 import type {Node, Slice} from '@tiptap/pm/model';
 import {Plugin, type Transaction} from '@tiptap/pm/state';
-import {type Mappable, Step, StepResult} from '@tiptap/pm/transform';
+import {type Mappable, Mapping, Step, StepResult} from '@tiptap/pm/transform';
+import {instanceBackfill} from './applyExternalDocument';
 
 type Range = {from: number; to: number};
 
@@ -26,7 +27,12 @@ function stepRanges(step: Step, doc: Node): Range[] {
 
 // Only a missing or duplicate top-level ID can be backfilled. Record the
 // opening token so that replacing the block also revokes this exception.
-type Backfill = {pos: number; id: boolean; instance: boolean};
+type Backfill = {
+  pos: number;
+  id: boolean;
+  instance: boolean;
+  assignedInstance?: string;
+};
 
 function backfillPositions(doc: Node, ranges: Range[]): Backfill[] {
   const seen = new Set<string>();
@@ -55,6 +61,19 @@ function backfillPositions(doc: Node, ranges: Range[]): Backfill[] {
   return positions;
 }
 
+function assignedInstanceAt(
+  mapping: Mappable,
+  pos: number,
+): string | undefined {
+  if (!(mapping instanceof Mapping)) return;
+  for (let i = mapping.from; i < mapping.to; i++) {
+    const map = mapping.maps[i]!;
+    const assignment = instanceBackfill(map);
+    if (assignment?.pos === pos) return assignment.value;
+    pos = map.map(pos, 1);
+  }
+}
+
 function sameContent(
   expected: Slice,
   doc: Node,
@@ -62,9 +81,8 @@ function sameContent(
   backfills: ReadonlyMap<number, Backfill>,
 ): boolean {
   const actual = doc.slice(from, to);
-  if (expected.eq(actual)) return true;
+  if (!backfills.size) return expected.eq(actual);
   if (
-    !backfills.size ||
     expected.openStart !== actual.openStart ||
     expected.openEnd !== actual.openEnd ||
     expected.content.childCount !== actual.content.childCount
@@ -75,14 +93,15 @@ function sameContent(
   for (let i = 0; i < expected.content.childCount; i++) {
     const before = expected.content.child(i);
     const after = actual.content.child(i);
-    if (!before.eq(after)) {
-      const backfill = backfills.get(pos);
+    const backfill = backfills.get(pos);
+    // An external edit can even restore the original duplicate instance.
+    if (backfill?.assignedInstance !== undefined || !before.eq(after)) {
       if (!backfill) return false;
       const attrs = {...before.attrs};
       if (backfill.id) attrs.id = after.attrs.id;
-      // Normalization gives an owned copy its block ID as the new instance.
-      // An arbitrary instance change must still invalidate the undo.
-      if (backfill.instance) attrs.blockInstanceId = attrs.id;
+      if (backfill.assignedInstance !== undefined) {
+        attrs.blockInstanceId = backfill.assignedInstance;
+      }
       const normalized = before.type.create(
         attrs,
         before.content,
@@ -179,7 +198,12 @@ class GuardedStep extends Step {
     if (!mapped) return null;
     const backfills = this.backfills.flatMap((entry) => {
       const result = mapping.mapResult(entry.pos, 1);
-      return result.deleted ? [] : [{...entry, pos: result.pos}];
+      if (result.deleted) return [];
+      const updated = {...entry, pos: result.pos};
+      if (entry.instance && entry.assignedInstance === undefined) {
+        updated.assignedInstance = assignedInstanceAt(mapping, entry.pos);
+      }
+      return [updated];
     });
     return new GuardedStep(mapped, this.expected, backfills);
   }
