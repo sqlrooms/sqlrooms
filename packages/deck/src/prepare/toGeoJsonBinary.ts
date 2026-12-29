@@ -1,8 +1,9 @@
 import {geojsonToBinary} from '@loaders.gl/gis';
 import type * as arrow from 'apache-arrow';
 import type {Feature, Geometry} from 'geojson';
+import type {GeoJsonBinaryOptions} from './types';
 
-type BuildBinaryGeoJsonDataOptions = {
+type BuildBinaryGeoJsonDataOptions = GeoJsonBinaryOptions & {
   table: arrow.Table;
   geometryColumnName: string;
   getGeometryAt: (rowIndex: number) => unknown;
@@ -47,7 +48,7 @@ function remapGlobalFeatureIds(
 export function buildBinaryGeoJsonData(
   options: BuildBinaryGeoJsonDataOptions,
 ): unknown {
-  const {table, geometryColumnName, getGeometryAt} = options;
+  const {table, geometryColumnName, getGeometryAt, positionPrecision} = options;
   const propertyColumns = table.schema.fields
     .map((field) => field.name)
     .filter((fieldName) => fieldName !== geometryColumnName);
@@ -90,7 +91,13 @@ export function buildBinaryGeoJsonData(
     featureRowIndices.push(rowIndex);
   }
 
-  const binary = geojsonToBinary(features) as BinaryFeatureCollection;
+  const binary = geojsonToBinary(features, {
+    // passing options replaces the loaders.gl defaults, so repeat them here
+    fixRingWinding: true,
+    triangulate: true,
+    PositionDataType:
+      positionPrecision === 'float64' ? Float64Array : Float32Array,
+  }) as BinaryFeatureCollection;
   if (needsRemap) {
     remapGlobalFeatureIds(binary.points, featureRowIndices);
     remapGlobalFeatureIds(binary.lines, featureRowIndices);

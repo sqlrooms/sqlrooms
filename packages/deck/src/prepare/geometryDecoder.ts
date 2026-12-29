@@ -1,5 +1,6 @@
 import type * as arrow from 'apache-arrow';
 import type {
+  GeoJsonBinaryOptions,
   PreparedGeoArrowLayerData,
   ResolvedGeometryEncoding,
 } from './types';
@@ -20,5 +21,6 @@ export type GeometryDecoder = {
     table: arrow.Table,
     columnName: string,
     encoding: ResolvedGeometryEncoding,
+    options?: GeoJsonBinaryOptions,
   ) => unknown;
 };

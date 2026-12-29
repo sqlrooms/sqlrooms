@@ -12,6 +12,7 @@ import {
 import type {GeometryDecoder} from './geometryDecoder';
 import {buildBinaryGeoJsonData} from './toGeoJsonBinary';
 import type {
+  GeoJsonBinaryOptions,
   PreparedGeoArrowLayerData,
   ResolvedGeometryEncoding,
 } from './types';
@@ -732,8 +733,10 @@ export const wkbGeometryDecoder: GeometryDecoder = {
     table: arrow.Table,
     columnName: string,
     encoding: ResolvedGeometryEncoding,
+    options?: GeoJsonBinaryOptions,
   ) {
     return buildBinaryGeoJsonData({
+      ...options,
       table,
       geometryColumnName: columnName,
       getGeometryAt: (rowIndex) => {
