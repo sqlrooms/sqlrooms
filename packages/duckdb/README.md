@@ -79,11 +79,14 @@ For more information and examples on using the `useSql` hook, see the [useSql AP
 
 ### Reacting to Data Updates (`db.dataVersion`)
 
-`db.tables` and `db.schemaTrees` keep their references while the loaded table
-metadata is unchanged. That metadata includes columns and the estimated
-`rowCount`, but not cell values, so an `UPDATE` can leave both unchanged.
+`db.tables` and `db.schemaTrees` keep their references while the loaded
+metadata is unchanged, and are replaced together when either changes. That
+metadata includes columns and the estimated `rowCount`, but not cell values, so
+an `UPDATE` can leave both unchanged.
 `db.dataVersion` is a monotonic counter that each successful schema refresh
-increments once; overlapping `db.refreshTableSchemas()` calls share one refresh.
+increments once. A `db.refreshTableSchemas()` call made while a refresh is
+running waits for the next refresh, so it reflects every write made before the
+call; calls made during the same refresh share that next one.
 Pass it as `version` to `useSql()` (or subscribe to it directly) to re-run
 queries whenever table data may have changed:
 
@@ -119,6 +122,25 @@ const connector = await db.getConnector();
 await connector.query('UPDATE users SET active = true');
 await db.refreshTableSchemas();
 ```
+
+`db.dataVersion` counts refreshes, not data changes: a refresh with no write,
+such as the one at startup or a manual refresh, also increments it and re-runs
+every query that uses it. Do not write and refresh, or call
+`db.refreshTableSchemas()`, in response to a `db.dataVersion` change; that loops
+forever:
+
+```tsx
+// Never settles: the refresh increments dataVersion and runs the effect again
+useEffect(() => {
+  void (async () => {
+    await db.createTableFromQuery('derived', 'SELECT * FROM users');
+    await db.refreshTableSchemas();
+  })();
+}, [dataVersion]);
+```
+
+Write derived tables where the source data is written, and refresh once after
+the last write.
 
 ### Table visibility and catalog inspection
 

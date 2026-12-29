@@ -14,7 +14,6 @@ import {
   parseQualifiedSqlIdentifier,
   QualifiedTableName,
   QueryHandle,
-  SchemaWithTables,
   separateLastStatement,
 } from '@sqlrooms/duckdb-core';
 import {
@@ -190,11 +189,15 @@ export type DuckDbSliceState = {
     /**
      * Monotonic counter incremented once per successful schema refresh, even
      * when the loaded metadata is unchanged (for example after an `UPDATE`).
-     * Overlapping `refreshTableSchemas()` calls share one refresh. Writes that
-     * do not refresh, such as `createTableFromQuery()` or direct connector
-     * queries, must be followed by `refreshTableSchemas()`.
+     * Writes that do not refresh, such as `createTableFromQuery()` or direct
+     * connector queries, must be followed by `refreshTableSchemas()`.
      * Pass this to `useSql({query, version: dataVersion})` or subscribe to it
      * to react to table data updates.
+     *
+     * It counts refreshes, not data changes: a refresh with no write, such as
+     * the one at startup, also increments it. Do not write and refresh, or
+     * call `refreshTableSchemas()`, in response to a change of this value;
+     * that loops forever.
      */
     dataVersion: number;
 
@@ -217,7 +220,11 @@ export type DuckDbSliceState = {
      * Add a table to the room.
      * @param tableName - The name of the table to add.
      * @param data - The data to add to the table: an arrow table or an array of records.
-     * @returns A promise that resolves to the table that was added.
+     * @returns A promise that resolves to the table that was added, after the
+     * refresh that lists it in `db.tables` has finished. `db.tables` does not
+     * list the table when `loadTableSchemasFilter` hides it. If that refresh
+     * fails, the table exists in the database but is not listed until a later
+     * refresh succeeds.
      */
     addTable(
       tableName: string | QualifiedTableName,
@@ -262,7 +269,13 @@ export type DuckDbSliceState = {
 
     /**
      * Refresh table schemas from the database.
-     * @returns A promise that resolves to the updated tables.
+     *
+     * A call made while a refresh is running waits for the next one, so the
+     * result reflects every write made before the call. Calls made during the
+     * same refresh share that next one.
+     * @returns A promise that resolves to the updated tables, or to `[]` when
+     * the refresh this call waited for failed. The error is reported through
+     * `captureException`.
      */
     refreshTableSchemas(): Promise<DataTable[]>;
     /**
@@ -419,8 +432,6 @@ export function createDuckDbSlice({
   loadTableSchemasFilter = defaultLoadTableSchemasFilter,
   loadSchemaCatalogFilter,
 }: CreateDuckDbSliceProps = {}): StateCreator<DuckDbSliceState> {
-  let refreshPromise: Promise<DataTable[]> | null = null;
-  let pendingSchemaRefresh = false;
   const effectiveSchemaCatalogFilter =
     loadSchemaCatalogFilter !== undefined
       ? loadSchemaCatalogFilter
@@ -436,6 +447,109 @@ export function createDuckDbSlice({
           }) satisfies LoadSchemaCatalogFilterFunction);
   return createSlice<DuckDbSliceState, BaseRoomStoreState & DuckDbSliceState>(
     (set, get, store) => {
+      // The refresh pass in flight, and the one that starts when it settles.
+      let refreshPass: Promise<DataTable[]> | null = null;
+      let queuedRefreshPass: Promise<DataTable[]> | null = null;
+
+      /**
+       * One refresh pass: load the catalog and commit it to the store. Each
+       * pass commits and settles on its own, so a pass that fails cannot
+       * change what the callers of another pass get.
+       */
+      const runRefreshPass = async (): Promise<DataTable[]> => {
+        try {
+          const connector = await get().db.getConnector();
+          const result = await connector.query(
+            `SELECT current_schema() AS schema, current_database() AS database`,
+          );
+          const currentSchemaValue = result.getChild('schema')?.get(0);
+          const currentDatabaseValue = result.getChild('database')?.get(0);
+          const currentSchema =
+            currentSchemaValue == null ? undefined : String(currentSchemaValue);
+          const currentDatabase =
+            currentDatabaseValue == null
+              ? undefined
+              : String(currentDatabaseValue);
+          set((state) =>
+            produce(state, (draft) => {
+              draft.db.currentSchema = currentSchema;
+              draft.db.currentDatabase = currentDatabase;
+            }),
+          );
+          const schemasWithTables = await loadSchemaCatalog(connector, {
+            defaultDatabase: currentDatabase,
+          });
+
+          const newTables = schemasWithTables
+            .flatMap((s) => s.tables)
+            .filter((table) =>
+              loadTableSchemasFilter
+                ? loadTableSchemasFilter(table.table, table)
+                : true,
+            );
+          const currentTables = get().db.tables;
+          const currentSchemaTrees = get().db.schemaTrees;
+          const newSchemaTrees = createDbSchemaTrees(
+            filterSchemaCatalog(
+              schemasWithTables,
+              effectiveSchemaCatalogFilter,
+            ),
+          );
+
+          const tablesOrTreesChanged =
+            !deepEquals(newTables, currentTables) ||
+            !deepEquals(newSchemaTrees, currentSchemaTrees);
+
+          set((state) =>
+            produce(state, (draft) => {
+              if (tablesOrTreesChanged) {
+                draft.db.tables = newTables;
+                draft.db.schemaTrees = newSchemaTrees;
+              }
+              draft.db.dataVersion += 1;
+            }),
+          );
+          // The store keeps its objects when nothing changed; return those.
+          return get().db.tables;
+        } catch (err) {
+          get().room.captureException(err);
+          return [];
+        } finally {
+          // Go idle, unless a queued pass takes over once this one settles.
+          // Until then `refreshPass` stays set, so new calls join that pass.
+          if (!queuedRefreshPass) refreshPass = null;
+          set((state) =>
+            produce(state, (draft) => {
+              draft.db.isRefreshingTableSchemas = queuedRefreshPass !== null;
+            }),
+          );
+        }
+      };
+
+      const startRefreshPass = (): Promise<DataTable[]> => {
+        // `refreshPass` is set before the flag, so a store listener that sees
+        // the flag and asks for a refresh queues behind this pass and does
+        // not start a second one next to it.
+        refreshPass = Promise.resolve().then(runRefreshPass);
+        try {
+          set((state) =>
+            produce(state, (draft) => {
+              draft.db.isRefreshingTableSchemas = true;
+            }),
+          );
+        } catch (err) {
+          // A listener threw. The pass is already scheduled, so its callers
+          // still get its result.
+          get().room.captureException(err);
+        }
+        return refreshPass;
+      };
+
+      const startQueuedRefreshPass = (): Promise<DataTable[]> => {
+        queuedRefreshPass = null;
+        return startRefreshPass();
+      };
+
       const parseTableReferenceParts = (
         tableName: string,
       ): QualifiedTableNameInput => {
@@ -557,9 +671,9 @@ export function createDuckDbSlice({
             // destroying the connector. initialize() fires it without await,
             // so it may still be querying the native DuckDB instance; tearing
             // that down mid-flight causes a use-after-free segfault.
-            if (refreshPromise) {
+            while (refreshPass) {
               try {
-                await refreshPromise;
+                await refreshPass;
               } catch {
                 // ignore – we're shutting down
               }
@@ -812,13 +926,12 @@ export function createDuckDbSlice({
             if (!newTable) {
               throw new Error('Failed to add table');
             }
-            set((state) =>
-              produce(state, (draft) => {
-                draft.db.tables.push(newTable);
-              }),
-            );
-            get().db.refreshTableSchemas();
-            return newTable;
+            // The refresh starts after the table exists, so it lists the table
+            // unless the table filter hides it or the refresh fails.
+            await get().db.refreshTableSchemas();
+            // Look up the table that was loaded: `qualifiedName` has no schema
+            // before the first refresh.
+            return get().db.findTable(newTable.table) ?? newTable;
           },
 
           async setTableRowCount(tableName, rowCount) {
@@ -891,90 +1004,15 @@ export function createDuckDbSlice({
           },
 
           async refreshTableSchemas(): Promise<DataTable[]> {
-            if (refreshPromise) {
-              pendingSchemaRefresh = true;
-              return refreshPromise;
-            }
-            set((state) =>
-              produce(state, (draft) => {
-                draft.db.isRefreshingTableSchemas = true;
-              }),
+            if (!refreshPass) return startRefreshPass();
+            // The pass in flight may have read the catalog before this call,
+            // so this call waits for the next pass. Calls made during the
+            // same pass share it.
+            queuedRefreshPass ??= refreshPass.then(
+              startQueuedRefreshPass,
+              startQueuedRefreshPass,
             );
-            refreshPromise = (async () => {
-              try {
-                let schemasWithTables: SchemaWithTables[] = [];
-                do {
-                  pendingSchemaRefresh = false;
-                  const connector = await get().db.getConnector();
-                  const result = await connector.query(
-                    `SELECT current_schema() AS schema, current_database() AS database`,
-                  );
-                  const currentSchemaValue = result.getChild('schema')?.get(0);
-                  const currentDatabaseValue = result
-                    .getChild('database')
-                    ?.get(0);
-                  const currentSchema =
-                    currentSchemaValue == null
-                      ? undefined
-                      : String(currentSchemaValue);
-                  const currentDatabase =
-                    currentDatabaseValue == null
-                      ? undefined
-                      : String(currentDatabaseValue);
-                  set((state) =>
-                    produce(state, (draft) => {
-                      draft.db.currentSchema = currentSchema;
-                      draft.db.currentDatabase = currentDatabase;
-                    }),
-                  );
-                  schemasWithTables = await loadSchemaCatalog(connector, {
-                    defaultDatabase: currentDatabase,
-                  });
-                } while (pendingSchemaRefresh);
-
-                const newTables = schemasWithTables
-                  .flatMap((s) => s.tables)
-                  .filter((table) =>
-                    loadTableSchemasFilter
-                      ? loadTableSchemasFilter(table.table, table)
-                      : true,
-                  );
-                const currentTables = get().db.tables;
-                const currentSchemaTrees = get().db.schemaTrees;
-                const newSchemaTrees = createDbSchemaTrees(
-                  filterSchemaCatalog(
-                    schemasWithTables,
-                    effectiveSchemaCatalogFilter,
-                  ),
-                );
-
-                const tablesOrTreesChanged =
-                  !deepEquals(newTables, currentTables) ||
-                  !deepEquals(newSchemaTrees, currentSchemaTrees);
-
-                set((state) =>
-                  produce(state, (draft) => {
-                    if (tablesOrTreesChanged) {
-                      draft.db.tables = newTables;
-                      draft.db.schemaTrees = newSchemaTrees;
-                    }
-                    draft.db.dataVersion += 1;
-                  }),
-                );
-                return newTables;
-              } catch (err) {
-                get().room.captureException(err);
-                return [];
-              } finally {
-                refreshPromise = null;
-                set((state) =>
-                  produce(state, (draft) => {
-                    draft.db.isRefreshingTableSchemas = false;
-                  }),
-                );
-              }
-            })();
-            return refreshPromise;
+            return queuedRefreshPass;
           },
 
           async sqlSelectToJson(sql: string) {
