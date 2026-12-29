@@ -1,7 +1,8 @@
-import {closeHistory, history, redo, undo} from '@tiptap/pm/history';
-import {type Node, Schema} from '@tiptap/pm/model';
+import {closeHistory, redo, undo} from '@tiptap/pm/history';
+import {Fragment, type Node, Schema, Slice} from '@tiptap/pm/model';
 import {EditorState, type Transaction} from '@tiptap/pm/state';
 import {setBlockAttributes} from '../src/BlockDocumentEditor/updateBlockAttributes';
+import {blockDocumentHistory} from '../src/BlockDocumentEditor/blockDocumentHistory';
 import {applyExternalDocument} from '../src/BlockDocumentEditor/applyExternalDocument';
 
 const id = {default: null};
@@ -24,7 +25,10 @@ const chart = (blockId: string, config: string) =>
 const doc = (...blocks: Node[]) => schema.node('doc', null, blocks);
 
 function createEditor(initial: Node) {
-  let state = EditorState.create({doc: initial, plugins: [history()]});
+  let state = EditorState.create({
+    doc: initial,
+    plugins: [blockDocumentHistory()],
+  });
   const dispatch = (tr: Transaction) => {
     state = state.apply(tr);
   };
@@ -253,6 +257,68 @@ describe('applyExternalDocument', () => {
     editor.external(doc(p('c', 'C'), p('a', 'A'), p('b', 'B')));
     editor.undo();
     expect(editor.blocks()).toEqual(['C', 'AB']);
+  });
+
+  it('restores a deleted block as an insertion after its neighbors swap', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.edit((tr) => tr.delete(3, 6));
+    const reordered = doc(p('c', 'C'), p('x', 'X'), p('a', 'A'));
+    editor.external(reordered);
+    editor.undo();
+    expect(editor.blocks()).toEqual(['B', 'C', 'X', 'A']);
+    editor.redo();
+    expect(editor.doc().eq(reordered)).toBe(true);
+  });
+
+  it('skips undo of a multi-paragraph paste across an inserted chart', () => {
+    const editor = createEditor(doc(p('a', 'AZ')));
+    const paste = new Slice(
+      Fragment.fromArray([p('a', 'X'), p('b', 'Y')]),
+      1,
+      1,
+    );
+    editor.edit((tr) => tr.replace(2, 2, paste));
+    const inserted = doc(p('a', 'AX'), chart('x', 'agent'), p('b', 'YZ'));
+    editor.external(inserted);
+    editor.undo();
+    expect(editor.doc().eq(inserted)).toBe(true);
+    expect(editor.redo()).toBe(false);
+  });
+
+  it('skips a pasted range when an interior block is replaced at the same size', () => {
+    const editor = createEditor(doc(p('a', 'A')));
+    editor.edit((tr) => tr.insert(3, [p('b', 'B'), p('c', 'C'), p('d', 'D')]));
+    const replaced = doc(p('a', 'A'), p('b', 'B'), p('x', 'X'), p('d', 'D'));
+    editor.external(replaced);
+    editor.undo();
+    expect(editor.doc().eq(replaced)).toBe(true);
+  });
+
+  it('undoes a pasted range that moves intact and preserves its new neighbors', () => {
+    const editor = createEditor(doc(p('a', 'A')));
+    editor.edit((tr) => tr.insert(3, [p('b', 'B'), p('c', 'C')]));
+    const moved = doc(
+      p('b', 'B'),
+      p('c', 'C'),
+      chart('x', 'agent'),
+      p('a', 'A'),
+    );
+    editor.external(moved);
+    editor.undo();
+    expect(editor.blocks()).toEqual([{id: 'x', config: 'agent'}, 'A']);
+    editor.redo();
+    expect(editor.doc().eq(moved)).toBe(true);
+  });
+
+  it('restores the last character when both neighbors were rewritten', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.edit((tr) => tr.delete(4, 5));
+    const rewritten = doc(p('a', 'agent A'), p('b'), p('c', 'agent C'));
+    editor.external(rewritten);
+    editor.undo();
+    expect(editor.blocks()).toEqual(['agent A', 'B', 'agent C']);
+    editor.redo();
+    expect(editor.doc().eq(rewritten)).toBe(true);
   });
 
   it('keeps typing undoable when a missing ID is assigned', () => {

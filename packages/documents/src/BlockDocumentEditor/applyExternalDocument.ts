@@ -38,9 +38,7 @@ type Span = {from: number; to: number; size: number};
  * positions within surviving blocks relative to their IDs, even when their
  * order changes. At a shared boundary, assoc selects the left or right block.
  */
-class BlockMap extends StepMap {
-  private readonly brokenJoins = new Set<number>();
-
+export class BlockMap extends StepMap {
   constructor(
     private readonly start: number,
     private readonly oldSize: number,
@@ -48,27 +46,24 @@ class BlockMap extends StepMap {
     private readonly spans: Span[],
   ) {
     super([start, oldSize, newSize]);
-    // Every internal boundary in the replaced range is gone unless
-    // both neighbors survived and are still adjacent in the same order.
-    spans.forEach((span, i) => {
-      const left = spans[i - 1];
-      const right = spans[i + 1];
-      const end = span.from + span.size;
-      if (
-        span.from >= start &&
-        (!left ||
-          left.from + left.size !== span.from ||
-          left.to + left.size !== span.to)
-      ) {
-        this.brokenJoins.add(span.from);
-      }
-      if (
-        end <= start + oldSize &&
-        (!right || right.from !== end || right.to !== span.to + span.size)
-      ) {
-        this.brokenJoins.add(end);
-      }
-    });
+  }
+
+  /** A range survives only if every part moved by the same offset. */
+  preservesRange(from: number, to: number): boolean {
+    const end = this.start + this.oldSize;
+    if (to <= this.start || from >= end) return true;
+    const offset = this.map(from, 1) - from;
+    if (this.map(to, -1) - to !== offset) return false;
+
+    // Equal endpoint offsets alone miss same-size substitutions inside a paste.
+    let cursor = Math.max(from, this.start);
+    for (const span of this.spans) {
+      if (span.from + span.size <= cursor) continue;
+      if (span.from > cursor || span.to - span.from !== offset) return false;
+      cursor = span.from + span.size;
+      if (cursor >= Math.min(to, end)) return true;
+    }
+    return cursor >= Math.min(to, end);
   }
 
   override mapResult(pos: number, assoc = 1) {
@@ -79,18 +74,6 @@ class BlockMap extends StepMap {
     if (!span) return super.mapResult(pos, assoc);
 
     const mapped = span.to + (pos - span.from);
-    // Undoing a split deletes the closing and opening tokens around a join.
-    // When those tokens separate, mark both inward-facing endpoints deleted
-    // across so ReplaceStep.map drops the join. Outward-facing text edits
-    // still map normally. A replacement covering the point gives us the
-    // deletion flags while keeping the mapped position unchanged.
-    if (
-      span.size > 1 &&
-      this.brokenJoins.has(pos + assoc) &&
-      (assoc < 0 ? pos === span.from + 1 : pos === span.from + span.size - 1)
-    ) {
-      return new StepMap([mapped - 1, 2, 1]).mapResult(mapped, 1);
-    }
     return StepMap.empty.mapResult(mapped);
   }
 

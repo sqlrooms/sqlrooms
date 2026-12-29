@@ -134,6 +134,21 @@ describe('BlockDocumentEditorRoot undo', () => {
     await view.unmount();
   });
 
+  it('keeps external blocks when undo restores a deleted paragraph after a reorder', async () => {
+    const view = await renderEditor([p('a', 'A'), p('b', 'B'), p('c', 'C')]);
+    await view.edit((editor) => {
+      const from = view.endOf('a') + 1;
+      editor.commands.deleteRange({from, to: view.endOf('b') + 1});
+    });
+    expect(view.ids()).toEqual(['a', 'c']);
+    await view.external([p('c', 'C'), p('x', 'X'), p('a', 'A')]);
+    await view.edit((editor) => editor.commands.undo());
+    expect(view.ids()).toEqual(['b', 'c', 'x', 'a']);
+    await view.edit((editor) => editor.commands.redo());
+    expect(view.ids()).toEqual(['c', 'x', 'a']);
+    await view.unmount();
+  });
+
   it('undoes a paragraph split that was given a new block ID', async () => {
     const view = await renderEditor([p('a', 'AB'), p('c', 'C')]);
     await view.edit((editor) => {

@@ -18,6 +18,7 @@ import {
 import type {BlockDocumentContent} from '../BlockDocumentSliceConfig';
 import type {DocumentAsset} from '../DocumentAsset';
 import {useBlockSettingsStore} from '../block-settings/useBlockSettingsStore';
+import {BlockDocumentUndoRedo} from './blockDocumentHistory';
 import {applyExternalDocument} from './applyExternalDocument';
 import {BLOCK_DOCUMENT_CONTENT_CLASS_NAME} from './blockDocumentLayout';
 import {restoreTextSelection} from './restoreTextSelection';
@@ -209,7 +210,8 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
 
   const extensions = useMemo(() => {
     const documentExtensions = [
-      StarterKit.configure({link: false}),
+      StarterKit.configure({link: false, undoRedo: false}),
+      BlockDocumentUndoRedo,
       BlockDocumentTitleNode,
       Link.configure({openOnClick: false}),
       TaskList,
