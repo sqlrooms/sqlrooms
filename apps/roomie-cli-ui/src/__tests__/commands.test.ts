@@ -309,6 +309,17 @@ describe('Roomie authoring commands', () => {
     ).rejects.toThrow();
   });
 
+  it('ignores an empty replacement ID when validating an update', async () => {
+    const {validate} = setup({document: [tableBlock('existing')]});
+    await expect(
+      validate('block-document.update-block', {
+        artifactId: 'document',
+        blockId: 'existing',
+        block: tableBlock(''),
+      }),
+    ).resolves.toBeDefined();
+  });
+
   it('uses the owning document as well as the local block ID when replacing a block', async () => {
     const {validate} = setup({
       first: [tableBlock('same-local-id', 'first-instance')],

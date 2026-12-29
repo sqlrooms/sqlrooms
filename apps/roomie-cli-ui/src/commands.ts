@@ -144,10 +144,11 @@ export function createRoomieCommands(options: {
       const state = context.getState();
       if (command.id === 'data-table.configure')
         await validateTableFilters(state.db, input.settings.filters);
-      const blocks: BlockDocumentBlock[] = [
-        ...(input.blocks ?? []),
-        ...(input.block ? [input.block] : []),
-      ];
+      // The executor preserves the target ID regardless of the replacement ID.
+      const blocks: BlockDocumentBlock[] =
+        command.id === 'block-document.update-block'
+          ? [{...input.block, id: input.blockId}]
+          : (input.blocks ?? []);
       if (command.id === 'block-document.create-chart-block')
         validateChart(input.config);
       if (

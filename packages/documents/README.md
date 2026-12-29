@@ -357,7 +357,8 @@ has `items: [{checked, text}]` instead. Provide one form or the other.
 Text content that these types cannot hold without losing part of it is read as
 an `unsupported` block with its `nodeType` and complete Tiptap `node`. This
 includes code blocks, tables, blockquotes, horizontal rules, nested lists,
-numbered lists that do not start at 1, and headings below level 3. Commands can
+lists with paragraph IDs, ordered lists with custom numbering or a start
+other than 1, and headings below level 3. Commands can
 read, move and remove these blocks, but not create or update them.
 
 `BlockDocumentArtifact` and `BlockDocumentEditor` provide the first rich

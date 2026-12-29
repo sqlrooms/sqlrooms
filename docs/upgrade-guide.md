@@ -108,7 +108,8 @@ changes to `BlockDocumentBlock` fix this:
   uses `checked` and `text`, and existing input keeps working.
 - **`unsupported`:** new block type for text content that the other types would
   lose part of. It has the Tiptap `nodeType` and the complete `node`. Nested
-  lists, numbered lists that do not start at 1, and headings below level 3 are
+  lists, lists with paragraph IDs, ordered lists with custom numbering or a
+  start other than 1, and headings below level 3 are
   now read this way too, so `update-block` rejects them instead of dropping
   content.
 

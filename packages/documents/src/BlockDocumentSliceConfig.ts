@@ -396,11 +396,13 @@ export function blockDocumentBlockToNode(
   }
 }
 
-/** Whether every list item is a single paragraph, with no nested blocks. */
+/** List DTOs only retain inline content. The editor defaults paragraph IDs to null. */
 function hasFlatItems(node: BlockDocumentNode): boolean {
   return (node.content ?? []).every(
     ({content = []}) =>
-      content.length <= 1 && content.every(({type}) => type === 'paragraph'),
+      content.length === 1 &&
+      content[0]?.type === 'paragraph' &&
+      Object.values(content[0].attrs ?? {}).every((value) => value == null),
   );
 }
 
@@ -440,7 +442,11 @@ export function blockDocumentNodeToBlock(
       return {id, intent, type: 'paragraph', text: node.content ?? []};
     case 'bulletList':
     case 'orderedList':
-      if (!hasFlatItems(node) || (node.attrs?.start ?? 1) !== 1) {
+      if (
+        !hasFlatItems(node) ||
+        (node.attrs?.start ?? 1) !== 1 ||
+        node.attrs?.type != null
+      ) {
         return unsupported;
       }
       return {

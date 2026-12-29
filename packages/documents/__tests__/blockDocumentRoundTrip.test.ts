@@ -12,6 +12,10 @@ import {
   blockDocumentNodeToBlock,
   type BlockDocumentNode,
 } from '../src/BlockDocumentSliceConfig';
+import {
+  BlockDocumentBlockIdExtension,
+  getBlockNodeExtensionNames,
+} from '../src/BlockDocumentEditor/extensions/BlockDocumentBlockIdExtension';
 import {summarizeBlockDocumentBlock} from '../src/summarizeBlockDocumentBlock';
 
 const text = (value: string): BlockDocumentNode => ({
@@ -32,6 +36,7 @@ const task = (
 ) => node('taskItem', [p(value), ...nested], {checked});
 const id = {id: 'block'};
 
+const identified = node('paragraph', [text('B')], {id: 'child'});
 const CASES: [string, BlockDocumentNode, string][] = [
   ['paragraph', node('paragraph', [text('A')], id), 'paragraph'],
   ['heading', node('heading', [text('A')], {...id, level: 2}), 'heading'],
@@ -59,6 +64,26 @@ const CASES: [string, BlockDocumentNode, string][] = [
   [
     'ordered list starting at 3',
     node('orderedList', [item(p('A'))], {...id, start: 3}),
+    'unsupported',
+  ],
+  [
+    'Roman numeral list',
+    node('orderedList', [item(p('A'))], {...id, type: 'I'}),
+    'unsupported',
+  ],
+  [
+    'bullet list with a paragraph ID',
+    node('bulletList', [item(p('A')), item(identified)], id),
+    'unsupported',
+  ],
+  [
+    'ordered list with a paragraph ID',
+    node('orderedList', [item(identified)], id),
+    'unsupported',
+  ],
+  [
+    'task list with a paragraph ID',
+    node('taskList', [node('taskItem', [identified], {checked: true})], id),
     'unsupported',
   ],
   ['one task', node('taskList', [task('A', true)], id), 'todo'],
@@ -98,7 +123,7 @@ const CASES: [string, BlockDocumentNode, string][] = [
 ];
 
 describe('block document round trip', () => {
-  const schema = getSchema([
+  const extensions = [
     StarterKit.configure({link: false}),
     TaskList,
     TaskItem.configure({nested: true}),
@@ -106,12 +131,18 @@ describe('block document round trip', () => {
     TableRow,
     TableHeader,
     TableCell,
+  ];
+  const schema = getSchema([
+    BlockDocumentBlockIdExtension.configure({
+      types: getBlockNodeExtensionNames(extensions),
+    }),
+    ...extensions,
   ]);
 
   it.each(CASES)('keeps all content of a %s', (_name, source, type) => {
     // Editor JSON carries every attribute the schema defines, not just ours.
     const saved: BlockDocumentNode = schema.nodeFromJSON(source).toJSON();
-    saved.attrs = {...saved.attrs, ...id};
+    expect(saved.attrs?.id).toBe(id.id);
 
     const block = blockDocumentNodeToBlock(saved)!;
     expect(block.type).toBe(type);
