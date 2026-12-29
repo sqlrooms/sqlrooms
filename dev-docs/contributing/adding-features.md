@@ -47,9 +47,9 @@ the [upgrade guide](../../docs/upgrade-guide.md).
 - Start the README with the **Experimental** notice, start the `description` in
   `package.json` with `Experimental:`, and list the package under "Experimental
   Packages" in `docs/.vitepress/api-packages.json`.
-- `crdt`, `mcp` and `duckdb-node` are also marked experimental but stay in
-  `packages/`. The first two are being developed towards core, and `duckdb`'s tests
-  use `duckdb-node`. Expect API changes in them too.
+- `crdt` is also marked experimental but stays in `packages/`, because `documents`
+  depends on it. Expect API changes in it too.
+- `mcp` is private for now, so it is not published to npm.
 
 **Graduating:** move a package to `packages/` and drop the notices when it has a
 named maintainer, tests for its main behavior, documentation for its public API, at
