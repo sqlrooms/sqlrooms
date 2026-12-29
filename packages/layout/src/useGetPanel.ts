@@ -1,5 +1,5 @@
 import {useContext, useMemo} from 'react';
-import {LayoutNode} from '@sqlrooms/layout-config';
+import {LayoutNode} from '@sqlrooms/room-config';
 import {RoomPanelInfo} from './types';
 import {useStoreWithLayout} from './LayoutSlice';
 import {resolvePanelDefinition} from './resolvePanelDefinition';

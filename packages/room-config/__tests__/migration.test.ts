@@ -1,5 +1,5 @@
-import {LayoutConfig} from '../src/LayoutConfig';
-import {migrate} from '../src/migrate';
+import {LayoutConfig} from '../src/layout/LayoutConfig';
+import {migrate} from '../src/layout/migrate';
 
 describe('migrateV1ToV2', () => {
   describe('breaking mosaic removal', () => {

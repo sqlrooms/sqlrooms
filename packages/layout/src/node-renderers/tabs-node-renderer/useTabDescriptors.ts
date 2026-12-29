@@ -1,6 +1,6 @@
 import {TabDescriptor} from '@sqlrooms/ui';
 import {useMemo} from 'react';
-import {getLayoutNodeId} from '@sqlrooms/layout-config';
+import {getLayoutNodeId} from '@sqlrooms/room-config';
 import {useStoreWithLayout} from '../../LayoutSlice';
 import {useTabsNodeContext} from '../../LayoutNodeContext';
 import {resolvePanelIdentity} from '../../resolvePanelIdentity';

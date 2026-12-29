@@ -1,5 +1,5 @@
 import type {ComponentType} from 'react';
-import type {LayoutNode} from '@sqlrooms/layout-config';
+import type {LayoutNode} from '@sqlrooms/room-config';
 import type {LayoutNodeContextValue} from './LayoutNodeContext';
 import type {PanelIdentityResult} from './resolvePanelIdentity';
 

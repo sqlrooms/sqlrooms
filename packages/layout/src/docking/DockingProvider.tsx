@@ -6,7 +6,7 @@ import {
   DragStartEvent,
   useDndMonitor,
 } from '@dnd-kit/core';
-import {LayoutNode} from '@sqlrooms/layout-config';
+import {LayoutNode} from '@sqlrooms/room-config';
 import {DockingContext} from './DockingContext';
 import {DockPreview} from './docking-types';
 import {buildPreview, getDockDirection} from './docking-helpers';

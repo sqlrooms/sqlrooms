@@ -1,4 +1,4 @@
-import {LayoutNode} from '@sqlrooms/layout-config';
+import {LayoutNode} from '@sqlrooms/room-config';
 import {cn} from '@sqlrooms/ui';
 import {FC} from 'react';
 import {

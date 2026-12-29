@@ -59,6 +59,25 @@ function database(hideDisallowed = false) {
 }
 
 describe('Roomie analytical sources', () => {
+  it('checks charts nested in every item of a task list', () => {
+    const nestedChart = blockDocumentBlockToNode({
+      id: 'chart',
+      type: 'chart',
+      tableName: 'external_view',
+      config: {},
+    });
+    expect(() =>
+      validateBlockRenderSources(database(), {
+        id: 'tasks',
+        type: 'todo',
+        items: [
+          {checked: false, text: []},
+          {checked: false, text: [nestedChart]},
+        ],
+      }),
+    ).toThrow('physical table');
+  });
+
   it('admits current physical tables and temporary tables, including an unconfigured placeholder', () => {
     const db = database();
     for (const source of ['events', 'temp.main.scratch', undefined, ''])

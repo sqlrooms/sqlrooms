@@ -1,4 +1,4 @@
-import {getLayoutNodeId} from '@sqlrooms/layout-config';
+import {getLayoutNodeId} from '@sqlrooms/room-config';
 import {useDockingContext} from '../../docking/DockingContext';
 import {isDockablePanel} from '../../layout-tree';
 import {useLayoutNodeContext} from '../../LayoutNodeContext';

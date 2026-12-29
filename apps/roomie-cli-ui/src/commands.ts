@@ -1,5 +1,6 @@
 import {
   createBlockDocumentCommands,
+  blockDocumentBlockToNode,
   blockDocumentContentToBlocks,
   type BlockDocumentBlock,
   type BlockDocumentStatefulBlockCommandType,
@@ -143,10 +144,11 @@ export function createRoomieCommands(options: {
       const state = context.getState();
       if (command.id === 'data-table.configure')
         await validateTableFilters(state.db, input.settings.filters);
-      const blocks: BlockDocumentBlock[] = [
-        ...(input.blocks ?? []),
-        ...(input.block ? [input.block] : []),
-      ];
+      // The executor preserves the target ID regardless of the replacement ID.
+      const blocks: BlockDocumentBlock[] =
+        command.id === 'block-document.update-block'
+          ? [{...input.block, id: input.blockId}]
+          : (input.blocks ?? []);
       if (command.id === 'block-document.create-chart-block')
         validateChart(input.config);
       if (
@@ -210,11 +212,7 @@ export function createRoomieCommands(options: {
       for (const block of blocks) {
         validateBlock(block);
         validateBlockRenderSources(state.db, block);
-        if ('text' in block)
-          for (const node of block.text) validateDocumentNode(node);
-        if (block.type === 'list')
-          for (const item of block.items)
-            for (const node of item) validateDocumentNode(node);
+        validateDocumentNode(blockDocumentBlockToNode(block));
         if (block.type === 'statefulBlock') {
           if (incomingInstances.has(block.blockInstanceId))
             throw new Error('Incoming blocks cannot share an instance.');

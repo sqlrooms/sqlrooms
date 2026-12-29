@@ -1,4 +1,4 @@
-import {getLayoutNodeId, getVisibleTabChildren} from '@sqlrooms/layout-config';
+import {getLayoutNodeId, getVisibleTabChildren} from '@sqlrooms/room-config';
 import {FC, useMemo} from 'react';
 import {useRenderNode} from '../RenderNodeContext';
 import {useActiveTab} from './useActiveTab';

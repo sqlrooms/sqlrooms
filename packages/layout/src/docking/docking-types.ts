@@ -1,5 +1,5 @@
 import {CSSProperties} from 'react';
-import {LayoutNode} from '@sqlrooms/layout-config';
+import {LayoutNode} from '@sqlrooms/room-config';
 
 export type PreviewMode = 'insert' | 'wrap';
 

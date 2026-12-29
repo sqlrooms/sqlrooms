@@ -48,7 +48,7 @@ export {LayoutRenderer} from './LayoutRenderer';
 export type {LayoutRendererProps} from './LayoutRenderer';
 export {RoomDndProvider} from './dnd/RoomDndProvider';
 
-// New primary exports from @sqlrooms/layout-config
+// New primary exports from @sqlrooms/room-config
 export {
   createDefaultLayout,
   getChildrenIds,
@@ -71,10 +71,10 @@ export {
   LayoutSplitNode,
   LayoutTabsNode,
   MAIN_VIEW,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 
-export type {LayoutDirection} from '@sqlrooms/layout-config';
-export type {LayoutGridItem} from '@sqlrooms/layout-config';
+export type {LayoutDirection} from '@sqlrooms/room-config';
+export type {LayoutGridItem} from '@sqlrooms/room-config';
 
 // Panel resolution utilities
 export {resolvePanelDefinition} from './resolvePanelDefinition';

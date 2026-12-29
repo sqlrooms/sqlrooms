@@ -3,7 +3,7 @@ import {
   isLayoutSplitNode,
   LayoutDockNode,
   LayoutNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {
   findNodeById,
   findNearestDockAncestor,
