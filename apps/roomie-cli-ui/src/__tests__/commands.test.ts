@@ -194,6 +194,20 @@ describe('Roomie authoring commands', () => {
       validate('block-document.create', {
         blocks: [
           {
+            id: 'tasks',
+            type: 'todo',
+            items: [
+              {checked: false, text: [{type: 'text', text: 'fine'}]},
+              {checked: false, text: [{type: 'futureInline'}]},
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow('Unsupported document node');
+    await expect(
+      validate('block-document.create', {
+        blocks: [
+          {
             id: 'paragraph',
             type: 'paragraph',
             text: [{type: 'futureInline', text: 'keep me'}],

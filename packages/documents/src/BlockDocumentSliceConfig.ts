@@ -124,16 +124,37 @@ export const BlockDocumentListBlock = z.object({
  */
 export type BlockDocumentListBlock = z.infer<typeof BlockDocumentListBlock>;
 
-export const BlockDocumentTodoBlock = z.object({
-  ...BlockDocumentTextBlockBase,
-  type: z.literal('todo'),
-  checked: z.boolean(),
-  text: RichTextContent,
-});
+export const BlockDocumentTodoBlock = z
+  .object({
+    ...BlockDocumentTextBlockBase,
+    type: z.literal('todo'),
+    checked: z.boolean().optional(),
+    text: RichTextContent.optional(),
+    items: z
+      .array(z.object({checked: z.boolean(), text: RichTextContent}))
+      .min(1)
+      .optional()
+      .describe(
+        'All tasks, for a list of several. Use instead of checked and text.',
+      ),
+  })
+  .superRefine((block, ctx) => {
+    const hasSingle = block.checked !== undefined || block.text !== undefined;
+    const valid = block.items
+      ? !hasSingle
+      : block.checked !== undefined && block.text !== undefined;
+    if (!valid) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'A todo block needs either checked and text, or items.',
+      });
+    }
+  });
 
 /**
- * A todo/task item block with a checked state and rich text description.
- * Content is an array of BlockDocumentNodes supporting marks like bold, italic, etc.
+ * A task list. One task uses `checked` and `text`; several use `items`. Reading
+ * a document always returns one form or the other, never both. Text is an array
+ * of BlockDocumentNodes supporting marks like bold, italic, etc.
  */
 export type BlockDocumentTodoBlock = z.infer<typeof BlockDocumentTodoBlock>;
 
@@ -207,7 +228,25 @@ export type BlockDocumentStatefulBlockBlock = z.infer<
   typeof BlockDocumentStatefulBlockBlock
 >;
 
-export const BlockDocumentBlock = z.discriminatedUnion('type', [
+export const BlockDocumentUnsupportedBlock = z.object({
+  ...BlockDocumentTextBlockBase,
+  type: z.literal('unsupported'),
+  nodeType: z.string(),
+  node: BlockDocumentNode,
+});
+
+/**
+ * Text content that no other block type can hold without losing part of it,
+ * such as a code block, table, blockquote or nested list. `nodeType` is the
+ * Tiptap node type and `node` the complete content. Commands can read, move and
+ * remove these blocks, but not create or update them.
+ */
+export type BlockDocumentUnsupportedBlock = z.infer<
+  typeof BlockDocumentUnsupportedBlock
+>;
+
+/** Blocks that commands can create and update. */
+export const BlockDocumentEditableBlock = z.discriminatedUnion('type', [
   BlockDocumentHeadingBlock,
   BlockDocumentParagraphBlock,
   BlockDocumentListBlock,
@@ -216,6 +255,14 @@ export const BlockDocumentBlock = z.discriminatedUnion('type', [
   BlockDocumentChartImageBlock,
   BlockDocumentChartBlock,
   BlockDocumentStatefulBlockBlock,
+]);
+export type BlockDocumentEditableBlock = z.infer<
+  typeof BlockDocumentEditableBlock
+>;
+
+export const BlockDocumentBlock = z.discriminatedUnion('type', [
+  ...BlockDocumentEditableBlock.options,
+  BlockDocumentUnsupportedBlock,
 ]);
 
 /**
@@ -282,19 +329,20 @@ export function blockDocumentBlockToNode(
       return {
         type: 'taskList',
         attrs: baseAttrs,
-        content: [
-          {
-            type: 'taskItem',
-            attrs: {checked: block.checked},
-            content: [
-              {
-                type: 'paragraph',
-                content: block.text.length > 0 ? block.text : undefined,
-              },
-            ],
-          },
-        ],
+        content: (
+          block.items ?? [
+            {checked: block.checked ?? false, text: block.text ?? []},
+          ]
+        ).map(({checked, text}) => ({
+          type: 'taskItem',
+          attrs: {checked},
+          content: [
+            {type: 'paragraph', content: text.length > 0 ? text : undefined},
+          ],
+        })),
       };
+    case 'unsupported':
+      return {...block.node, attrs: {...block.node.attrs, ...baseAttrs}};
     case 'image':
       return {
         type: 'blockDocumentImage',
@@ -348,16 +396,38 @@ export function blockDocumentBlockToNode(
   }
 }
 
+/** Whether every list item is a single paragraph, with no nested blocks. */
+function hasFlatItems(node: BlockDocumentNode): boolean {
+  return (node.content ?? []).every(
+    ({content = []}) =>
+      content.length <= 1 && content.every(({type}) => type === 'paragraph'),
+  );
+}
+
+/**
+ * Reads a top-level node as a block. Converting the result back with
+ * `blockDocumentBlockToNode` keeps all of its content: text nodes that no block
+ * type can represent are returned as an `unsupported` block. Returns undefined
+ * for nodes without an ID and for malformed image, chart and stateful blocks.
+ */
 export function blockDocumentNodeToBlock(
   node: BlockDocumentNode,
 ): BlockDocumentBlock | undefined {
   const id = blockDocumentNodeId(node);
   if (!id) return undefined;
   const intent = optionalString(node.attrs?.intent);
+  const unsupported: BlockDocumentUnsupportedBlock = {
+    id,
+    intent,
+    type: 'unsupported',
+    nodeType: node.type,
+    node,
+  };
 
   switch (node.type) {
     case 'heading': {
       const level = node.attrs?.level;
+      if (typeof level === 'number' && level > 3) return unsupported;
       return BlockDocumentHeadingBlock.parse({
         id,
         intent,
@@ -370,6 +440,9 @@ export function blockDocumentNodeToBlock(
       return {id, intent, type: 'paragraph', text: node.content ?? []};
     case 'bulletList':
     case 'orderedList':
+      if (!hasFlatItems(node) || (node.attrs?.start ?? 1) !== 1) {
+        return unsupported;
+      }
       return {
         id,
         intent,
@@ -379,14 +452,19 @@ export function blockDocumentNodeToBlock(
           node.content?.map((item) => item.content?.[0]?.content ?? []) ?? [],
       };
     case 'taskList': {
-      const item = node.content?.[0];
-      return {
-        id,
-        intent,
-        type: 'todo',
-        checked: Boolean(item?.attrs?.checked),
-        text: item?.content?.[0]?.content ?? [],
-      };
+      if (!hasFlatItems(node)) return unsupported;
+      const items = (node.content ?? []).map((item) => ({
+        checked: Boolean(item.attrs?.checked),
+        text: item.content?.[0]?.content ?? [],
+      }));
+      return items.length > 1
+        ? {id, intent, type: 'todo', items}
+        : {
+            id,
+            intent,
+            type: 'todo',
+            ...(items[0] ?? {checked: false, text: []}),
+          };
     }
     case 'blockDocumentImage': {
       const result = BlockDocumentImageBlock.safeParse({
@@ -438,7 +516,7 @@ export function blockDocumentNodeToBlock(
       return result.success ? result.data : undefined;
     }
     default:
-      return undefined;
+      return unsupported;
   }
 }
 

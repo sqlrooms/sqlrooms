@@ -97,6 +97,24 @@ replace them in your dependencies with `@sqlrooms/room-config` or
 
 `@sqlrooms/sql-editor/config` doesn't load React. Persisted state is unchanged.
 
+### `@sqlrooms/documents`: blocks no longer lose content (breaking types)
+
+Reading a task list used to return only its first task, and code blocks, tables
+and blockquotes were missing from `getBlocks()` and the document commands. Two
+changes to `BlockDocumentBlock` fix this:
+
+- **`todo`:** a list with several tasks has `items: [{checked, text}]` instead of
+  `checked` and `text`, which are now optional in the type. A single task still
+  uses `checked` and `text`, and existing input keeps working.
+- **`unsupported`:** new block type for text content that the other types would
+  lose part of. It has the Tiptap `nodeType` and the complete `node`. Nested
+  lists, numbered lists that do not start at 1, and headings below level 3 are
+  now read this way too, so `update-block` rejects them instead of dropping
+  content.
+
+If you switch over `block.type`, handle `unsupported`. If you read `todo` blocks,
+check `items` first. Saved documents do not need migrating.
+
 ### Experimental Loro sync removed (breaking)
 
 SQLRooms no longer includes the experimental Loro sync path. **There is no

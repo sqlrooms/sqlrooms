@@ -351,6 +351,15 @@ append/insert/update/remove/reorder top-level blocks. Supported block DTOs
 include headings, paragraphs, lists, todos, images, chart images,
 standalone chart blocks, and direct stateful blocks.
 
+A `todo` block with one task has `checked` and `text`. A task list with several
+has `items: [{checked, text}]` instead. Provide one form or the other.
+
+Text content that these types cannot hold without losing part of it is read as
+an `unsupported` block with its `nodeType` and complete Tiptap `node`. This
+includes code blocks, tables, blockquotes, horizontal rules, nested lists,
+numbered lists that do not start at 1, and headings below level 3. Commands can
+read, move and remove these blocks, but not create or update them.
+
 `BlockDocumentArtifact` and `BlockDocumentEditor` provide the first rich
 editor surface for this structured state. `BlockDocumentArtifact` injects an
 editable, non-movable title node into the Tiptap document and reports title
