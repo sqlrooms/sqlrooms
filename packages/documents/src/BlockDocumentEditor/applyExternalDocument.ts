@@ -1,4 +1,4 @@
-import {redo, undo} from '@tiptap/pm/history';
+import {history, redo, redoDepth, undo, undoDepth} from '@tiptap/pm/history';
 import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
 import type {EditorState, Transaction} from '@tiptap/pm/state';
 import {BLOCK_DOCUMENT_TITLE_NODE_NAME} from './extensions/BlockDocumentTitleNode';
@@ -30,6 +30,30 @@ function blockKey(node: ProseMirrorNode): string | undefined {
     : undefined;
 }
 
+// Reconfiguring preserves history by plugin key while keeping other plugins
+// from running on the preview transactions. Each branch starts at the live doc.
+function blocksWithHistory(state: EditorState, current: Block[]) {
+  const start = state.reconfigure({plugins: [history()]});
+  const edited = new Set<ProseMirrorNode>();
+  function preview(command: typeof undo, depth: number) {
+    let cursor = start;
+    const advance = (tr: Transaction) => {
+      cursor = cursor.apply(tr);
+      // Unchanged blocks retain their node identity across transactions.
+      const unchanged = new Set(cursor.doc.children);
+      for (const {node} of current) {
+        if (!unchanged.has(node)) edited.add(node);
+      }
+    };
+    for (let i = 0; i < depth; i++) {
+      if (!command(cursor, advance)) break;
+    }
+  }
+  preview(undo, undoDepth(start));
+  preview(redo, redoDepth(start));
+  return edited;
+}
+
 /**
  * Pairs `[currentIndex, nextIndex]` of blocks with the same ID, limited to the
  * largest set that keeps its order. A moved block is left out, so moving one
@@ -51,17 +75,8 @@ function matchBlocks(
 
   if (pairs.every(([index], i) => !i || pairs[i - 1]![0] < index)) return pairs;
 
-  // A swap alone cannot tell us which block moved. Preview the pending
-  // history events without dispatching them. Unchanged nodes retain identity.
-  const edited = new Set<ProseMirrorNode>();
-  const preview = (tr: Transaction) => {
-    const unchanged = new Set(tr.doc.children);
-    for (const {node} of current) {
-      if (!unchanged.has(node)) edited.add(node);
-    }
-  };
-  undo(state, preview);
-  redo(state, preview);
+  // A swap alone cannot tell us which block moved.
+  const edited = blocksWithHistory(state, current);
 
   // Longest increasing subsequence, breaking ties by the number of edited
   // blocks retained. The bonus for all edits together is less than one match.

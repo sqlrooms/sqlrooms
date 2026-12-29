@@ -1,4 +1,4 @@
-import {history, redo, undo} from '@tiptap/pm/history';
+import {closeHistory, history, redo, undo} from '@tiptap/pm/history';
 import {type Node, Schema} from '@tiptap/pm/model';
 import {EditorState, type Transaction} from '@tiptap/pm/state';
 import {setBlockAttributes} from '../src/BlockDocumentEditor/updateBlockAttributes';
@@ -158,6 +158,34 @@ describe('applyExternalDocument', () => {
       expect(editor.doc().eq(swapped)).toBe(true);
     },
   );
+
+  it('preserves an older undo event across an adjacent swap', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.type('a', 'first ');
+    editor.edit(closeHistory);
+    editor.type('c', 'last ');
+    editor.external(doc(p('b', 'B'), p('a', 'first A'), p('c', 'last C')));
+
+    expect(editor.undo()).toBe(true);
+    expect(editor.blocks()).toEqual(['B', 'first A', 'C']);
+    expect(editor.undo()).toBe(true);
+    expect(editor.blocks()).toEqual(['B', 'A', 'C']);
+  });
+
+  it('preserves a later redo event across an adjacent swap', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.type('c', 'first ');
+    editor.edit(closeHistory);
+    editor.type('a', 'last ');
+    editor.undo();
+    editor.undo();
+    editor.external(doc(p('b', 'B'), p('a', 'A'), p('c', 'C')));
+
+    expect(editor.redo()).toBe(true);
+    expect(editor.blocks()).toEqual(['B', 'A', 'first C']);
+    expect(editor.redo()).toBe(true);
+    expect(editor.blocks()).toEqual(['B', 'last A', 'first C']);
+  });
 
   it('keeps typing undoable when a missing ID is assigned', () => {
     const editor = createEditor(doc(p(null, 'A')));
