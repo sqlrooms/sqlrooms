@@ -357,7 +357,7 @@ use `createBlockDocumentCommandAiAdapter()` so tools invoke those same commands
 instead of maintaining a separate mutation path.
 
 For collaborative workspaces, `createDocumentsCrdtMirror()` from
-`@sqlrooms/documents/crdt` mirrors document configs to Loro. The room store
+`@sqlrooms/crdt/documents` mirrors document configs to Loro. The room store
 remains the application-facing state model; the mirror handles synchronization
 and loop prevention. The shared mirror covers both document families and uses
 `markdownDocuments` for its Markdown state field. Experimental CRDT snapshots

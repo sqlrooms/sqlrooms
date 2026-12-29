@@ -7,7 +7,6 @@ import {
   createBaseRoomSlice,
   type BaseRoomStoreState,
 } from '@sqlrooms/room-store';
-import {createCrdtSlice, type CrdtSliceState} from '@sqlrooms/crdt';
 import {LoroDoc} from 'loro-crdt';
 import {createStore} from 'zustand';
 import {
@@ -15,8 +14,9 @@ import {
   createMarkdownDocumentsSlice,
   type BlockDocumentsSliceState,
   type MarkdownDocumentsSliceState,
-} from '../src';
-import {createDocumentsCrdtMirror} from '../src/crdt';
+} from '@sqlrooms/documents';
+import {createCrdtSlice, type CrdtSliceState} from '../src';
+import {createDocumentsCrdtMirror} from '../src/documents';
 
 type TestRoomState = BaseRoomStoreState &
   ArtifactsSliceState &

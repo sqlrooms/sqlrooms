@@ -82,7 +82,7 @@
       },
       {
         "name": "documents",
-        "description": "Markdown document artifacts, structured BlockDocument and Document surfaces, rich editors, document assets, and document CRDT sync."
+        "description": "Markdown document artifacts, structured BlockDocument and Document surfaces, rich editors, and document assets."
       },
       {
         "name": "dropzone",
@@ -139,7 +139,7 @@
       },
       {
         "name": "crdt",
-        "description": "Loro-backed CRDT slice, persistence, and sync helpers."
+        "description": "Loro-backed CRDT slice, persistence, and sync helpers, with bindings for documents."
       },
       {
         "name": "db-settings",

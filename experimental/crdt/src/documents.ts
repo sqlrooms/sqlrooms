@@ -4,19 +4,17 @@ import {
   type ArtifactMetadataType,
   type ArtifactsSliceState,
 } from '@sqlrooms/artifacts';
-import type {CrdtMirror} from '@sqlrooms/crdt';
-import {schema} from 'loro-mirror';
 import {
   BlockDocumentsSliceConfig,
-  type BlockDocumentsSliceConfig as BlockDocumentsSliceConfigType,
-} from './BlockDocumentSliceConfig';
-import type {BlockDocumentsSliceState} from './BlockDocumentsSlice';
-import {type DocumentAsset} from './DocumentAsset';
-import {
   MarkdownDocumentsSliceConfig,
-  type MarkdownDocumentsSliceConfig as MarkdownDocumentsSliceConfigType,
-} from './MarkdownDocumentsSliceConfig';
-import type {MarkdownDocumentsSliceState} from './MarkdownDocumentsSlice';
+  type BlockDocumentsSliceConfigType,
+  type BlockDocumentsSliceState,
+  type DocumentAssetType as DocumentAsset,
+  type MarkdownDocumentsSliceConfigType,
+  type MarkdownDocumentsSliceState,
+} from '@sqlrooms/documents';
+import {schema} from 'loro-mirror';
+import type {CrdtMirror} from './createCrdtSlice';
 
 type DocumentCrdtState = MarkdownDocumentsSliceState &
   BlockDocumentsSliceState &
