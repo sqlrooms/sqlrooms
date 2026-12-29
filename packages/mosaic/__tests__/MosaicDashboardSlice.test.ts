@@ -21,7 +21,7 @@ import {
   MosaicDashboardEntry,
   type CreateMosaicDashboardSliceProps,
 } from '../src';
-import type {LayoutNode} from '@sqlrooms/layout-config';
+import type {LayoutNode} from '@sqlrooms/room-config';
 
 function createTestStore(props: CreateMosaicDashboardSliceProps = {}) {
   return createStore<BaseRoomStoreState & any>()((...args) => ({

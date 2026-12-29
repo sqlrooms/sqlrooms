@@ -5,6 +5,7 @@ A powerful wrapper around DuckDB-WASM that provides React hooks and utilities fo
 ### React Integration & Type Safety
 
 - **React Hooks**: Seamless integration with React applications via `useSql` and `useDataTable`
+- **React-free entry**: The slice, connectors and helpers without React, from `@sqlrooms/duckdb/core` ([learn more](#without-react))
 - **Runtime Validation**: Optional Zod schema validation for query results with type transformations
 - **Typed Row Accessors**: Type-safe row access with validation and multiple iteration methods
 
@@ -78,6 +79,33 @@ For more information and examples on using the `useSql` hook, see the [useSql AP
 
 ### Table visibility and catalog inspection
 
+By default, any database, schema or table whose name starts with `__sqlrooms`
+(ignoring case), and DuckDB's `temp` database, is hidden from `db.tables`, the
+data source panel (`db.schemaTrees`) and the agent table tools (`list_tables` in
+`@sqlrooms/ai` and `@sqlrooms/mcp`). Hidden tables stay queryable by SQL.
+
+To keep an app's own helper tables out of these lists, put them in a schema named
+with `HIDDEN_APP_SCHEMA_PREFIX` (`__sqlrooms_app_`), for example
+`__sqlrooms_app_myapp`. The `_app_` part keeps app schemas apart from the ones
+SQLRooms packages create, such as `__sqlrooms_external`. A hidden table is not
+dropped for you, so create it with `CREATE OR REPLACE` and clean up leftovers.
+
+```ts
+import {HIDDEN_APP_SCHEMA_PREFIX, isHiddenCatalogName} from '@sqlrooms/duckdb';
+
+const schema = `${HIDDEN_APP_SCHEMA_PREFIX}myapp`;
+await connector.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
+await connector.query(
+  `CREATE OR REPLACE TABLE ${schema}.cache AS SELECT * FROM sales`,
+);
+
+isHiddenCatalogName({schema, table: 'cache'}); // true
+```
+
+Use `isHiddenCatalogName({database, schema, table})`, or `isHiddenName(name)`
+for a single name, wherever you list tables yourself, so your surface hides the
+same names as SQLRooms.
+
 `createDuckDbSlice({loadTableSchemasFilter})` filters `db.tables` and
 `db.loadTableSchemas()`, which provide table choices for charts and explorers.
 Its callback receives `(qualifiedName, metadata)`; metadata includes `isView` and
@@ -92,6 +120,32 @@ as a second argument; database/schema callbacks do not. When omitted, the table
 filter applies to catalog table entries too. `null` disables the respective filter.
 Hiding a database, schema, or table from the catalog does not remove tables
 accepted by `loadTableSchemasFilter` from `db.tables`.
+
+A custom filter replaces the default one, which hides `__sqlrooms*` names and
+DuckDB's `temp` database. Each filter receives that default as its third
+argument, so build on it to add rules and keep the default hiding:
+
+```ts
+import {createDuckDbSlice} from '@sqlrooms/duckdb';
+
+createDuckDbSlice({
+  // Also hides these tables from `db.schemaTrees`, since no catalog filter is set.
+  loadTableSchemasFilter: (table, metadata, defaultFilter) =>
+    defaultFilter(table, metadata) && !table.table.startsWith('staging_'),
+});
+```
+
+Add `loadSchemaCatalogFilter` only to hide whole schemas or databases from the
+catalog, again building on its default:
+`(entry, metadata, defaultFilter) => defaultFilter(entry, metadata) && !(entry.type === 'schema' && entry.schema === 'scratch')`.
+Its default is what the catalog shows without it: your `loadTableSchemasFilter`
+for table entries, and the built-in default for databases and schemas. So
+tables hidden by the table filter stay hidden from the catalog too.
+With `loadTableSchemasFilter: null`, nothing is hidden by default, so the
+catalog filter's default keeps every entry, including `temp` and `__sqlrooms*`
+databases.
+With `@sqlrooms/room-shell`, pass these options as
+`createRoomShellSlice({createDbProps: {duckDb: {...}}})`.
 
 ### Monitoring WebSocket DuckDB Connections
 
@@ -579,6 +633,12 @@ function AdvancedOperations() {
     const parsed = await sqlSelectToJson('SELECT id, name FROM users');
     console.log('Parsed query:', parsed);
 
+    // Pass a signal to be able to cancel it, e.g. if the SQL changes meanwhile
+    const controller = new AbortController();
+    const parsing = sqlSelectToJson('SELECT 1', {signal: controller.signal});
+    controller.abort(); // `parsing` rejects
+    await parsing.catch(() => console.log('Cancelled'));
+
     // Safety check before destructive operations
     const exists = await checkTableExists('users');
     console.log('Table exists:', exists);
@@ -589,3 +649,80 @@ function AdvancedOperations() {
 ```
 
 For more information, visit the SQLRooms documentation.
+
+## Without React
+
+The package has two entry points:
+
+| Import                  | Contains                                                                                                                                                      | Pulls React |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `@sqlrooms/duckdb`      | Everything in `/core`, plus the React hooks (`useSql`, `useDuckDbQuery`, `useDuckDb`, `useDataTable`, `useExportToCsv`, `useCopyAsTsv`, `useStoreWithDuckDb`) | Yes         |
+| `@sqlrooms/duckdb/core` | `createDuckDbSlice()`, the connectors, `loadSchemaCatalog()`, and the `@sqlrooms/duckdb-core` re-exports                                                      | No          |
+
+`@sqlrooms/duckdb/core` is this package's React-free entry point. It is not the
+separate `@sqlrooms/duckdb-core` package, which holds the connector interface
+and the SQL helpers; both entries of `@sqlrooms/duckdb` re-export it.
+
+Use `@sqlrooms/duckdb/core` in hosts that do not render React, such as a Vue
+app, a worker or a Node tool, together with `@sqlrooms/room-store/core`. This
+example runs on a browser page: the Wasm connector starts its own Web Worker,
+which needs `window`:
+
+```ts
+import {
+  BaseRoomStoreState,
+  createBaseRoomSlice,
+  createVanillaRoomStore,
+} from '@sqlrooms/room-store/core';
+import {
+  createDuckDbSlice,
+  createWasmDuckDbConnector,
+  DuckDbSliceState,
+} from '@sqlrooms/duckdb/core';
+
+type RoomState = BaseRoomStoreState & DuckDbSliceState;
+
+const roomStore = createVanillaRoomStore<RoomState>((set, get, store) => ({
+  ...createBaseRoomSlice()(set, get, store),
+  ...createDuckDbSlice({connector: createWasmDuckDbConnector()})(
+    set,
+    get,
+    store,
+  ),
+}));
+
+const connector = await roomStore.getState().db.getConnector();
+const result = await connector.query('SELECT 42 AS answer');
+```
+
+Other hosts need another connector, and bundling does not change that:
+
+- In Node, pass `createNodeDuckDbConnector()` from `@sqlrooms/duckdb-node`.
+- In a Web Worker, use a connector that does not start a worker of its own,
+  such as `createWebSocketDuckDbConnector()`.
+
+There is no `window` in either, so the room is not initialized automatically:
+run `await roomStore.getState().room.initialize()` before relying on the DuckDB
+commands (see `createVanillaRoomStore()` in `@sqlrooms/room-store`).
+
+`react` is an optional peer dependency, so it is not installed for apps that
+only import `/core`. Like the root, `/core` targets bundlers and transpilers:
+its re-exports are extensionless, so native Node ESM cannot load it directly
+yet. TypeScript projects on `moduleResolution: "node"`, which ignores `exports`
+maps, find its types through a `typesVersions` entry. Import from the root or
+from `/core`, not from files under `dist/`: those deep imports still resolve
+through a `./dist/*` passthrough in the package's `exports` map, but they are
+not public API and the passthrough will be removed in a future major release.
+
+## Tailwind CSS
+
+Import this package’s source entry in your app’s main CSS, alongside the SQLRooms
+theme preset. It includes sources from transitive SQLRooms dependencies under pnpm.
+
+```css
+@import '@sqlrooms/ui/tailwind-preset.css';
+@import '@sqlrooms/duckdb/tailwind.css';
+```
+
+See the [Tailwind setup guide](https://sqlrooms.org/getting-started#configure-tailwind-css)
+for package selection, workspace development, and migration details.

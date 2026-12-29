@@ -1,4 +1,4 @@
-import type {StoreApi} from 'zustand';
+import type {StoreApi} from 'zustand/vanilla';
 import type {PersistStorage, StorageValue} from 'zustand/middleware';
 import {
   createPersistenceController,

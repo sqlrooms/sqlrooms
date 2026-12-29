@@ -71,8 +71,8 @@ external data through the approved database commands before rendering it. Views,
 attached databases, dynamic SQL and unverified functions are rejected in rendered
 queries.
 
-Roomie initializes no sync or embedded assistant. The SQLRooms dependency still
-installs Loro and SQLRooms assets; this is not a CRDT-free dependency tree. Native
+Roomie initializes no embedded assistant. The SQLRooms dependency still installs
+SQLRooms assets. Native
 credential storage currently supports POSIX platforms; Windows ACLs are unverified.
 
 ## Development and release
@@ -87,8 +87,8 @@ Publishing.
 See [Publishing SQLRooms and Roomie](../PUBLISHING.md) for the release sequence,
 PyPI authentication, and installation checks against the published runtime.
 
-Development setup requires Node 24, pnpm 11 and uv. End users of the wheel do not
-need Node. `pnpm --filter roomie-python dev:setup` installs the paired checkout
+Development setup requires Node `^24.22.1 || >=26.12.1`, pnpm 11 and uv. End users of the
+wheel do not need Node. `pnpm --filter roomie-python dev:setup` installs the paired checkout
 runtime and Roomie into `python/.venv`, explicitly bypassing Roomie dependency
 resolution only while the upstream release is pending. Published metadata never
 uses this development override. Version Roomie independently with

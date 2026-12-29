@@ -1,6 +1,6 @@
 import {useDraggable, useDroppable} from '@dnd-kit/core';
 import {FC, PropsWithChildren, useCallback, useMemo} from 'react';
-import {getLayoutNodeId} from '@sqlrooms/layout-config';
+import {getLayoutNodeId} from '@sqlrooms/room-config';
 import {useLayoutNodeContext} from '../../LayoutNodeContext';
 import {cn} from '@sqlrooms/ui';
 import {LeafLayoutPanelDraggableProvider} from './LeafLayoutPanelDraggableContext';

@@ -8,7 +8,7 @@ import {
   LayoutNode,
   LayoutPanelNode,
   LayoutTabsNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {createLayoutId, findNodeById} from '../layout-tree';
 import {validateDockOperation} from './docking-helpers';
 import {getDockAxis, type DockDirection} from './docking-types-base';

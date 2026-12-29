@@ -27,47 +27,28 @@ UVICORN_OPTIONS = dict(
 
 
 class AppResources:
-    """Own database, optional sync and caller-supplied application lifecycles."""
+    """Own database and caller-supplied application lifecycles."""
 
-    def __init__(
-        self, runtime, transport, *, sync_enabled=False, allow_client_snapshots=False
-    ):
+    def __init__(self, runtime, transport):
         self.runtime = runtime
         self.transport = transport
-        self.sync_enabled = sync_enabled
-        self.allow_client_snapshots = allow_client_snapshots
-        self.sync = None
         self.failure = None
         self.start_error = None
         self.close_lock = asyncio.Lock()
 
     async def start(self):
         await self.runtime.start()
-        if self.sync_enabled:
-            from .crdt.state import CrdtState
-            from .crdt.ws import CrdtWs
-            from loro import LoroDoc, ExportMode
-
-            self.sync = CrdtState(self.runtime)
-            self.transport.crdt = CrdtWs(
-                app=self.transport,
-                state=self.sync,
-                allow_client_snapshots=self.allow_client_snapshots,
-                empty_snapshot_len=len(LoroDoc().export(ExportMode.Snapshot())),
-            )
 
     async def close(self, *, final=False):
         """Keep managed persistence failures retryable; final teardown releases all resources."""
         async with self.close_lock:
             try:
                 await self.transport.drain()
-                if self.sync:
-                    await self.sync.close()
                 await self.runtime.close()
             except BaseException as exc:
                 self.failure = exc
                 if final:
-                    # Do not label a failed sync/checkpoint as saved, but do not
+                    # Do not label a failed checkpoint as saved, but do not
                     # leak the database/executor during process teardown either.
                     await self.runtime.abort()
                 raise
@@ -81,8 +62,6 @@ def create_app(
     *,
     title="SQLRooms runtime",
     distribution="sqlrooms",
-    sync_enabled=False,
-    allow_client_snapshots=False,
     lifespan=None,
     configure=None,
 ):
@@ -93,12 +72,7 @@ def create_app(
     it does not create a listener. The caller supplies identity, storage and access.
     """
     transport = DuckDBTransport(runtime, security)
-    resources = AppResources(
-        runtime,
-        transport,
-        sync_enabled=sync_enabled,
-        allow_client_snapshots=allow_client_snapshots,
-    )
+    resources = AppResources(runtime, transport)
 
     @asynccontextmanager
     async def shared_lifespan(app):

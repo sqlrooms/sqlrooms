@@ -5,6 +5,6 @@ export default {
   ...nodeConfig,
   moduleNameMapper: {
     ...nodeConfig.moduleNameMapper,
-    '^@sqlrooms/layout-config$': '<rootDir>/../layout-config/src/index.ts',
+    '^@sqlrooms/room-config$': '<rootDir>/../room-config/src/index.ts',
   },
 };

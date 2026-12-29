@@ -10,7 +10,7 @@ what actions will and will not be tolerated.
 
 ## Our Development Process
 
-Repository development and testing require Node.js `>=24.9` and the pnpm
+Repository development and testing require Node.js `^24.22.1 || >=26.12.1` and the pnpm
 version declared in `package.json`. Published packages may support older Node.js
 versions independently of this repository tooling requirement.
 
@@ -38,6 +38,10 @@ If you've added a new feature, changed the configuration or public methods, plea
 CI checks Prettier formatting for TypeScript, TSX, and Markdown files using the
 repository's Prettier configuration and ignore rules. Run `pnpm format:check`
 before submitting a PR, and use `pnpm format:ts` to fix formatting issues.
+
+Before proposing a new package, read [when a package belongs in this repository](dev-docs/contributing/adding-features.md#does-it-need-a-new-package).
+Integrations with third-party libraries are often a better fit as a
+[community package](docs/community-integrations.md).
 
 We actively welcome pull requests. If you want to submit one, please follow the following process:
 

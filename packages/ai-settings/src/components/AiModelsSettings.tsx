@@ -519,7 +519,7 @@ export const AiModelsSettings: FC<AiModelsSettingsProps> = ({
                   id="new-model-name"
                   value={newModelName}
                   onChange={(e) => setNewModelName(e.target.value)}
-                  placeholder="e.g., gpt-4-turbo"
+                  placeholder="e.g., gpt-6-luna"
                   className="pl-8"
                 />
               </div>

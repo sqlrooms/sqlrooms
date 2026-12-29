@@ -11,7 +11,7 @@ import type {
   LayoutNode,
   LayoutDockNode,
   LayoutGridNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 
 describe('layout-tree', () => {
   describe('findNodeById with dock nodes', () => {

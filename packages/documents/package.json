@@ -7,7 +7,9 @@
   },
   "license": "MIT",
   "author": "SQLRooms Contributors",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "type": "module",
   "exports": {
     ".": {
@@ -15,16 +17,14 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./crdt": {
-      "types": "./dist/crdt.d.ts",
-      "import": "./dist/crdt.js"
-    }
+    "./tailwind.css": "./tailwind.css"
   },
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "tailwind.css"
   ],
   "scripts": {
     "build": "tsc",
@@ -40,7 +40,6 @@
     "@sqlrooms/artifacts": "workspace:*",
     "@sqlrooms/blocks": "workspace:*",
     "@sqlrooms/codemirror": "workspace:*",
-    "@sqlrooms/crdt": "workspace:*",
     "@sqlrooms/db": "workspace:*",
     "@sqlrooms/room-store": "workspace:*",
     "@sqlrooms/ui": "workspace:*",
@@ -59,7 +58,6 @@
     "@tiptap/starter-kit": "^3.35.1",
     "ai": "^6.0.177",
     "immer": "^11.0.1",
-    "loro-mirror": "^1.1.2",
     "lucide-react": "^0.555.0",
     "yaml": "^2.8.2",
     "zod": "^4.1.13",
@@ -68,7 +66,6 @@
   "devDependencies": {
     "@jest/globals": "^30.3.0",
     "jsdom": "^29.1.1",
-    "loro-crdt": "^1.10.3",
     "ts-jest": "^29.4.4"
   },
   "peerDependencies": {

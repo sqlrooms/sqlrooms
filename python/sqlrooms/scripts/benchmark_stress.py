@@ -1,10 +1,9 @@
-"""Compare slow/disconnected readers, control latency and CRDT on either runtime.
+"""Compare slow/disconnected readers and control latency on either runtime.
 
 Run using each revision's interpreter. No external data or credentials are used.
 """
 
 import asyncio
-import base64
 import json
 import os
 from pathlib import Path
@@ -17,7 +16,6 @@ import time
 
 import aiohttp
 import psutil
-from loro import LoroDoc, ExportMode
 
 
 async def measure():
@@ -32,7 +30,7 @@ async def measure():
 import asyncio,json,os
 from pathlib import Path
 from sqlrooms.web.launcher import SqlroomsHttpServer
-s=SqlroomsHttpServer(':memory:','127.0.0.1',int(os.environ['PORT']),None,serve_ui=False,open_browser=False,capability_profile='experimental',sync_enabled=True)
+s=SqlroomsHttpServer(':memory:','127.0.0.1',int(os.environ['PORT']),None,serve_ui=False,open_browser=False,capability_profile='experimental')
 async def ready():
     Path(os.environ['RECORD']).write_text(json.dumps({'token':s.session_token}))
     await asyncio.Event().wait()
@@ -132,32 +130,6 @@ asyncio.run(s.start(ready))
                         )
                         await dropped.close()
                         await asyncio.sleep(0.2)
-                        # Slow CRDT subscriber alongside a fast subscriber. Both
-                        # must receive the same valid update, with bounded server memory.
-                        writer = await connect()
-                        fast = await connect()
-                        delayed = await connect()
-                        for ws in (writer, fast, delayed):
-                            await ws.send_json(
-                                {"type": "crdt-join", "roomId": "stress"}
-                            )
-                            assert (await ws.receive_json())["type"] == "crdt-joined"
-                            snapshot = await ws.receive_json()
-                        doc = LoroDoc()
-                        doc.import_(base64.b64decode(snapshot["data"]))
-                        doc.get_text("body").insert(0, "0123456789abcdef" * 65536)
-                        doc.commit()
-                        update = doc.export(ExportMode.Snapshot())
-                        at = time.perf_counter()
-                        await writer.send_bytes(update)
-                        assert (await fast.receive()).type == aiohttp.WSMsgType.BINARY
-                        crdt_ms = (time.perf_counter() - at) * 1000
-                        await asyncio.sleep(0.25)
-                        assert (
-                            await delayed.receive()
-                        ).type == aiohttp.WSMsgType.BINARY
-                        for ws in (writer, fast, delayed):
-                            await ws.close()
                         stop = True
                         await observer_task
                         runs.append(
@@ -166,8 +138,6 @@ asyncio.run(s.start(ready))
                                 cancel_ack_ms=cancel,
                                 health_max_ms=max(latencies),
                                 health_median_ms=statistics.median(latencies),
-                                crdt_fast_ms=crdt_ms,
-                                crdt_bytes=len(update),
                                 peak_rss_mib=max(peaks),
                             )
                         )
@@ -182,7 +152,7 @@ asyncio.run(s.start(ready))
     print(
         json.dumps(
             {
-                "client": "aiohttp offers permessage-deflate=15 (server may decline); 3 runs; delayed reader 0.5s and CRDT reader 0.25s; concurrent HTTP observer",
+                "client": "aiohttp offers permessage-deflate=15 (server may decline); 3 runs; delayed reader 0.5s; concurrent HTTP observer",
                 "runs": runs,
             },
             indent=2,

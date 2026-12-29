@@ -1,8 +1,0 @@
-{
-  "extends": "../preset-typescript/react-library.json",
-  "compilerOptions": {
-    "outDir": "dist"
-  },
-  "include": ["src"],
-  "exclude": ["dist", "node_modules"]
-}

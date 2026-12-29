@@ -215,6 +215,31 @@ describe('NodeDuckDbConnector', () => {
       // Beyond Number.MAX_SAFE_INTEGER: only a real Int64 keeps this exact.
       expect(table.getChild('big')?.get(0)).toBe(9007199254740993n);
     });
+
+    // Under parallel execution `to_arrow_ipc()` often returns the schema
+    // message after some record batches; decoding must not depend on its row
+    // position.
+    it('should decode parallel multi-batch results regardless of schema message position', async () => {
+      await connector.execute(`
+        SET threads = 4;
+        CREATE TABLE ipc_order AS
+          SELECT range AS x, (range % 7)::VARCHAR AS g FROM range(1000000)
+      `);
+      for (let i = 0; i < 20; i++) {
+        const grouped = await connector.query(
+          'SELECT g, count(*)::INTEGER AS c FROM ipc_order GROUP BY g ORDER BY g',
+        );
+        expect(grouped.numRows).toBe(7);
+        expect(grouped.getChild('g')?.get(0)).toBe('0');
+      }
+      const ordered = await connector.query(
+        'SELECT x FROM ipc_order ORDER BY x DESC',
+      );
+      const xs = ordered.getChild('x')!.toArray() as BigInt64Array;
+      expect(xs.length).toBe(1000000);
+      expect(xs[0]).toBe(999999n);
+      expect(xs.every((x, j) => j === 0 || xs[j - 1]! > x)).toBe(true);
+    });
   });
 
   // `to_arrow_ipc()` only wraps a single sub-selectable statement, so anything

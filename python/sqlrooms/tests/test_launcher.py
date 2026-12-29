@@ -127,7 +127,6 @@ def test_api_config_uses_same_origin_ws_proxy(tmp_path):
 
     assert response.status_code == 200
     assert response.json()["wsUrl"] == "ws://127.0.0.1:4173/ws/duckdb"
-    assert response.json()["crdtWsUrl"] == "ws://127.0.0.1:4173/ws/duckdb"
 
 
 def test_duckdb_websocket_requires_auth(server):
@@ -512,17 +511,6 @@ def test_server_rejects_unknown_or_conflicting_capability_profile(tmp_path):
             open_browser=False,
             experimental_enabled=True,
             capability_profile="default",
-        )
-
-    with pytest.raises(ValueError, match="sync_enabled requires"):
-        SqlroomsHttpServer(
-            db_path=tmp_path / "test.db",
-            host="127.0.0.1",
-            port=0,
-            ws_port=None,
-            open_browser=False,
-            capability_profile="default",
-            sync_enabled=True,
         )
 
 

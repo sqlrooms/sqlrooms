@@ -134,6 +134,12 @@ export type {
 // From @sqlrooms/ai-core - State/Logic
 export {createAiSlice, useStoreWithAi} from '@sqlrooms/ai-core';
 export type {AiSliceState} from '@sqlrooms/ai-core';
+export {
+  createOpenAiCompatibleChatModel,
+  DEFAULT_OPENAI_BASE_URL,
+  DEFAULT_OPENAI_MODEL,
+} from '@sqlrooms/ai-core';
+export type {OpenAiCompatibleChatModelOptions} from '@sqlrooms/ai-core';
 export {useScrollToBottom} from '@sqlrooms/ai-core';
 export {
   cleanGeneratedSessionTitle,

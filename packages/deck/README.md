@@ -766,6 +766,14 @@ It then produces canonical deck-facing geometry outputs for:
 - GeoArrow-native layers such as `GeoArrowScatterplotLayer`
 - GeoJSON-binary fallback layers such as `GeoJsonLayer`
 
+GeoJSON-binary positions are Float32 by default, which can only represent
+longitudes in steps of up to 1.7 m. To keep closer vertices distinct at high
+zoom, ask for Float64 positions:
+
+```ts
+prepared.getGeoJsonBinaryData(undefined, {positionPrecision: 'float64'});
+```
+
 Specialized layers such as `GeoArrowArcLayer`, `GeoArrowTripsLayer`, and
 `GeoArrowH3HexagonLayer` reuse the prepared table but bind additional
 configured columns on top for source/target geometry,
@@ -907,3 +915,16 @@ generation while still supporting interactive React behavior at runtime.
 - [Deck.gl + Mosaic example source](https://github.com/sqlrooms/examples/tree/main/deckgl-mosaic)
 - [Blocks and Block Documents](https://sqlrooms.org/blocks-and-documents.html)
 - [Commands](https://sqlrooms.org/commands.html)
+
+## Tailwind CSS
+
+Import this package’s source entry in your app’s main CSS, alongside the SQLRooms
+theme preset. It includes sources from transitive SQLRooms dependencies under pnpm.
+
+```css
+@import '@sqlrooms/ui/tailwind-preset.css';
+@import '@sqlrooms/deck/tailwind.css';
+```
+
+See the [Tailwind setup guide](https://sqlrooms.org/getting-started#configure-tailwind-css)
+for package selection, workspace development, and migration details.

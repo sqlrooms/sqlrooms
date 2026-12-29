@@ -4,7 +4,7 @@ import {
   isLayoutSplitNode,
   LayoutNode,
   MAIN_VIEW,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {
   BaseRoomStoreState,
   createSlice,

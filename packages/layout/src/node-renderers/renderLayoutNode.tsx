@@ -5,7 +5,7 @@ import {
   isLayoutTabsNode,
   isLayoutDockNode,
   isLayoutGridNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {lazy, ReactElement, Suspense} from 'react';
 import type {NodeRenderProps} from './types';
 

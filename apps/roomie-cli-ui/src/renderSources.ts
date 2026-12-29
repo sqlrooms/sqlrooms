@@ -4,6 +4,7 @@ import type {
   QualifiedTableName,
 } from '@sqlrooms/duckdb';
 import {
+  blockDocumentBlockToNode,
   blockDocumentNodeToBlock,
   type BlockDocumentNode,
   type BlockDocumentBlock,
@@ -55,11 +56,7 @@ export function validateBlockRenderSources(
 ) {
   if (block.type === 'chart' || block.type === 'statefulBlock')
     validateRenderSource(db, block.tableName);
-  if ('text' in block)
-    for (const node of block.text) validateDocumentRenderSources(db, node);
-  if (block.type === 'list')
-    for (const item of block.items)
-      for (const node of item) validateDocumentRenderSources(db, node);
+  validateDocumentRenderSources(db, blockDocumentBlockToNode(block));
 }
 
 function validateDocumentRenderSources(

@@ -9,7 +9,7 @@ import {
   useBaseRoomShellStore,
   type RoomShellSliceState,
 } from '@sqlrooms/room-shell';
-import {produce} from 'immer';
+import {castDraft, produce} from 'immer';
 import type {StateCreator} from 'zustand';
 import {
   CosmosSliceConfig,
@@ -231,7 +231,7 @@ export function createCosmosSlice(): StateCreator<CosmosSliceState> {
 
         set((state) =>
           produce(state, (draft) => {
-            draft.cosmos.graph = graph;
+            draft.cosmos.graph = castDraft(graph);
             draft.cosmos.isSimulationRunning = graph.config.enableSimulation;
           }),
         );

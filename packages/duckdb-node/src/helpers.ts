@@ -201,13 +201,39 @@ async function queryToArrowTableViaIpc<T extends arrow.TypeMap = any>(
   const reader = await conn.runAndReadAll(
     `SELECT * FROM to_arrow_ipc((${sql}\n))`,
   );
-  const buffers = reader.getColumnsJS()[0] as Uint8Array[] | undefined;
+  const [buffers, isHeader] = reader.getColumnsJS() as [
+    Uint8Array[] | undefined,
+    boolean[] | undefined,
+  ];
   if (!buffers?.length) {
     // A zero-row result emits no IPC message at all, so there is no schema to
     // decode.
     return emptyTable<T>();
   }
-  return arrow.tableFromIPC(buffers) as unknown as arrow.Table<T>;
+  return arrow.tableFromIPC(
+    schemaMessageFirst(buffers, isHeader),
+  ) as unknown as arrow.Table<T>;
+}
+
+/**
+ * `to_arrow_ipc()` flags the schema message with its `header` column, but
+ * DuckDB does not guarantee that row comes back first: under parallel
+ * execution it often doesn't. An IPC stream must start with the schema, so move
+ * it to the front, keeping the record batches in their original order.
+ */
+function schemaMessageFirst(
+  buffers: Uint8Array[],
+  isHeader: boolean[] | undefined,
+): Uint8Array[] {
+  const headerIndex = isHeader?.indexOf(true) ?? -1;
+  if (headerIndex <= 0) {
+    return buffers;
+  }
+  return [
+    buffers[headerIndex]!,
+    ...buffers.slice(0, headerIndex),
+    ...buffers.slice(headerIndex + 1),
+  ];
 }
 
 /** Runs one statement, returning its rows as Arrow (empty if it has none). */

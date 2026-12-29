@@ -28,6 +28,23 @@ avoids the adapter serializing image pixels as JSON text. Tool-call IDs and
 text results are preserved, and persisted chat messages are unchanged. Custom
 models keep their own native tool-output handling.
 
+Without a `defaultModel`, sessions use OpenAI's `gpt-6-luna` (`DEFAULT_OPENAI_MODEL`). OpenAI accepts function tools for this model, GPT-5.5, and GPT-5.6 on Chat Completions only with reasoning turned off, so the transport sends `reasoning_effort: 'none'` with tool requests to them on `api.openai.com`. A `reasoningEffort` returned by `getProviderOptions` takes precedence. Newer OpenAI models that reject `none`, such as `gpt-6.2-sol`, need the Responses API to call tools: supply them through `getCustomModel`.
+
+Claude models work through Anthropic's OpenAI-compatible endpoint (`https://api.anthropic.com/v1`). It has no prompt caching and does not return thinking; to get those, supply a native Anthropic model through `getCustomModel`.
+
+Build models for nested agents with the same helper, so they get the same handling:
+
+```ts
+import {createOpenAiCompatibleChatModel} from '@sqlrooms/ai-core';
+
+const model = createOpenAiCompatibleChatModel({
+  provider: 'openai',
+  modelId: 'gpt-6-luna',
+  apiKey,
+  baseUrl, // defaults to https://api.openai.com/v1
+});
+```
+
 Send readiness (`ai.hasResolvableModel()`) reflects whichever of these paths can produce a model, so apps relying solely on `getCustomModel` do not need to register a phantom entry in `@sqlrooms/ai-settings`'s model list just to satisfy the composer's UI check. The predicate only checks that `getCustomModel` **was configured**; it never calls it.
 
 It consults the model registries in the order a session's selection is actually resolved: `getAvailableModels` first when one is supplied, then `@sqlrooms/ai-settings`, then a plain "the session names a provider and a model" check. An app that owns its own model list therefore only has to supply `getAvailableModels` — the same option new sessions already resolve against — for the composer to agree with it. This matters because mounting `@sqlrooms/ai-settings` installs a stock provider registry whether or not the app manages models there, so the slice's presence alone cannot say who owns model listing; without `getAvailableModels`, that stock registry would veto every selection the app made through `setAiModel` or `defaultProvider`/`defaultModel`, and the composer would report "No model selected" as soon as a session existed.
@@ -36,7 +53,7 @@ Its counterpart `ai.requiresApiKey()` reports whether the path in effect needs a
 
 Both model paths consult `getCustomModel`: the chat transport, and the one-shot `ai.sendPrompt()` helper. In `sendPrompt` a resolved custom model also wins over the `modelProvider`, `modelName`, and `baseUrl` options that call passes, because an app reaching its provider only through a proxy has no other usable endpoint; those options still select the API key and base URL for the fallback client, which is built only when the factory returns `undefined`. Unlike `requiresApiKey()`, `sendPrompt` calls the factory fresh on every request rather than reading the cached probe, so a host that swaps its model at runtime takes effect on the next send. A factory that throws is logged and treated as `undefined`.
 
-> **Upgrading from 0.28.x?** See the [0.29.0 migration guide](https://sqlrooms.org/upgrade-guide#_0-29-0-upcoming) for the full list of breaking changes: `parameters` → `inputSchema`, `component` → `toolRenderers`, `setSessionToolAdditionalData` removed.
+> **Upgrading from 0.28.x?** See the [0.29.0 migration guide](https://sqlrooms.org/upgrade-guide#_0-29-0) for the full list of breaking changes: `parameters` → `inputSchema`, `component` → `toolRenderers`, `setSessionToolAdditionalData` removed.
 
 ```tsx
 import {
@@ -1091,6 +1108,7 @@ chosen diagnostics store.
 - Legacy/compat components: `AnalysisResultsContainer`, `AnalysisResult`, `AnalysisAnswer`, `ErrorMessage`
 - Session helpers: `ChatSessionSchema`, `isChatSessionEmpty`, `getChatTurnsFromUiMessages`
 - Forking: `ai.forkSessionFromMessage()`, `AiSessionForkOrigin`, `ForkSessionFromMessageArgs`
+- Model creation: `createOpenAiCompatibleChatModel`, `DEFAULT_OPENAI_MODEL`, `DEFAULT_OPENAI_BASE_URL`, `OpenAiCompatibleChatModelOptions`
 - Types: `ChatTurn`, `ToolRendererProps`, `ToolRenderer`, `ToolRendererRegistry`, `StoredTool`, `StoredToolSet`
 - Provider diagnostics: `measureProviderContext`, `tryMeasureProviderContext`, `MeasureProviderContextArgs`, `ProviderContextDiagnostic`
 - Tool/agent utilities:
@@ -1168,3 +1186,16 @@ that field.
 - `@sqlrooms/ai` (recommended high-level integration)
 - `@sqlrooms/ai-settings` (provider/model settings slice + UI)
 - `@sqlrooms/ai-config` (config schemas and migrations)
+
+## Tailwind CSS
+
+Import this package’s source entry in your app’s main CSS, alongside the SQLRooms
+theme preset. It includes sources from transitive SQLRooms dependencies under pnpm.
+
+```css
+@import '@sqlrooms/ui/tailwind-preset.css';
+@import '@sqlrooms/ai-core/tailwind.css';
+```
+
+See the [Tailwind setup guide](https://sqlrooms.org/getting-started#configure-tailwind-css)
+for package selection, workspace development, and migration details.

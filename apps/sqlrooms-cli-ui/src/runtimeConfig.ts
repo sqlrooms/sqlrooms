@@ -42,9 +42,6 @@ export type RuntimeConfig = {
   /** @deprecated Use capabilityProfile. Kept for older Python runtimes. */
   experimentalEnabled?: boolean;
   aiDevtools?: boolean;
-  syncEnabled?: boolean;
-  crdtWsUrl?: string;
-  crdtRoomId?: string;
   aiProviders?: Record<
     string,
     {
@@ -141,7 +138,7 @@ export function resolveCliDevProxyConfig(
   return {
     ...config,
     apiBaseUrl: '',
-    ...(proxyWebSockets ? {wsUrl, crdtWsUrl: wsUrl} : {}),
+    ...(proxyWebSockets ? {wsUrl} : {}),
     mcp: config.mcp
       ? {
           ...config.mcp,
@@ -209,7 +206,6 @@ export async function fetchRuntimeConfig(): Promise<RuntimeConfig> {
     ...config,
     apiBaseUrl: instancePath('').replace(/\/$/, ''),
     wsUrl,
-    crdtWsUrl: wsUrl,
     wsAuthToken: pageCredential(),
     mcp: config.mcp
       ? {

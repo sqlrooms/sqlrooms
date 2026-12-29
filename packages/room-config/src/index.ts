@@ -32,7 +32,7 @@ export {
   LoadFileOptions,
 } from './LoadOptions';
 
-// Re-export from @sqlrooms/layout-config
+// Layout schemas
 export {
   MAIN_VIEW,
   LayoutNodeKey,
@@ -40,13 +40,27 @@ export {
   LayoutSplitNode,
   LayoutTabsNode,
   LayoutDockNode,
+  LayoutGridNode,
   LayoutNode,
+  LayoutNodeSize,
   LayoutConfig,
+  isLayoutNodeKey,
   isLayoutPanelNode,
   isLayoutSplitNode,
   isLayoutTabsNode,
   isLayoutDockNode,
+  isLayoutGridNode,
   createDefaultLayout,
-} from '@sqlrooms/layout-config';
+} from './layout/LayoutConfig';
 
-export type {LayoutDirection, PanelIdentity} from '@sqlrooms/layout-config';
+export type {LayoutGridItem, PanelIdentity} from './layout/LayoutConfig';
+export type {LayoutDirection} from './layout/common';
+
+export {
+  getLayoutNodeId,
+  getChildrenIds,
+  getVisibleTabChildren,
+  getHiddenTabChildren,
+} from './layout/tabs-helpers';
+
+export {DuckDbExtension} from './DuckDbExtension';

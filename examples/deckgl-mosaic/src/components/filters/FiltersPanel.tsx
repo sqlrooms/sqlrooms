@@ -2,7 +2,7 @@ import type {Param} from '@sqlrooms/mosaic';
 import {
   type ChartConfig,
   createDefaultChartTypes,
-  HistogramSettingsComponent,
+  histogramChartType,
   isSpecChartType,
   MosaicChartBuilder,
   MosaicSpecChart,
@@ -11,12 +11,25 @@ import {
 import {RoomPanel} from '@sqlrooms/room-shell';
 import {Button, ScrollArea, SpinnerPane} from '@sqlrooms/ui';
 import {Code, FilterX, X} from 'lucide-react';
-import {FC, useCallback, useEffect, useMemo, useState} from 'react';
+import {
+  type ComponentType,
+  FC,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {useRoomStore} from '../../store';
 import {defaultChartConfigs, type FilterChartItem} from './filterPlots';
 
+// Read the settings component from the chart type instead of importing it, so the
+// example also builds against published @sqlrooms/mosaic versions that don't
+// export it. Those versions have no percentile setting and ignore the prop.
+const HistogramSettings: ComponentType<{showUpperPercentile?: boolean}> =
+  histogramChartType.settingsComponent;
+
 function FullRangeHistogramSettings() {
-  return <HistogramSettingsComponent showUpperPercentile={false} />;
+  return <HistogramSettings showUpperPercentile={false} />;
 }
 
 export const FiltersPanel: FC<{className?: string}> = ({className}) => {
@@ -102,10 +115,6 @@ const FiltersPanelContent = ({className}: {className?: string}) => {
         }
         if (!earthquakesTable) {
           console.error('No data table');
-          return;
-        }
-        if (chartTypeDef.getRenderer?.(config)) {
-          console.error('Filter charts require a JSON spec');
           return;
         }
         // chartTypes is filtered to only spec-based types, so createSpec exists

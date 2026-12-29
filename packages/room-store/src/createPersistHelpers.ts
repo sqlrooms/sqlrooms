@@ -5,7 +5,7 @@ import {
   PersistOptions,
   StateStorage,
 } from 'zustand/middleware';
-import {StateCreator} from './BaseRoomStore';
+import {StateCreator} from './RoomStoreCore';
 
 type PersistedSliceConfigs<T extends Record<string, z.ZodType>> = {
   [K in keyof T]: z.infer<T[K]>;

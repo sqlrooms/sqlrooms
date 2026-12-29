@@ -3,7 +3,7 @@ import {
   RoomDndProvider,
   useStoreWithLayout,
 } from '@sqlrooms/layout';
-import type {LayoutNode} from '@sqlrooms/layout-config';
+import type {LayoutNode} from '@sqlrooms/room-config';
 import {
   RoomStateProvider,
   useBaseRoomStore,
@@ -15,10 +15,11 @@ import {
   ErrorBoundary,
   ProgressModal,
   SpinnerPane,
+  toast,
   Toaster,
   TooltipProvider,
 } from '@sqlrooms/ui';
-import {FC, PropsWithChildren, Suspense, useCallback} from 'react';
+import {FC, PropsWithChildren, Suspense, useCallback, useEffect} from 'react';
 import {RoomShellCommandPalette} from './RoomShellCommandPalette';
 import {
   AreaPanelButtons,
@@ -49,6 +50,27 @@ type RoomShellLoadingState = {
   };
 };
 
+type RoomShellExtensionState = {
+  room: {extensionErrors?: Record<string, string>};
+};
+
+/** Warns about DuckDB extensions of the room that could not be loaded. */
+const ExtensionWarnings: FC = () => {
+  const extensionErrors = useBaseRoomStore<
+    RoomShellExtensionState,
+    Record<string, string> | undefined
+  >((state) => state.room.extensionErrors);
+  useEffect(() => {
+    for (const [name, message] of Object.entries(extensionErrors ?? {})) {
+      toast.warning(`Could not load the DuckDB extension "${name}"`, {
+        id: `duckdb-extension-${name}`,
+        description: message,
+      });
+    }
+  }, [extensionErrors]);
+  return null;
+};
+
 export function RoomShellBase<RS extends RoomShellBaseState>({
   className,
   children,
@@ -66,6 +88,7 @@ export function RoomShellBase<RS extends RoomShellBaseState>({
           <Suspense fallback={<SpinnerPane h="100%" />}>
             <TooltipProvider>{children}</TooltipProvider>
             <Toaster />
+            {roomStore ? <ExtensionWarnings /> : null}
           </Suspense>
         </CustomErrorBoundary>
       </div>

@@ -5,13 +5,14 @@ import {
 import type {BaseRoomStoreState, RoomCommand} from '@sqlrooms/room-store';
 import {z} from 'zod';
 import {
-  BlockDocumentBlock,
   BlockDocumentChartBlock,
+  BlockDocumentEditableBlock,
   BlockDocumentStatefulBlockBlock,
   BlockDocumentContent,
   blockDocumentBlockToNode,
   createEmptyBlockDocumentContent,
   type BlockDocumentBlock as BlockDocumentBlockType,
+  type BlockDocumentEditableBlock as BlockDocumentEditableBlockType,
 } from './BlockDocumentSliceConfig';
 import type {BlockDocumentsSliceState} from './BlockDocumentsSlice';
 
@@ -107,7 +108,7 @@ export type CreateBlockDocumentCommandsOptions<
    * When `statefulBlock` is allowed, its `blockType` must also be present in
    * `statefulBlockTypes`.
    */
-  allowedBlockTypes?: readonly BlockDocumentBlockType['type'][];
+  allowedBlockTypes?: readonly BlockDocumentEditableBlockType['type'][];
 };
 
 type BlockDocumentCommandState = BaseRoomStoreState & {
@@ -142,11 +143,11 @@ function createBlockDocumentMutationInputs(configSchema?: z.ZodType) {
         BlockDocumentChartBlock.extend({
           config: parseChartConfigThen(configSchema),
         }),
-        ...BlockDocumentBlock.options.filter(
+        ...BlockDocumentEditableBlock.options.filter(
           (schema) => schema !== BlockDocumentChartBlock,
         ),
       ])
-    : BlockDocumentBlock;
+    : BlockDocumentEditableBlock;
 
   const BlockDocumentCreateInput = z
     .object({
@@ -430,11 +431,15 @@ export function createBlockDocumentCommands<
   ) => {
     const block = findBlockById(state, artifactId, blockId);
     if (!block) return missingBlock(mutationCommandId, blockId);
-    const error = getBlockCapabilityError(
-      block,
-      allowedBlockTypeSet,
-      statefulBlockTypeSet,
-    );
+    // Moving or removing text content is safe whatever its type.
+    const error =
+      block.type === 'unsupported'
+        ? undefined
+        : getBlockCapabilityError(
+            block,
+            allowedBlockTypeSet,
+            statefulBlockTypeSet,
+          );
     if (error) {
       return {
         success: false as const,
@@ -699,6 +704,13 @@ export function createBlockDocumentCommands<
           commandId('update-block'),
         );
         if (!target.success) return target;
+        if (target.block.type === 'unsupported') {
+          return {
+            success: false as const,
+            commandId: commandId('update-block'),
+            error: `Block "${blockId}" has ${target.block.nodeType} content that commands can read, move and remove but not update.`,
+          };
+        }
         const replacementBlock = {
           ...block,
           id: blockId,

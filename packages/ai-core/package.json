@@ -7,7 +7,9 @@
   },
   "license": "MIT",
   "author": "SQLRooms Contributors",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "type": "module",
   "exports": {
     ".": {
@@ -19,13 +21,15 @@
       "types": "./dist/devtools/index.d.ts",
       "import": "./dist/devtools/index.js",
       "default": "./dist/devtools/index.js"
-    }
+    },
+    "./tailwind.css": "./tailwind.css"
   },
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "tailwind.css"
   ],
   "scripts": {
     "build": "tsc",
@@ -37,7 +41,7 @@
     "typedoc": "typedoc"
   },
   "dependencies": {
-    "@ai-sdk/openai-compatible": "^1.0.18",
+    "@ai-sdk/openai-compatible": "^1.0.39",
     "@ai-sdk/react": "^3.0.118",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",

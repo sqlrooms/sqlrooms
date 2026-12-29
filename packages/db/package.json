@@ -7,7 +7,9 @@
   },
   "license": "MIT",
   "author": "SQLRooms Contributors",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "type": "module",
   "exports": {
     ".": {
@@ -21,18 +23,21 @@
     "./bridge": {
       "types": "./dist/bridge.d.ts",
       "import": "./dist/bridge.js"
-    }
+    },
+    "./tailwind.css": "./tailwind.css"
   },
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "tailwind.css"
   ],
   "scripts": {
     "build": "tsc",
     "dev": "tsc -w",
     "lint": "eslint .",
+    "test": "NODE_OPTIONS='--experimental-vm-modules --no-warnings' jest",
     "typecheck": "tsc --noEmit",
     "typedoc": "typedoc"
   },
@@ -45,6 +50,7 @@
   },
   "devDependencies": {
     "@jest/globals": "^30.3.0",
+    "@sqlrooms/duckdb-node": "workspace:*",
     "@types/jest": "^30.0.0",
     "jest": "^30.3.0",
     "ts-jest": "^29.4.4",

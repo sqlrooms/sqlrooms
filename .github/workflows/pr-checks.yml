@@ -30,7 +30,8 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: '24'
+          check-latest: true
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -46,6 +47,9 @@ jobs:
       - name: Check circular dependencies
         run: pnpm check-circular-deps
 
+      - name: Check that core packages don't use experimental ones
+        run: pnpm check:experimental-deps
+
       - name: Check for unused dependencies and exports
         run: pnpm knip
 
@@ -54,6 +58,14 @@ jobs:
 
       - name: Build packages
         run: pnpm build
+
+      - name: Check React-free /core entry points
+        run: pnpm check:core-entries
+
+      - name: Verify Tailwind sources in a pnpm consumer
+        run: |
+          pnpm dlx playwright@1.62.1 install --with-deps chromium
+          pnpm test:tailwind-consumer
 
       - name: Verify canonical MCP contract
         run: |

@@ -1,6 +1,7 @@
 import {
   joinStatements,
   makeLimitQuery,
+  sanitizeQuery,
   separateLastStatement,
   splitSqlStatements,
 } from '../src/duckdb-utils';
@@ -116,5 +117,28 @@ describe('separateLastStatement', () => {
     expect(
       makeLimitQuery(lastStatement, {limit: 10, sanitize: false}),
     ).toContain(query);
+  });
+});
+
+describe('sanitizeQuery', () => {
+  it.each([
+    `SELECT * FROM people WHERE name = 'John  Smith'`,
+    `SELECT * FROM notes WHERE body = 'one\ntwo'`,
+    `SELECT 'a--b' AS value, 1 AS other`,
+    `SELECT * FROM read_csv('data/*/a.csv') UNION ALL FROM read_csv('data/*/b.csv')`,
+    `SELECT "first  name" FROM people`,
+    `SELECT $$one -- two$$ AS value`,
+  ])('keeps quoted text as written: %s', (query) => {
+    expect(sanitizeQuery(query)).toBe(query);
+  });
+
+  it('removes comments and trailing semicolons', () => {
+    expect(
+      sanitizeQuery('  -- top rows\nSELECT 1 /* one */ AS value;; -- done\n'),
+    ).toBe('SELECT 1   AS value');
+  });
+
+  it('returns an empty string for a query with only comments', () => {
+    expect(sanitizeQuery('-- nothing here;')).toBe('');
   });
 });

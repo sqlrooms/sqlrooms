@@ -14,6 +14,23 @@ import {RoomShell} from '../src/RoomShell';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+describe('RoomShell', () => {
+  test('renders static content without a room store', async () => {
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    const container = document.createElement('div');
+    const root = createRoot(container);
+
+    await act(async () => root.render(<RoomShell>Static content</RoomShell>));
+    expect(container.textContent).toContain('Static content');
+
+    await act(async () => root.unmount());
+  });
+});
+
 describe('RoomShell.LoadingProgress', () => {
   test('renders with a base-only room store', async () => {
     const store = createStore<BaseRoomStoreState>()(createBaseRoomSlice());

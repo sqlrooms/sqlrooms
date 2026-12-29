@@ -1,4 +1,4 @@
-import {getLayoutNodeId} from '@sqlrooms/layout-config';
+import {getLayoutNodeId} from '@sqlrooms/room-config';
 import {FC, PropsWithChildren, useMemo} from 'react';
 import {useLayoutNodeContext} from '../../LayoutNodeContext';
 import {useStoreWithLayout} from '../../LayoutSlice';
