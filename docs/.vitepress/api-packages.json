@@ -89,10 +89,6 @@
         "description": "Drag-and-drop file uploads with type validation and progress tracking."
       },
       {
-        "name": "kepler",
-        "description": "Kepler.gl integration for map-first SQLRooms analytics experiences."
-      },
-      {
         "name": "monaco-editor",
         "description": "VS Code's Monaco editor with SQL-aware autocompletion."
       },
@@ -172,10 +168,6 @@
       {
         "name": "python",
         "description": "Python runtime, Pyodide adapter, commands, and block primitives for SQLRooms block documents."
-      },
-      {
-        "name": "s3-browser",
-        "description": "S3-compatible storage browser with uploads and directory management."
       },
       {
         "name": "webcontainer",

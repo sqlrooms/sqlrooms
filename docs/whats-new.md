@@ -12,7 +12,7 @@ SQLRooms 0.29 expands the project from a collection of analytics components
 into a more complete, composable workspace for documents, dashboards, maps,
 queries, and AI-assisted exploration. This is a large release with breaking
 changes; applications upgrading from 0.28 should review the
-[0.29 upgrade guide](/upgrade-guide#_0-29-0-upcoming).
+[0.29 upgrade guide](/upgrade-guide#_0-29-0).
 
 ### Documents, blocks, and artifacts
 

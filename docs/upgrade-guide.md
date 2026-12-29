@@ -8,7 +8,7 @@ This document provides detailed guidance for upgrading between different version
 
 When upgrading, please follow the version-specific instructions below that apply to your project. If you encounter any issues during the upgrade process, please refer to our [GitHub issues](https://github.com/sqlrooms/sqlrooms/issues) or contact support.
 
-## 0.29.0 (upcoming)
+## 0.30.0 (upcoming)
 
 ### `@sqlrooms/duckdb`: resolvers must support `exports` maps
 
@@ -73,12 +73,24 @@ table context in the default AI instructions could include them.
 For an app's own hidden tables, use a schema named with `HIDDEN_APP_SCHEMA_PREFIX`
 (`__sqlrooms_app_`), for example `__sqlrooms_app_myapp`.
 
-### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (deprecated)
+### `@sqlrooms/duckdb`: schema filters receive the default filter
+
+`loadTableSchemasFilter` and `loadSchemaCatalogFilter` on `createDuckDbSlice`
+now get the default filter as a third argument, so a custom filter can keep the
+default hiding: `(table, metadata, defaultFilter) => defaultFilter(table, metadata) && ...`.
+The catalog filter's default applies your `loadTableSchemasFilter` to table
+entries, so a catalog filter no longer needs to repeat its table rules.
+If you pass a function that has its own optional third parameter directly,
+wrap it so it only gets the first two arguments, for example
+`(table, metadata) => myFilter(table, metadata)`.
+
+### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (breaking)
 
 The Kepler.gl integration now lives in the
 [kepler.gl repository](https://github.com/keplergl/kepler.gl/tree/master/src/sqlrooms)
 and is published as `@kepler.gl/sqlrooms`. `@sqlrooms/kepler` and
-`@sqlrooms/kepler-config` are deprecated and will not receive further updates.
+`@sqlrooms/kepler-config` have been removed from this repository. Versions already
+on npm stay available but are deprecated and will not receive further updates.
 
 Swap the dependency and update imports:
 
@@ -117,8 +129,31 @@ that same version. Otherwise npm installs a second copy inside
 Check the pins for the version you install, for example
 `npm view @kepler.gl/sqlrooms@3.3.0-alpha.19 dependencies`.
 
-If your Tailwind CSS scans `@sqlrooms/*/dist/` for classes, add the new package.
-Otherwise Kepler-specific utilities are not generated:
+Update your Tailwind CSS too, or the build fails or misses Kepler's classes.
+`@kepler.gl/sqlrooms` has no `tailwind.css` entry, so add its `dist` folder as a
+source.
+
+If you import `@sqlrooms/kepler/tailwind.css`, replace that import. Import the
+`@sqlrooms/room-shell` entry directly, because the old one included it:
+
+```css
+/* Before */
+@import '@sqlrooms/kepler/tailwind.css';
+
+/* After */
+@import '@sqlrooms/room-shell/tailwind.css';
+@source '../node_modules/@kepler.gl/sqlrooms/dist/';
+```
+
+The old entry also covered `@sqlrooms/s3-browser`. If you render `KeplerS3Browser`,
+install `@sqlrooms/s3-browser` directly and add its `dist` folder as a source too:
+
+```css
+@source '../node_modules/@sqlrooms/s3-browser/dist/';
+```
+
+The `tailwind.css` entries were added after `0.29.0`. With that version, or if you
+already scan `@sqlrooms/*/dist/`, add the new package next to that source:
 
 ```css
 @source '../node_modules/@sqlrooms/*/dist/';
@@ -127,6 +162,19 @@ Otherwise Kepler-specific utilities are not generated:
 
 `@source` paths are relative to the stylesheet. The example assumes it is at
 `src/index.css`; adjust the `../` prefix if yours lives elsewhere.
+
+### `@sqlrooms/s3-browser` and `@sqlrooms/s3-browser-config` removed (breaking)
+
+Both packages are no longer maintained and are not part of new SQLRooms releases.
+There is no direct replacement. Published versions stay available on npm, but they
+depend on the SQLRooms version they were released with. To use them with newer
+versions, copy the
+[components](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser/src)
+and [schemas](https://github.com/sqlrooms/sqlrooms/tree/v0.29.0/packages/s3-browser-config/src)
+you need into your app.
+
+`@kepler.gl/sqlrooms` versions up to at least 3.3.0-alpha.48 still need
+`@sqlrooms/s3-browser`. With those, keep all `@sqlrooms/*` packages at `0.29.0`.
 
 ### `@sqlrooms/room-shell`: failed data sources keep their status
 
@@ -147,6 +195,8 @@ old table was silently kept unless `loadOptions.replace` was `true`. Set
 `loadOptions.replace` to `false` to keep the old behavior. During room
 initialization, a source whose table already exists is not loaded again. This
 includes SQL sources, whose query could previously run again at startup.
+
+## 0.29.0
 
 ### `@sqlrooms/documents`: canonical document names (breaking)
 
@@ -325,7 +375,7 @@ import {ArtifactsSliceConfig} from '@sqlrooms/artifacts';
 import {
   KeplerSliceConfig,
   migrateKeplerTabsToArtifacts,
-} from '@sqlrooms/kepler-config';
+} from '@kepler.gl/sqlrooms/config';
 
 const migrated = migrateKeplerTabsToArtifacts(rawKeplerConfig, {
   artifactType: 'kepler-map',
@@ -478,17 +528,6 @@ for (const t of tables) {
 }
 const trees = createDbSchemaTrees(Array.from(grouped.values()));
 ```
-
-### `@sqlrooms/duckdb`: schema filters receive the default filter
-
-`loadTableSchemasFilter` and `loadSchemaCatalogFilter` on `createDuckDbSlice`
-now get the default filter as a third argument, so a custom filter can keep the
-default hiding: `(table, metadata, defaultFilter) => defaultFilter(table, metadata) && ...`.
-The catalog filter's default applies your `loadTableSchemasFilter` to table
-entries, so a catalog filter no longer needs to repeat its table rules.
-If you pass a function that has its own optional third parameter directly,
-wrap it so it only gets the first two arguments, for example
-`(table, metadata) => myFilter(table, metadata)`.
 
 ### `@sqlrooms/duckdb-node`: query results now use DuckDB Arrow IPC (breaking)
 

@@ -36,7 +36,7 @@ Its counterpart `ai.requiresApiKey()` reports whether the path in effect needs a
 
 Both model paths consult `getCustomModel`: the chat transport, and the one-shot `ai.sendPrompt()` helper. In `sendPrompt` a resolved custom model also wins over the `modelProvider`, `modelName`, and `baseUrl` options that call passes, because an app reaching its provider only through a proxy has no other usable endpoint; those options still select the API key and base URL for the fallback client, which is built only when the factory returns `undefined`. Unlike `requiresApiKey()`, `sendPrompt` calls the factory fresh on every request rather than reading the cached probe, so a host that swaps its model at runtime takes effect on the next send. A factory that throws is logged and treated as `undefined`.
 
-> **Upgrading from 0.28.x?** See the [0.29.0 migration guide](https://sqlrooms.org/upgrade-guide#_0-29-0-upcoming) for the full list of breaking changes: `parameters` → `inputSchema`, `component` → `toolRenderers`, `setSessionToolAdditionalData` removed.
+> **Upgrading from 0.28.x?** See the [0.29.0 migration guide](https://sqlrooms.org/upgrade-guide#_0-29-0) for the full list of breaking changes: `parameters` → `inputSchema`, `component` → `toolRenderers`, `setSessionToolAdditionalData` removed.
 
 ```tsx
 import {
