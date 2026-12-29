@@ -46,7 +46,8 @@ the [upgrade guide](../../docs/upgrade-guide.md).
   other experimental packages may depend on them.
 - Start the README with the **Experimental** notice, start the `description` in
   `package.json` with `Experimental:`, and list the package under "Experimental
-  Packages" in `docs/.vitepress/api-packages.json`.
+  Packages" in `docs/.vitepress/api-packages.json`. `pnpm docs:check` fails if that
+  group doesn't match the folder.
 - `mcp` is private for now, so it is not published to npm.
 
 **Graduating:** move a package to `packages/` and drop the notices when it has a
