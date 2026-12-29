@@ -11,7 +11,7 @@ export default {
   moduleNameMapper: {
     ...nodeConfig.moduleNameMapper,
     '\\.(css|less|sass|scss)$': requireFromPreset.resolve('identity-obj-proxy'),
-    '^@sqlrooms/mcp/room$': '<rootDir>/../../packages/mcp/src/room.ts',
+    '^@sqlrooms/mcp/room$': '<rootDir>/../../experimental/mcp/src/room.ts',
   },
   transform: {
     '^.+\\.tsx?$': ['ts-jest', {tsconfig: 'tsconfig.json', useESM: true}],

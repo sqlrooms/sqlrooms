@@ -15,7 +15,5 @@
     }
   },
   "$schema": "node_modules/@lerna-lite/cli/schemas/lerna-schema.json",
-  "packages": [
-    "packages/*"
-  ]
+  "packages": ["packages/*", "experimental/*"]
 }

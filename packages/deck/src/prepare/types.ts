@@ -34,6 +34,16 @@ export type PreparedGeoArrowLayerData = {
   source: 'native' | 'promoted';
 };
 
+/** Options for `PreparedDeckDataset.getGeoJsonBinaryData`. */
+export type GeoJsonBinaryOptions = {
+  /**
+   * Precision of the position buffers. `float32` (default) uses half the memory
+   * but rounds longitudes to steps of up to 1.7 m; use `float64` for data viewed
+   * at high zoom.
+   */
+  positionPrecision?: 'float32' | 'float64';
+};
+
 export type PreparedDeckDataset = {
   datasetId: string;
   table: arrow.Table;
@@ -43,5 +53,8 @@ export type PreparedDeckDataset = {
   datasetGeometryEncodingHint?: GeometryEncodingHint;
   resolveGeometry: (geometryColumn?: string) => ResolvedGeometryColumn;
   getGeoArrowLayerData: (geometryColumn?: string) => PreparedGeoArrowLayerData;
-  getGeoJsonBinaryData: (geometryColumn?: string) => unknown;
+  getGeoJsonBinaryData: (
+    geometryColumn?: string,
+    options?: GeoJsonBinaryOptions,
+  ) => unknown;
 };

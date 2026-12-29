@@ -5,6 +5,7 @@
 @source '../index.html';
 @source './**/*.{ts,tsx}';
 @source '../../../packages/*/src/**/*.{ts,tsx}';
+@source '../../../experimental/*/src/**/*.{ts,tsx}';
 @source '../node_modules/@sqlrooms/*/dist/';
 
 #root {

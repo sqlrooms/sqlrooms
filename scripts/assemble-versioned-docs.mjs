@@ -1,5 +1,6 @@
-import {cp, mkdir, readFile, readdir, rm, writeFile} from 'node:fs/promises';
+import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
+import {listPublicPackages} from './package-dirs.mjs';
 
 function readArguments(argv) {
   const argumentsByName = new Map();
@@ -95,31 +96,7 @@ function createReleasePackageCatalog(
 }
 
 async function getPublicPackages(apiSourceDir) {
-  const packagesDir = path.join(apiSourceDir, 'packages');
-  const entries = await readdir(packagesDir, {withFileTypes: true});
-  const packages = [];
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) {
-      continue;
-    }
-
-    try {
-      const packageJson = await readJson(
-        path.join(packagesDir, entry.name, 'package.json'),
-      );
-
-      if (packageJson.name?.startsWith('@sqlrooms/') && !packageJson.private) {
-        packages.push(packageJson);
-      }
-    } catch (error) {
-      if (error.code !== 'ENOENT') {
-        throw error;
-      }
-    }
-  }
-
-  return packages;
+  return (await listPublicPackages(apiSourceDir)).map(({pkg}) => pkg);
 }
 
 const args = readArguments(process.argv.slice(2));

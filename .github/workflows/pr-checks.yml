@@ -47,6 +47,9 @@ jobs:
       - name: Check circular dependencies
         run: pnpm check-circular-deps
 
+      - name: Check that core packages don't use experimental ones
+        run: pnpm check:experimental-deps
+
       - name: Check for unused dependencies and exports
         run: pnpm knip
 

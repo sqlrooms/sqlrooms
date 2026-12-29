@@ -1,21 +1,17 @@
 {
-  "name": "@sqlrooms/notebook",
+  "name": "@sqlrooms/db-settings",
   "version": "0.29.0",
+  "description": "Experimental: Database connection settings state and UI for SQLRooms",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sqlrooms/sqlrooms.git"
   },
   "license": "MIT",
   "author": "SQLRooms Contributors",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "type": "module",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "default": "./dist/index.js"
-    },
-    "./tailwind.css": "./tailwind.css"
-  },
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -31,19 +27,18 @@
     "typedoc": "typedoc"
   },
   "dependencies": {
-    "@paralleldrive/cuid2": "^2.2.2",
-    "@sqlrooms/cells": "workspace:*",
     "@sqlrooms/db": "workspace:*",
-    "@sqlrooms/pivot": "workspace:*",
     "@sqlrooms/room-store": "workspace:*",
     "@sqlrooms/ui": "workspace:*",
-    "@sqlrooms/utils": "workspace:*",
     "immer": "^11.0.1",
-    "lucide-react": "^0.555.0",
-    "zod": "^4.1.13"
+    "lucide-react": "^0.556.0",
+    "zod": "^4.1.8"
   },
   "peerDependencies": {
-    "react": "^18 || ^19",
-    "react-dom": "^18 || ^19"
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
