@@ -834,15 +834,12 @@ export function splitSqlStatements(
 }
 
 /**
- * Sanitizes a SQL query by removing trailing semicolons, comments, and normalizing whitespace
+ * Sanitizes a SQL query by removing comments, trailing semicolons and
+ * surrounding whitespace. String literals and quoted identifiers are kept as
+ * written.
  */
 export function sanitizeQuery(query: string): string {
-  return query
-    .trim() // Remove leading/trailing whitespace
-    .replace(/;+$/, '') // Remove all trailing semicolons
-    .replace(/--.*$/gm, '') // Remove single-line comments
-    .replace(/\/\*[\s\S]*?\*\//g, '') // Remove multi-line comments
-    .replace(/\s+/g, ' '); // Normalize whitespace to single spaces
+  return splitSqlStatements(query).join(';\n');
 }
 
 /**

@@ -786,12 +786,6 @@ such as the question a chart should answer or the job an embedded dashboard
 should serve. It is persisted with the block, unlike transient mutation
 metadata.
 
-## CRDT
-
-To sync documents between clients, use `createDocumentsCrdtMirror()` from the
-experimental [`@sqlrooms/crdt`](https://github.com/sqlrooms/sqlrooms/tree/main/experimental/crdt#syncing-documents)
-package, at `@sqlrooms/crdt/documents`.
-
 ## Knowledge Index
 
 `buildKnowledgeIndex` is a pure derived index. It does not persist data.
@@ -816,12 +810,11 @@ use `markdown-document.*`. Use `createMarkdownDocumentsSlice`,
 `createMarkdownDocumentCommands` provides the command family. These replace the
 former generic `DocumentsSlice*` APIs and `markdown.*` commands.
 
-The room state and CRDT field both use `markdownDocuments`. The CLI migrates local
+The room state uses `markdownDocuments`. The CLI migrates local
 workspace snapshots from the persisted `documents` slice and `markdown` artifact/block
 types, preserving document content and assets. If both slice keys exist, canonical
-records take precedence while disjoint legacy records are retained. Experimental
-CRDT snapshots and saved AI context are not migrated; reset incompatible development
-sync and saved-session state when upgrading.
+records take precedence while disjoint legacy records are retained. Saved AI
+context is not migrated; reset saved-session state when upgrading.
 `DocumentAsset` stays shared by both document families.
 
 ## Tailwind CSS

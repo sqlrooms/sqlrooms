@@ -119,8 +119,6 @@ def test_shared_database_preserves_sqlrooms_state_and_has_no_sync(server):
         db.execute('INSERT INTO __sqlrooms.ui_state VALUES (\'{"owner":"sqlrooms"}\')')
     app = server.app()
     with TestClient(app, base_url=server._ui_url()) as client:
-        assert app.state.resources.sync is None
-        assert app.state.resources.transport.crdt is None
         websocket_url = server._ui_url().replace("http:", "ws:") + "/ws/duckdb"
         with client.websocket_connect(websocket_url) as ws:
             ws.send_json({"type": "auth", "token": server.access.native_token})

@@ -4,8 +4,6 @@ import {fileURLToPath} from 'node:url';
 import {defineConfig} from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import topLevelAwait from 'vite-plugin-top-level-await';
-import wasm from 'vite-plugin-wasm';
 import {createCliDevProxy} from './cliDevProxy.mjs';
 import scaffoldsPlugin from './plugins/scaffolds.ts';
 
@@ -67,7 +65,7 @@ function getSqlroomsPackageAliases(): ViteAlias[] {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), topLevelAwait(), wasm(), scaffoldsPlugin(), tailwindcss()],
+  plugins: [react(), scaffoldsPlugin(), tailwindcss()],
   resolve: {
     alias: [
       ...getSqlroomsPackageAliases(),

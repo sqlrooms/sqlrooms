@@ -103,15 +103,15 @@ explain explicit targeting in `search_commands`. Its policy still enforces that
 requirement. The browser keeps the shared command's optional current-document
 default. A denied call remains an evaluation error even if the harness recovers.
 
-| Layer                                                    | Browser                                                 | Embedded evaluation                                | External evaluation            |
-| -------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
-| Domain slices, document artifact hooks, profile commands | Shared                                                  | Shared                                             | Shared                         |
-| Connector                                                | Existing browser/server connector                       | DuckDB Node fixture                                | Same Node fixture              |
-| Artifact registry                                        | Renderers and all persisted types                       | Same type IDs/capability flags; document lifecycle | Same headless registry         |
-| AI                                                       | Existing AI, settings, session middleware, specialists  | Same production tools/profile, injected model      | Absent                         |
-| Lifecycle                                                | Browser initialization and persistence                  | Domain + AI teardown                               | Domain + connector teardown    |
-| Host services                                            | Layout, other profile slices, CRDT, persistence, Python | Omitted                                            | Omitted                        |
-| Capability policy                                        | Existing per-query approvals                            | Embedded command/tool policy                       | Explicit isolated policy below |
+| Layer                                                    | Browser                                                | Embedded evaluation                                | External evaluation            |
+| -------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------- | ------------------------------ |
+| Domain slices, document artifact hooks, profile commands | Shared                                                 | Shared                                             | Shared                         |
+| Connector                                                | Existing browser/server connector                      | DuckDB Node fixture                                | Same Node fixture              |
+| Artifact registry                                        | Renderers and all persisted types                      | Same type IDs/capability flags; document lifecycle | Same headless registry         |
+| AI                                                       | Existing AI, settings, session middleware, specialists | Same production tools/profile, injected model      | Absent                         |
+| Lifecycle                                                | Browser initialization and persistence                 | Domain + AI teardown                               | Domain + connector teardown    |
+| Host services                                            | Layout, other profile slices, persistence, Python      | Omitted                                            | Omitted                        |
+| Capability policy                                        | Existing per-query approvals                           | Embedded command/tool policy                       | Explicit isolated policy below |
 
 Some existing CLI command factories remain typed for the full browser `RoomState`.
 The single headless type adaptation is documented in `createCliHeadlessWorkspace`;

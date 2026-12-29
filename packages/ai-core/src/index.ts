@@ -14,6 +14,12 @@ export type {
 } from './AiSlice';
 export type {AiTimeoutOptions} from './timeouts';
 export {
+  createOpenAiCompatibleChatModel,
+  DEFAULT_OPENAI_BASE_URL,
+  DEFAULT_OPENAI_MODEL,
+} from './openAiCompatibleChatModel';
+export type {OpenAiCompatibleChatModelOptions} from './openAiCompatibleChatModel';
+export {
   measureProviderContext,
   tryMeasureProviderContext,
 } from './devtools/providerContextDiagnostics';

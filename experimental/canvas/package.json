@@ -18,10 +18,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./crdt": {
-      "types": "./dist/crdt.d.ts",
-      "import": "./dist/crdt.js"
-    },
     "./tailwind.css": "./tailwind.css"
   },
   "main": "dist/index.js",
@@ -41,14 +37,12 @@
   "dependencies": {
     "@paralleldrive/cuid2": "^3.0.0",
     "@sqlrooms/cells": "workspace:*",
-    "@sqlrooms/crdt": "workspace:*",
     "@sqlrooms/duckdb": "workspace:*",
     "@sqlrooms/room-store": "workspace:*",
     "@sqlrooms/ui": "workspace:*",
     "@sqlrooms/utils": "workspace:*",
     "@xyflow/react": "^12.8.5",
     "immer": "^11.0.1",
-    "loro-mirror": "^1.1.2",
     "lucide-react": "^0.556.0",
     "zod": "^4.1.8"
   },

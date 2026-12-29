@@ -22,7 +22,7 @@ globals nor network access.
 | Commands                           | Reused  | Registers the same profile-selected command factories       |
 | DuckDB                             | Adapted | Node connector replaces the browser/server connector        |
 | Document/chart/map state           | Reused  | Real artifact, document, chart-block, and deck-map state    |
-| Persistence and CRDT               | Omitted | Each target is intentionally isolated and ephemeral         |
+| Persistence                        | Omitted | Each target is intentionally isolated and ephemeral         |
 | React renderers and browser layout | Omitted | Structural state is graded before rendering quality         |
 | Standalone chat chart/image tools  | Omitted | UI-only leaves; document chart tools remain real            |
 | WebContainer, Python, dashboards   | Omitted | Disabled by `document-charts-maps`                          |

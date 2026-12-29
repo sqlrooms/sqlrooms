@@ -142,10 +142,6 @@
         "description": "Shared cells model and UI primitives used by notebook and canvas views."
       },
       {
-        "name": "crdt",
-        "description": "Loro-backed CRDT slice, persistence, and sync helpers, with bindings for documents."
-      },
-      {
         "name": "db-settings",
         "description": "Database connection settings state and UI components."
       },
