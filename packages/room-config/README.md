@@ -59,6 +59,7 @@ import {LayoutConfig} from '@sqlrooms/room-config';
 
 const layout = LayoutConfig.parse({
   type: 'split',
+  id: 'workspace',
   direction: 'row',
   children: [
     {type: 'panel', id: 'data', defaultSize: '30%'},
@@ -91,6 +92,7 @@ const layout = LayoutConfig.parse({
 ```ts
 {
   type: 'split',
+  id: 'sidebar-and-editor',
   direction: 'row',
   children: [
     {type: 'panel', id: 'left', defaultSize: '30%'},
@@ -119,6 +121,7 @@ const layout = LayoutConfig.parse({
   id: 'docking-area',
   root: {
     type: 'split',
+    id: 'editor-and-preview',
     direction: 'row',
     children: [
       {type: 'panel', id: 'editor', defaultSize: '70%'},

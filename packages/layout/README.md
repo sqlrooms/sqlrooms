@@ -53,6 +53,7 @@ export const {roomStore, useRoomStore} = createRoomStore<State>(
     ...createLayoutSlice({
       config: {
         type: 'split',
+        id: 'workspace',
         direction: 'row',
         children: [
           {type: 'panel', id: 'data', defaultSize: '30%'},
