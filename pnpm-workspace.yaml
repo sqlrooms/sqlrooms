@@ -1,5 +1,6 @@
 packages:
   - 'packages/*'
+  - 'experimental/*'
   - 'examples/*'
   - '!packages/kepler.gl'
   - 'packages/kepler.gl/src/*'

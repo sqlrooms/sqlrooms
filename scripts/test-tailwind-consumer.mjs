@@ -14,6 +14,7 @@ import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {listPackages} from './package-dirs.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temporary = await mkdtemp(path.join(tmpdir(), 'sqlrooms-tailwind-'));
@@ -47,14 +48,8 @@ try {
   );
   const manifest = await json(path.join(consumer, 'package.json'));
   const packages = new Map();
-  for (const directory of await readdir(path.join(root, 'packages'))) {
-    const base = path.join(root, 'packages', directory);
-    try {
-      const pkg = await json(path.join(base, 'package.json'));
-      packages.set(pkg.name, {base, pkg});
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-    }
+  for (const {base, pkg} of await listPackages(root)) {
+    packages.set(pkg.name, {base, pkg});
   }
   // Pack the actual dependency graph; overrides replace registry versions with
   // these tarballs without exposing transitive packages as direct dependencies.

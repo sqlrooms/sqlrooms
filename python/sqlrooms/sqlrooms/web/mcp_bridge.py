@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import WebSocket, WebSocketDisconnect
 from sqlrooms.server.access import AccessDenied
 
-# Keep paired with packages/mcp/src/protocol.ts for every wire-format change.
+# Keep paired with experimental/mcp/src/protocol.ts for every wire-format change.
 MCP_BRIDGE_PROTOCOL_VERSION = 1
 
 

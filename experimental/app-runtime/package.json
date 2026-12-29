@@ -1,6 +1,7 @@
 {
   "name": "@sqlrooms/app-runtime",
   "version": "0.29.0",
+  "description": "Experimental: Sandboxed iframe runtime for generated HTML apps in SQLRooms",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sqlrooms/sqlrooms.git"

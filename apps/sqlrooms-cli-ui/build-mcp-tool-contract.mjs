@@ -1,7 +1,10 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import {transformWithEsbuild} from 'vite';
 const source = await readFile(
-  new URL('../../packages/mcp/src/localMcpToolContract.ts', import.meta.url),
+  new URL(
+    '../../experimental/mcp/src/localMcpToolContract.ts',
+    import.meta.url,
+  ),
   'utf8',
 );
 const {code} = await transformWithEsbuild(source, 'cliMcpToolContract.ts', {

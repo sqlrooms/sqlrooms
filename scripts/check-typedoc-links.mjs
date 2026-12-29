@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {listPackages} from './package-dirs.mjs';
 
 const root = process.cwd();
-const packageRoot = path.join(root, 'packages');
 const markdownLinkRegex =
   /(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
 const ignoredSchemes = /^(?:https?:|mailto:|tel:|#)/i;
@@ -33,7 +33,11 @@ function stripLinkDecorations(href) {
 
 const problems = [];
 
-for await (const file of walk(packageRoot)) {
+async function* walkPackages() {
+  for (const {base} of await listPackages(root)) yield* walk(base);
+}
+
+for await (const file of walkPackages()) {
   const markdown = await fs.readFile(file, 'utf8');
   const relativeFile = path.relative(root, file);
 

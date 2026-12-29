@@ -202,7 +202,7 @@ jobs:
           # lerna doesn't roll back a partially failed publish, so only treat the
           # last nightly as a checkpoint if every public package's `nightly` tag
           # points at the same version (a new package has none yet).
-          names=$(node -e "const fs=require('fs');for(const d of fs.readdirSync('packages')){try{const p=JSON.parse(fs.readFileSync('packages/'+d+'/package.json','utf8'));if(p.name?.startsWith('@sqlrooms/')&&!p.private)console.log(p.name)}catch{}}")
+          names=$(node -e "import('./scripts/package-dirs.mjs').then(async m=>{for(const {pkg} of await m.listPublicPackages('.'))console.log(pkg.name)})")
           versions=$(echo "$names" | xargs -P 8 -I{} sh -c 'v=$(npm view "{}@nightly" version 2>/dev/null); echo "${v:-missing}"' | sort -u)
           if [ "$(echo "$versions" | wc -l)" -ne 1 ] || [ "$versions" = "missing" ]; then
             echo "Nightly versions are missing or inconsistent across packages, publishing:"
@@ -225,12 +225,18 @@ jobs:
           # Keep this list in sync when a package publishes something new.
           code_paths=(
             ':(glob)packages/*/src/**'
+            ':(glob)experimental/*/src/**'
             ':(glob)packages/*/package.json'
+            ':(glob)experimental/*/package.json'
             ':(glob)packages/*/tsconfig.json'
+            ':(glob)experimental/*/tsconfig.json'
             ':(glob)packages/ui/tailwind-preset.css'
             ':(exclude,glob)packages/**/__tests__/**'
+            ':(exclude,glob)experimental/**/__tests__/**'
             ':(exclude,glob)packages/**/*.test.*'
+            ':(exclude,glob)experimental/**/*.test.*'
             ':(exclude,glob)packages/**/*.spec.*'
+            ':(exclude,glob)experimental/**/*.spec.*'
           )
           if [ -n "$base" ] && git diff --quiet "$base" HEAD -- "${code_paths[@]}"; then
             echo "No package code changes since $base, skipping"

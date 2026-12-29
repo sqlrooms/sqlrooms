@@ -1,7 +1,8 @@
 import {execFile} from 'node:child_process';
-import {readFile, readdir} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {promisify} from 'node:util';
+import {listPublicPackages} from './package-dirs.mjs';
 
 const execFileAsync = promisify(execFile);
 const requestedVersion = process.argv[2];
@@ -15,31 +16,8 @@ async function readJson(filePath) {
 }
 
 async function getPublicPackages() {
-  const packagesDir = path.resolve('packages');
-  const entries = await readdir(packagesDir, {withFileTypes: true});
-  const packageNames = [];
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) {
-      continue;
-    }
-
-    try {
-      const packageJson = await readJson(
-        path.join(packagesDir, entry.name, 'package.json'),
-      );
-
-      if (packageJson.name?.startsWith('@sqlrooms/') && !packageJson.private) {
-        packageNames.push(packageJson.name);
-      }
-    } catch (error) {
-      if (error.code !== 'ENOENT') {
-        throw error;
-      }
-    }
-  }
-
-  return packageNames.sort();
+  const packages = await listPublicPackages(process.cwd());
+  return packages.map(({pkg}) => pkg.name).sort();
 }
 
 function wait(milliseconds) {

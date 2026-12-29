@@ -1,5 +1,6 @@
 import {readFile, readdir} from 'node:fs/promises';
 import path from 'node:path';
+import {listPublicPackages} from './package-dirs.mjs';
 
 function readArguments(argv) {
   const argumentsByName = new Map();
@@ -49,31 +50,8 @@ async function loadApiMetadata(siteDir, allowLocalFallback) {
 }
 
 async function getPublicPackageNames(siteDir) {
-  const packagesDir = path.join(siteDir, 'packages');
-  const entries = await readdir(packagesDir, {withFileTypes: true});
-  const packageNames = [];
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) {
-      continue;
-    }
-
-    try {
-      const packageJson = await readJson(
-        path.join(packagesDir, entry.name, 'package.json'),
-      );
-
-      if (packageJson.name?.startsWith('@sqlrooms/') && !packageJson.private) {
-        packageNames.push(packageJson.name.slice('@sqlrooms/'.length));
-      }
-    } catch (error) {
-      if (error.code !== 'ENOENT') {
-        throw error;
-      }
-    }
-  }
-
-  return packageNames.sort();
+  const packages = await listPublicPackages(siteDir);
+  return packages.map(({pkg}) => pkg.name.slice('@sqlrooms/'.length)).sort();
 }
 
 const args = readArguments(process.argv.slice(2));
