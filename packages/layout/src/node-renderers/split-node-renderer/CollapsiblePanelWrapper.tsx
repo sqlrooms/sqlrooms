@@ -5,7 +5,7 @@ import {
   type PanelSize,
 } from 'react-resizable-panels';
 import {useLayoutRendererContext} from '../../LayoutRendererContext';
-import {LayoutNodeSize} from '@sqlrooms/layout-config';
+import {LayoutNodeSize} from '@sqlrooms/room-config';
 import {restoreExpandedPanelSize} from './restoreExpandedPanelSize';
 
 /**

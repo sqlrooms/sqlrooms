@@ -9,7 +9,7 @@ import {
   getVisibleTabChildren,
   getHiddenTabChildren,
   isLayoutNodeKey,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {findNodeById} from './layout-tree';
 
 export type LayoutSliceConfig = LayoutConfig;

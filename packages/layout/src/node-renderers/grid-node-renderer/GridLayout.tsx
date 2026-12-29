@@ -3,7 +3,7 @@ import {
   LayoutGridNode,
   LayoutNode,
   isLayoutGridNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {ScrollArea, ScrollBar} from '@sqlrooms/ui';
 import {CSSProperties, FC, Ref, useCallback, useMemo, useState} from 'react';
 import {Responsive, WidthProvider} from 'react-grid-layout';

@@ -1,11 +1,11 @@
-// In packages/layout-config/__tests__/LayoutConfig.test.ts
+// In packages/room-config/__tests__/LayoutConfig.test.ts
 import {
   LayoutNode,
   isLayoutDockNode,
   isLayoutGridNode,
-} from '../src/LayoutConfig';
-import type {LayoutDockNode, LayoutGridNode} from '../src/LayoutConfig';
-import {getLayoutNodeId as getTabsHelperLayoutNodeId} from '../src/tabs-helpers';
+} from '../src/layout/LayoutConfig';
+import type {LayoutDockNode, LayoutGridNode} from '../src/layout/LayoutConfig';
+import {getLayoutNodeId as getTabsHelperLayoutNodeId} from '../src/layout/tabs-helpers';
 
 describe('LayoutDockNode schema', () => {
   test('accepts dock node with minimal props', () => {

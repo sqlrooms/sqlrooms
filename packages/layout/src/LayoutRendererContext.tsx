@@ -1,4 +1,4 @@
-import {LayoutNode} from '@sqlrooms/layout-config';
+import {LayoutNode} from '@sqlrooms/room-config';
 import {createContext, FC, PropsWithChildren, useContext} from 'react';
 
 export interface LayoutRendererContextType {

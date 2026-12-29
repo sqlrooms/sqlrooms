@@ -11,7 +11,7 @@ import {
   getChildrenIds,
   getLayoutNodeId,
   isLayoutTabsNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {findNodeById} from '../../layout-tree';
 
 export type TabsLayoutTabStripProps = PropsWithChildren<Partial<TabStripProps>>;

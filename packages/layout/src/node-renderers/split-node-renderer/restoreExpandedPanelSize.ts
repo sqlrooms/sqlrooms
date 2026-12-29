@@ -1,4 +1,4 @@
-import type {LayoutNodeSize} from '@sqlrooms/layout-config';
+import type {LayoutNodeSize} from '@sqlrooms/room-config';
 import type {PanelImperativeHandle} from 'react-resizable-panels';
 
 /**

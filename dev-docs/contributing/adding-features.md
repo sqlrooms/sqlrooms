@@ -13,6 +13,11 @@ through refactors. Add one to this repository only if all of these are true:
 - **It doesn't largely overlap** with an existing package. If it replaces one, plan
   the removal in the same proposal.
 
+Keep a feature's persisted config schema in the feature's own package. If it must be
+importable without React, add a `/config` subpath. Split it into its own package only
+when packages that can't depend on each other share it, as with `room-config` and
+`ai-config`.
+
 Name the reason and the maintainer in the PR description. For anything large, open
 an issue before writing the code.
 

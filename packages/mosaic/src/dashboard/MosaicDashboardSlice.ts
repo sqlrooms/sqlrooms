@@ -15,7 +15,7 @@ import {
   isLayoutNodeKey,
   isLayoutPanelNode,
   isLayoutSplitNode,
-} from '@sqlrooms/layout-config';
+} from '@sqlrooms/room-config';
 import {
   BaseRoomStoreState,
   createSlice,
