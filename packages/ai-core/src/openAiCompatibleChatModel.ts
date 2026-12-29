@@ -56,15 +56,26 @@ function disableReasoningForTools(
 }
 
 /**
- * Current Claude models answer 400 to a forced tool call. Tool-call repair asks
- * for one, but it also names the tool in the prompt, so `auto` is enough.
+ * Claude models that answer 400 to a forced tool call.
+ * @see https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use
+ */
+const REJECTS_FORCED_TOOL_CHOICE =
+  /^claude-((fable|mythos)-5-[12]|(opus|sonnet)-5-[56])$/;
+
+/**
+ * Tool-call repair forces a call, but also asks for it in the prompt, so `auto`
+ * is enough on models that reject forced calls.
  */
 function avoidForcedToolChoice(
   body: Record<string, unknown>,
 ): Record<string, unknown> {
   const isForced =
     body.tool_choice === 'required' || typeof body.tool_choice === 'object';
-  return isForced ? {...body, tool_choice: 'auto'} : body;
+  return isForced &&
+    typeof body.model === 'string' &&
+    REJECTS_FORCED_TOOL_CHOICE.test(body.model)
+    ? {...body, tool_choice: 'auto'}
+    : body;
 }
 
 /** Options for {@link createOpenAiCompatibleChatModel}. */
@@ -86,7 +97,8 @@ export type OpenAiCompatibleChatModelOptions = {
  * tool requests to models that otherwise reject them. A `reasoningEffort` set
  * through `providerOptions` always wins. On Anthropic's API it sends the header
  * that allows calls from a browser, adds `/v1` to a bare base URL, and
- * replaces a forced tool choice, which current Claude models reject, with `auto`.
+ * replaces a forced tool choice, with `auto` for Claude models that
+ * reject it.
  */
 export function createOpenAiCompatibleChatModel({
   provider,
