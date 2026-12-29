@@ -25,7 +25,7 @@ npm install @sqlrooms/layout
   - `removeLayoutNodeByKey`
   - `findNodeById`, `findTabsNodeForPanel`
   - `movePanel`
-- Layout config schemas/types re-exported from `@sqlrooms/layout-config`
+- Layout config schemas/types re-exported from `@sqlrooms/room-config`
 
 ## Store usage
 

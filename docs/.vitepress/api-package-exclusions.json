@@ -1,6 +1,1 @@
-[
-  "ai-config",
-  "layout-config",
-  "room-config",
-  "sql-editor-config"
-]
+["ai-config", "room-config"]

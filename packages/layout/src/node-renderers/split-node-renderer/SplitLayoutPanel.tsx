@@ -1,6 +1,6 @@
 import {FC, PropsWithChildren, ReactElement} from 'react';
 import {useSplitNodeContext} from '../../LayoutNodeContext';
-import {getLayoutNodeId, LayoutNode} from '@sqlrooms/layout-config';
+import {getLayoutNodeId, LayoutNode} from '@sqlrooms/room-config';
 import {ResizablePanel} from '@sqlrooms/ui';
 import {CollapsiblePanelWrapper} from './CollapsiblePanelWrapper';
 import {

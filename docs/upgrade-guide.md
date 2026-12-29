@@ -84,6 +84,18 @@ If you pass a function that has its own optional third parameter directly,
 wrap it so it only gets the first two arguments, for example
 `(table, metadata) => myFilter(table, metadata)`.
 
+### `@sqlrooms/layout-config` and `@sqlrooms/sql-editor-config` removed (breaking)
+
+Both schema packages are now part of other packages. If you depend on them directly,
+remove them and update the imports. The exported names are the same:
+
+| Before                        | After                                                   |
+| ----------------------------- | ------------------------------------------------------- |
+| `@sqlrooms/layout-config`     | `@sqlrooms/room-config`                                 |
+| `@sqlrooms/sql-editor-config` | `@sqlrooms/sql-editor/config` or `@sqlrooms/sql-editor` |
+
+`@sqlrooms/sql-editor/config` doesn't load React. Persisted state is unchanged.
+
 ### `@sqlrooms/documents/crdt` moved to `@sqlrooms/crdt/documents` (breaking)
 
 `@sqlrooms/documents` no longer depends on `@sqlrooms/crdt` or `loro-mirror`. If
