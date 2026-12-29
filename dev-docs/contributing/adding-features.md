@@ -54,6 +54,8 @@ the [upgrade guide](../../docs/upgrade-guide.md).
 **Graduating:** move a package to `packages/` and drop the notices when it has a
 named maintainer, tests for its main behavior, documentation for its public API, at
 least one real consumer beyond its own example, and no planned breaking changes.
+Because core can't depend on experimental packages, any it depends on must graduate
+first or in the same PR, or the dependency must be removed.
 
 **Removing:** propose removal when a package has no known users or no maintainer, or
 when something else replaces it. Deprecate it on npm, add an upgrade guide entry,
