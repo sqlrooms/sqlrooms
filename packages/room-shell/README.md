@@ -119,6 +119,61 @@ URL or SQL), not just whether a table with that name exists:
   keeps the old table. Set `loadOptions.replace` to `false` to keep an existing
   table instead of replacing it.
 
+## DuckDB extensions
+
+A room can list the DuckDB extensions it needs in `config.extensions`. They are
+loaded into the whole database when the room is initialized, before data source
+queries run, so SQL cells and charts can use them too:
+
+```ts
+await room.addExtension({name: 'h3', repository: 'community'});
+// Saved as config.extensions: [{name: 'h3', repository: 'community'}]
+room.removeExtension('h3');
+```
+
+Agents and the command palette can use the `room.add-extension` and
+`room.remove-extension` commands.
+
+If an extension of a saved room cannot be loaded, the room still opens. The
+reason is stored in `room.extensionErrors` and `RoomShell` shows a warning. After
+`setConfig`, new extensions are loaded before the next data source query runs.
+
+### Allowed repositories
+
+Extensions are native code, and the list may come from a room file or an agent.
+A room therefore only saves a repository label, never a URL, and the app decides
+what each label stands for:
+
+```ts
+createRoomShellSlice({
+  extensionRepositories: {
+    core: {allow: 'all'},
+    community: {allow: ['h3']},
+    // DuckDB 2.0+: a repository with its own signing key, see below
+    acme: {registeredName: 'extensions.acme.com', allow: 'all'},
+    // A mirror of extensions signed by DuckDB
+    mirror: {url: 'https://mirror.acme.com', allow: ['spatial']},
+  },
+});
+```
+
+By default, all core and community extensions are allowed on the sandboxed WASM
+connector, and none on other connectors. Passing `extensionRepositories` replaces
+these defaults. On a DuckDB server an extension has the server's privileges, so
+allow extensions there by name: some community extensions can run shell commands.
+
+To host your own extensions:
+
+- **DuckDB 2.0+:** the app registers the repository and its signing key on the
+  database with [`CREATE EXTENSION REPOSITORY`](https://duckdb.org/docs/2.0/extensions/extension_repositories.html),
+  then uses that name as `registeredName`. SQLRooms does not register it for you.
+- **Older versions, including the bundled DuckDB-WASM:** use `url`. DuckDB only
+  accepts extensions signed with its own keys, unless you turn on
+  `allow_unsigned_extensions`, which turns off signature checks for every
+  extension.
+- **Browser:** the server must allow cross-origin requests (CORS) and host WASM
+  builds for your DuckDB version.
+
 ## Common room actions
 
 ```tsx

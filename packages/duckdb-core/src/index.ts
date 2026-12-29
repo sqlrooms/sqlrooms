@@ -33,6 +33,12 @@ export {
 export {arrowTableToJson} from './arrow-utils';
 
 export {
+  loadDuckDbExtensions,
+  makeLoadExtensionsSql,
+  type DuckDbExtensionSpec,
+} from './extensions';
+
+export {
   isQualifiedTableName,
   makeQualifiedTableName,
   parseQualifiedSqlIdentifier,
