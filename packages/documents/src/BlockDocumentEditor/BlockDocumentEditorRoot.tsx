@@ -18,6 +18,8 @@ import {
 import type {BlockDocumentContent} from '../BlockDocumentSliceConfig';
 import type {DocumentAsset} from '../DocumentAsset';
 import {useBlockSettingsStore} from '../block-settings/useBlockSettingsStore';
+import {BlockDocumentUndoRedo} from './blockDocumentHistory';
+import {applyExternalDocument} from './applyExternalDocument';
 import {BLOCK_DOCUMENT_CONTENT_CLASS_NAME} from './blockDocumentLayout';
 import {restoreTextSelection} from './restoreTextSelection';
 import {
@@ -208,7 +210,8 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
 
   const extensions = useMemo(() => {
     const documentExtensions = [
-      StarterKit.configure({link: false}),
+      StarterKit.configure({link: false, undoRedo: false}),
+      BlockDocumentUndoRedo,
       BlockDocumentTitleNode,
       Link.configure({openOnClick: false}),
       TaskList,
@@ -293,11 +296,15 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
     const {title: editorTitle, body: editorBodyContent} =
       splitEditorContent(editorContent);
     const titleChanged = editorTitle !== title;
-    const isOwnStoreEcho =
-      syncSourceId === editorSourceIdRef.current &&
+    const isLastEmittedContent =
       lastEmittedContentKeyRef.current === normalizedValueKey;
+    const isOwnStoreEcho =
+      syncSourceId === editorSourceIdRef.current && isLastEmittedContent;
+    // Matching content is enough here, because it includes the IDs this editor
+    // just generated. `syncSourceId` is optional, and undo must work without it.
     const shouldBackfillEditorIds =
-      isOwnStoreEcho && hasUnnormalizedBlockDocumentIds(editorBodyContent);
+      isLastEmittedContent &&
+      hasUnnormalizedBlockDocumentIds(editorBodyContent);
 
     if (isOwnStoreEcho && !shouldBackfillEditorIds && !titleChanged) {
       return;
@@ -312,10 +319,12 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
     const wasNodeSelection = selection instanceof NodeSelection;
     const selectedNodeId = wasNodeSelection ? selection.node.attrs.id : null;
 
-    // Build transaction to replace content and restore selection atomically
-    const tr = state.tr;
-    const newDoc = editor.schema.nodeFromJSON(editorValue);
-    tr.replaceWith(0, state.doc.content.size, newDoc.content);
+    // Update the changed blocks and restore the selection in one transaction
+    const tr = applyExternalDocument(
+      state.tr,
+      editor.schema.nodeFromJSON(editorValue),
+      shouldBackfillEditorIds ? 'editor-normalization' : 'external',
+    );
 
     // Restore selection in the same transaction to prevent intermediate selectionUpdate events
     // NodeSelection: always restore (block selections should persist even when editor loses focus)
