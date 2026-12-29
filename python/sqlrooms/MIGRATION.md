@@ -59,5 +59,17 @@ byte limit, 64 outgoing message limit, or 15-second send timeout receives a 1013
 close. WebSocket compression is disabled to keep large Arrow transfers from
 blocking HTTP and cancellation on the shared event loop; this increases network
 bytes on remote links. Disconnect interrupts pending work but cannot undo already committed SQL.
-A failed final CRDT save or database checkpoint is a close failure, not a successful
+A failed final database checkpoint is a close failure, not a successful
 save. Forced termination cannot promise persistence.
+
+## Experimental sync removed
+
+`--experimental-sync` and `--sync` now exit with an error. The runtime no longer
+installs Loro, and `create_app`, `SqlroomsHttpServer` and `DuckDBRuntime` no longer
+accept `sync_enabled`, `allow_client_snapshots` or `sync_storage`. `crdt-join` and
+`crdt-snapshot` WebSocket messages receive an error. There is no built-in
+replacement for shared editing yet.
+
+Existing `sync_rooms` tables are never read, changed or dropped. Follow the
+[upgrade guide](https://sqlrooms.org/upgrade-guide#experimental-loro-sync-removed-breaking)
+to export work that exists only in a sync snapshot.

@@ -84,22 +84,141 @@ If you pass a function that has its own optional third parameter directly,
 wrap it so it only gets the first two arguments, for example
 `(table, metadata) => myFilter(table, metadata)`.
 
-### `@sqlrooms/documents/crdt` moved to `@sqlrooms/crdt/documents` (breaking)
+### Experimental Loro sync removed (breaking)
 
-`@sqlrooms/documents` no longer depends on `@sqlrooms/crdt` or `loro-mirror`. If
-you sync documents, add `@sqlrooms/crdt` to your dependencies and update the
-import. The exported names are the same:
+SQLRooms no longer includes the experimental Loro sync path. **There is no
+built-in replacement for shared editing in this release.**
+[#1134](https://github.com/sqlrooms/sqlrooms/issues/1134) tracks its successor.
+Local editing, workspace persistence and the DuckDB WebSocket connector are
+unchanged.
 
-```ts
-// Before
-import {createDocumentsCrdtMirror} from '@sqlrooms/documents/crdt';
+| Removed                                                               | What to do                                            |
+| --------------------------------------------------------------------- | ----------------------------------------------------- |
+| `@sqlrooms/crdt`, including `@sqlrooms/crdt/documents`                | Stay on 0.29, or own the Loro integration in your app |
+| `@sqlrooms/documents/crdt` and `createDocumentsCrdtMirror()`          | As above                                              |
+| `@sqlrooms/canvas/crdt` and `createCanvasCrdtMirror()`                | Remove the import and persist the canvas locally      |
+| `sqlrooms --experimental-sync` and `--sync`                           | Remove the flag; it now exits with an error           |
+| `sync_enabled`, `allow_client_snapshots` and `sync_storage` in Python | Remove the argument                                   |
+| `crdt-join` and `crdt-snapshot` WebSocket messages                    | None; the server replies with an error                |
+| The `sync` and `canvas-sync` examples                                 | See `canvas` and `query-websocket`                    |
 
-// After
-import {createDocumentsCrdtMirror} from '@sqlrooms/crdt/documents';
+If a CRDT mirror was your app's only storage, edits are lost on reload once you
+remove it. Add the slices your app needs to `sliceConfigSchemas` in
+`persistSliceConfigs()`:
+
+- **Canvas:** `canvas: CanvasSliceConfig` and `cells: CellsSliceConfig`. Cell
+  content lives in the `cells` slice, and the canvas skips nodes whose cell is
+  missing.
+- **Documents:** `markdownDocuments: MarkdownDocumentsSliceConfig`,
+  `blockDocuments: BlockDocumentsSliceConfig` and
+  `artifacts: ArtifactsSliceConfig`, for the ones you use.
+
+If you pass your own `partialize` or `merge`, update those callbacks to save and
+restore the added slices too. They replace the generated ones, so adding a schema
+alone has no effect.
+
+`@sqlrooms/crdt` also turned off Immer's auto-freeze for the whole page. Without
+it, state produced by Immer is frozen again, so code that mutates store state
+directly will throw. Update state through slice actions or `produce()`.
+
+#### Recover work from sync snapshots
+
+The CLI saved synced documents to the regular workspace state as well, so most
+workspaces reopen with their content. Work can exist only in a snapshot if a
+session ended before the workspace was saved, or if an app used
+`@sqlrooms/crdt` as its only storage.
+
+Upgrading does not read, change or delete `sync_rooms` tables or browser data.
+Stop SQLRooms, back up your files, and export the snapshots at any time:
+
+1. Save this as `export_sync_snapshots.py`:
+
+   ```python
+   import json, pathlib, sys
+   import duckdb
+   from loro import LoroDoc
+
+   source, output = map(pathlib.Path, sys.argv[1:3])
+   output.mkdir(parents=True, exist_ok=True)
+   if source.suffix == ".loro":
+       snapshots = [(source.stem, source.read_bytes())]
+   else:
+       snapshots = []
+       with duckdb.connect(str(source), read_only=True) as db:
+           tables = db.execute(
+               "SELECT schema_name FROM duckdb_tables() WHERE table_name = 'sync_rooms'"
+           ).fetchall()
+           for (schema,) in tables:
+               name = schema.replace('"', '""')
+               snapshots += db.execute(
+                   f'SELECT room_id, snapshot FROM "{name}".sync_rooms'
+               ).fetchall()
+   for index, (room, data) in enumerate(snapshots):
+       doc = LoroDoc()
+       doc.import_(data)
+       target = output / f"{source.stem}-{index}.json"
+       content = {"room": room, "state": doc.get_deep_value()}
+       with target.open("x", encoding="utf-8") as file:  # Never overwrite an export
+           json.dump(content, file, indent=2, ensure_ascii=False)
+       print(f"{room} -> {target}")
+   if not snapshots:
+       print("No sync snapshots found")
+   ```
+
+2. Run it on the workspace database. If you used `--meta-db`, run it on that file
+   instead:
+
+   ```sh
+   uv run --no-project --with 'duckdb>=2,<2.1' --with 'loro>=1.10,<2' \
+     python export_sync_snapshots.py workspace.duckdb recovered
+   ```
+
+3. Copy what you need from the JSON files into a new document. In CLI snapshots,
+   `state.documentState` holds `markdownDocuments` (each with its `markdown`
+   body), `blockDocuments` (Tiptap JSON) and `artifacts` (titles).
+
+Each browser also kept its own copy in IndexedDB. To export it, open the same
+address and port you used before, then run this in the browser console. If your app
+passed `dbName` or `storeName` to `createIndexedDbDocStorage()`, change the first
+two lines to match:
+
+```js
+const dbName = 'sqlrooms-crdt';
+const storeName = 'docs';
+const databases = await indexedDB.databases();
+if (!databases.some(({name}) => name === dbName)) {
+  throw new Error('No sync snapshots in this browser');
+}
+const done = (request) =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+const db = await done(indexedDB.open(dbName));
+const store = db.transaction(storeName).objectStore(storeName);
+const [keys, values] = await Promise.all([
+  done(store.getAllKeys()),
+  done(store.getAll()),
+]);
+db.close();
+keys.forEach((key, index) => {
+  // Some older snapshots were stored as base64 text.
+  const value = values[index];
+  const bytes =
+    typeof value === 'string'
+      ? Uint8Array.from(atob(value), (char) => char.charCodeAt(0))
+      : value;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([bytes]));
+  link.download = `${String(key).replace(/[^\w.-]+/g, '_')}.loro`;
+  link.click();
+});
 ```
 
-`@sqlrooms/crdt` now has an `exports` map, so deep imports from its `dist` folder
-no longer resolve.
+Run the script on each downloaded `.loro` file; they can share one output folder. If your app used
+`createLocalStorageDocStorage()`, its snapshot is a base64 string under the key
+you chose; decode it to a `.loro` file first. Snapshots from in-memory servers
+are not recoverable from the server after it stops.
 
 ### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (breaking)
 
@@ -240,8 +359,7 @@ and command callers:
 | `buildKnowledgeIndex({documents, artifacts})`       | `buildKnowledgeIndex({markdownDocuments, artifacts})`               |
 
 Persist `MarkdownDocumentsSliceConfig` under the `markdownDocuments` key.
-`DocumentAsset` and `createDocumentsCrdtMirror()` remain shared by both document
-families and keep their names.
+`DocumentAsset` remains shared by both document families and keeps its name.
 
 `createBlockDocumentCommands()` and `createPythonBlockCommands()` no longer
 accept `artifactType`, `artifactLabel`, or `commandNamespace`. Remove those
@@ -252,8 +370,7 @@ retains `defaultTitle`.
 
 `createBlockDocumentCommandIds()` no longer accepts a namespace argument.
 `createBlockDocumentCommandAiAdapter()` no longer accepts
-`isBlockDocumentArtifact`, and `createDocumentsCrdtMirror()` no longer accepts
-`blockDocumentArtifactTypes`.
+`isBlockDocumentArtifact`.
 
 #### Persisted workspace data
 
@@ -269,10 +386,8 @@ migration before parsing with the new schema; the package schema does not
 rename the outer slice key automatically. Preserve both the Markdown content
 and the document-owned asset map when moving each record.
 
-The CRDT Markdown field is also named `markdownDocuments`. Experimental CRDT
-snapshots and saved AI context are not migrated. Reset incompatible development
-sync snapshots and saved sessions when upgrading; this does not replace the
-local workspace migration above.
+Saved AI context is not migrated. Reset saved sessions when upgrading; this does
+not replace the local workspace migration above.
 
 ### `@sqlrooms/artifacts`: artifact AI sessions use pure many-to-many associations (breaking)
 

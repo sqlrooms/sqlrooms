@@ -84,7 +84,6 @@ class RoomieServer:
             self.duckdb_database,
             self.upload_dir,
             meta_namespace="__roomie",
-            sync_storage=False,
         )
         self.mcp_broker = McpBridgeBroker(
             self.access.native_token, security=self.security
@@ -139,7 +138,6 @@ class RoomieServer:
             self.security,
             title="Roomie",
             distribution="roomie",
-            sync_enabled=False,
             lifespan=self.lifespan,
             configure=self.routes,
         )

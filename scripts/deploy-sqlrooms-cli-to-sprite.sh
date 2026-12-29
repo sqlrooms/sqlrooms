@@ -13,7 +13,10 @@ LOCAL_HTTP_PORT="${LOCAL_HTTP_PORT:-3000}"
 HEALTH_CHECK_TIMEOUT="${HEALTH_CHECK_TIMEOUT:-60}"
 HEALTH_CHECK_INTERVAL="${HEALTH_CHECK_INTERVAL:-2}"
 SQLROOMS_EXTRAS="${SQLROOMS_EXTRAS:-}"
-SQLROOMS_SYNC="${SQLROOMS_SYNC:-0}"
+if [[ "${SQLROOMS_SYNC:-0}" != "0" ]]; then
+  echo "SQLROOMS_SYNC was removed with experimental sync; unset it to deploy." >&2
+  exit 1
+fi
 PUBLIC_URL="${PUBLIC_URL:-1}"
 RUN_PROXY="${RUN_PROXY:-0}"
 SKIP_ROOT_BUILD="${SKIP_ROOT_BUILD:-0}"
@@ -34,7 +37,6 @@ Options:
   --http-port PORT    Remote UI HTTP port. Default: 8080
   --local-http PORT   Local proxied UI port. Default: 3000
   --extras EXTRAS     sqlrooms extras to install, e.g. connectors.
-  --experimental-sync Enable experimental SQLRooms CRDT sync websocket support.
   --private           Keep the Sprite URL authenticated. Default is public.
   --proxy             Run sprite proxy after deployment for local debugging.
   --skip-build        Skip pnpm builds; still packages Python wheels for upload.
@@ -89,8 +91,8 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --experimental-sync)
-      SQLROOMS_SYNC=1
-      shift
+      echo "--experimental-sync was removed; shared editing is not available." >&2
+      exit 1
       ;;
     --private)
       PUBLIC_URL=0
@@ -235,11 +237,6 @@ if [[ -n "${SQLROOMS_EXTRAS:-}" ]]; then
 fi
 "$APP_DIR/venv/bin/pip" install --force-reinstall "$cli_requirement"
 
-sync_args=()
-if [[ "${SQLROOMS_SYNC:-0}" == "1" ]]; then
-  sync_args=(--experimental --experimental-sync)
-fi
-
 cat >"$APP_DIR/run-sqlrooms.sh" <<RUNNER
 #!/usr/bin/env bash
 set -euo pipefail
@@ -253,10 +250,6 @@ exec "$APP_DIR/venv/bin/sqlrooms" \\
   "\${@}"
 RUNNER
 chmod +x "$APP_DIR/run-sqlrooms.sh"
-
-if [[ "${#sync_args[@]}" -gt 0 ]]; then
-  sed -i 's/--no-open-browser \\/--no-open-browser \\\n  --experimental \\\n  --experimental-sync \\/' "$APP_DIR/run-sqlrooms.sh"
-fi
 
 sprite-env services create "$SERVICE_NAME" --cmd "$APP_DIR/run-sqlrooms.sh" --http-port "$HTTP_PORT"
 "$APP_DIR/venv/bin/python" - <<PY
@@ -313,7 +306,7 @@ sprite_exec mkdir -p "$APP_DIR"
 sprite_exec \
   --file "$BUNDLE:$APP_DIR/sqlrooms-wheels.tgz" \
   --file "$REMOTE_INSTALL:$APP_DIR/install-sqlrooms-on-sprite.sh" \
-  --env "APP_DIR=$APP_DIR,SERVICE_NAME=$SERVICE_NAME,DB_PATH=$DB_PATH,HTTP_PORT=$HTTP_PORT,SQLROOMS_EXTRAS=$SQLROOMS_EXTRAS,SQLROOMS_SYNC=$SQLROOMS_SYNC,SQLROOMS_EXTERNAL_URL=$DEPLOY_EXTERNAL_URL,SQLROOMS_EXTERNAL_WS_URL=$DEPLOY_EXTERNAL_WS_URL,HEALTH_CHECK_TIMEOUT=$HEALTH_CHECK_TIMEOUT,HEALTH_CHECK_INTERVAL=$HEALTH_CHECK_INTERVAL" \
+  --env "APP_DIR=$APP_DIR,SERVICE_NAME=$SERVICE_NAME,DB_PATH=$DB_PATH,HTTP_PORT=$HTTP_PORT,SQLROOMS_EXTRAS=$SQLROOMS_EXTRAS,SQLROOMS_EXTERNAL_URL=$DEPLOY_EXTERNAL_URL,SQLROOMS_EXTERNAL_WS_URL=$DEPLOY_EXTERNAL_WS_URL,HEALTH_CHECK_TIMEOUT=$HEALTH_CHECK_TIMEOUT,HEALTH_CHECK_INTERVAL=$HEALTH_CHECK_INTERVAL" \
   bash "$APP_DIR/install-sqlrooms-on-sprite.sh"
 
 if [[ "$PUBLIC_URL" == "1" ]]; then

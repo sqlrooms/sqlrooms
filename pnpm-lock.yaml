@@ -347,9 +347,6 @@ importers:
       '@sqlrooms/cells':
         specifier: workspace:*
         version: link:../../experimental/cells
-      '@sqlrooms/crdt':
-        specifier: workspace:*
-        version: link:../../experimental/crdt
       '@sqlrooms/data-table':
         specifier: workspace:*
         version: link:../../packages/data-table
@@ -483,12 +480,6 @@ importers:
       vite:
         specifier: 8.4.1
         version: 8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-      vite-plugin-top-level-await:
-        specifier: ^1.6.0
-        version: 1.6.0(@swc/helpers@0.5.24)(rollup@4.70.0)(vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      vite-plugin-wasm:
-        specifier: ^3.5.0
-        version: 3.6.0(vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   apps/sqlrooms-eval-observatory:
     dependencies:
@@ -1116,85 +1107,6 @@ importers:
       vite:
         specifier: 8.4.1
         version: 8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-
-  examples/canvas-sync:
-    dependencies:
-      '@sqlrooms/canvas':
-        specifier: workspace:*
-        version: link:../../experimental/canvas
-      '@sqlrooms/cells':
-        specifier: workspace:*
-        version: link:../../experimental/cells
-      '@sqlrooms/crdt':
-        specifier: workspace:*
-        version: link:../../experimental/crdt
-      '@sqlrooms/dropzone':
-        specifier: workspace:*
-        version: link:../../packages/dropzone
-      '@sqlrooms/duckdb':
-        specifier: workspace:*
-        version: link:../../packages/duckdb
-      '@sqlrooms/layout':
-        specifier: workspace:*
-        version: link:../../packages/layout
-      '@sqlrooms/room-shell':
-        specifier: workspace:*
-        version: link:../../packages/room-shell
-      '@sqlrooms/sql-editor':
-        specifier: workspace:*
-        version: link:../../packages/sql-editor
-      '@sqlrooms/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      '@sqlrooms/utils':
-        specifier: workspace:*
-        version: link:../../packages/utils
-      '@xyflow/react':
-        specifier: ^12.8.5
-        version: 12.10.2(@types/react@19.2.7)(immer@11.1.8)(react-dom@19.2.1(react@19.2.1))(react@19.2.1)
-      immer:
-        specifier: ^11.0.1
-        version: 11.1.8
-      lucide-react:
-        specifier: ^0.555.0
-        version: 0.555.0(react@19.2.1)
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      react-dom:
-        specifier: 19.2.1
-        version: 19.2.1(react@19.2.1)
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@tailwindcss/vite':
-        specifier: ^4.1.18
-        version: 4.3.5(vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      '@types/react':
-        specifier: 19.2.7
-        version: 19.2.7
-      '@types/react-dom':
-        specifier: 19.2.3
-        version: 19.2.3(@types/react@19.2.7)
-      '@vitejs/plugin-react':
-        specifier: ^5.2.0
-        version: 5.2.0(supports-color@8.1.1)(vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      tailwindcss:
-        specifier: ^4.1.18
-        version: 4.3.5
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-      vite:
-        specifier: 8.4.1
-        version: 8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-      vite-plugin-top-level-await:
-        specifier: ^1.6.0
-        version: 1.6.0(@swc/helpers@0.5.24)(rollup@4.70.0)(vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      vite-plugin-wasm:
-        specifier: ^3.5.0
-        version: 3.6.0(vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   examples/code-editor:
     dependencies:
@@ -2690,52 +2602,6 @@ importers:
         specifier: ^1.0.3
         version: 1.3.0(supports-color@8.1.1)(vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(workbox-build@7.4.1(@types/babel__core@7.20.5)(supports-color@8.1.1))(workbox-window@7.4.1)
 
-  examples/sync:
-    dependencies:
-      '@sqlrooms/crdt':
-        specifier: workspace:*
-        version: link:../../experimental/crdt
-      loro-crdt:
-        specifier: ^1.10.3
-        version: 1.12.1
-      loro-mirror:
-        specifier: ^1.1.2
-        version: 1.2.1(loro-crdt@1.12.1)
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      react-dom:
-        specifier: 19.2.1
-        version: 19.2.1(react@19.2.1)
-      zustand:
-        specifier: ^5.0.8
-        version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
-    devDependencies:
-      '@types/node':
-        specifier: ^22.13.1
-        version: 22.19.19
-      '@types/react':
-        specifier: 19.2.7
-        version: 19.2.7
-      '@types/react-dom':
-        specifier: 19.2.3
-        version: 19.2.3(@types/react@19.2.7)
-      '@vitejs/plugin-react':
-        specifier: ^5.2.0
-        version: 5.2.0(supports-color@8.1.1)(vite@8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-      vite:
-        specifier: 8.4.1
-        version: 8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-      vite-plugin-top-level-await:
-        specifier: ^1.6.0
-        version: 1.6.0(@swc/helpers@0.5.24)(rollup@4.70.0)(vite@8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      vite-plugin-wasm:
-        specifier: ^3.5.0
-        version: 3.6.0(vite@8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-
   experimental/ai-rag:
     dependencies:
       '@sqlrooms/ai-core':
@@ -2811,9 +2677,6 @@ importers:
       '@sqlrooms/cells':
         specifier: workspace:*
         version: link:../cells
-      '@sqlrooms/crdt':
-        specifier: workspace:*
-        version: link:../crdt
       '@sqlrooms/duckdb':
         specifier: workspace:*
         version: link:../../packages/duckdb
@@ -2832,9 +2695,6 @@ importers:
       immer:
         specifier: ^11.0.1
         version: 11.1.8
-      loro-mirror:
-        specifier: ^1.1.2
-        version: 1.2.1(loro-crdt@1.12.1)
       lucide-react:
         specifier: ^0.556.0
         version: 0.556.0(react@19.2.1)
@@ -2917,46 +2777,6 @@ importers:
       zustand:
         specifier: ^5.0.8
         version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
-
-  experimental/crdt:
-    dependencies:
-      immer:
-        specifier: ^11.0.1
-        version: 11.1.8
-      loro-crdt:
-        specifier: ^1.10.3
-        version: 1.12.1
-      loro-mirror:
-        specifier: ^1.1.2
-        version: 1.2.1(loro-crdt@1.12.1)
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      zustand:
-        specifier: ^5.0.8
-        version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
-    devDependencies:
-      '@jest/globals':
-        specifier: ^30.3.0
-        version: 30.4.1(supports-color@8.1.1)
-      '@sqlrooms/artifacts':
-        specifier: workspace:*
-        version: link:../../packages/artifacts
-      '@sqlrooms/documents':
-        specifier: workspace:*
-        version: link:../../packages/documents
-      '@sqlrooms/room-store':
-        specifier: workspace:*
-        version: link:../../packages/room-store
-      '@types/jest':
-        specifier: ^30.0.0
-        version: 30.0.0
-      jest:
-        specifier: 30.4.2
-        version: 30.4.2(@types/node@24.12.4)(supports-color@8.1.1)
-      ts-jest:
-        specifier: ^29.4.4
-        version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
 
   experimental/db-settings:
     dependencies:
@@ -10431,9 +10251,6 @@ packages:
   '@types/node@20.19.43':
     resolution: {integrity: sha512-6oYBAi5ikg4Pl+kGsoYtawUMBT2zZMCvPNF7pVLnHZfd1zf38DRiWn/gT01RYCdUqkv7Fhr+C9ot4/tb+2sVvA==}
 
-  '@types/node@22.19.19':
-    resolution: {integrity: sha512-dyh/xO2Fh5bYrfWaaqGrRQQGkNdmYw6AmaAUvYeUMNTWQtvb796ikLdmTchRmOlOiIJ1TDXfWgVx1QkUlQ6Hew==}
-
   '@types/node@24.12.4':
     resolution: {integrity: sha512-GUUEShf+PBCGW2KaXwcIt3Yk+e3pkKwWKb9GSyM9WQVE+ep2jzmHdGsHzu4wgcZy5fN9FBdVzjpBQsYlpfpgLA==}
 
@@ -13335,9 +13152,6 @@ packages:
   immediate@3.0.6:
     resolution: {integrity: sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==}
 
-  immer@10.2.0:
-    resolution: {integrity: sha512-d/+XTN3zfODyjr89gM3mPq1WNX2B8pYsu7eORitdwyA2sBubnTl3laYlBk4sXY5FUa5qTZGBDPJICVbvqzjlbw==}
-
   immer@11.1.8:
     resolution: {integrity: sha512-/tbkHMW7y10Lx6i1crLjD4/OhNkRG+Fo7byZHtah0547nIeXYcpIXaUh0IAQY6gO5459qpGGYapcEOHtFXkIuA==}
 
@@ -14227,14 +14041,6 @@ packages:
   loose-envify@1.4.0:
     resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==}
     hasBin: true
-
-  loro-crdt@1.12.1:
-    resolution: {integrity: sha512-iHDGq4RaTHr6CFbXqV91ngKyVlB2NuYXz0q9t0Dedr8sQnbcPNdFs4DaqzDNP1jojuygFvYv12gt407M22OeQg==}
-
-  loro-mirror@1.2.1:
-    resolution: {integrity: sha512-ySBIn3DA+ZdpI2w+pHR/zQ4bd7XghOFY6rb7IAGmLjRbMxEbdwvUi0MtBn9xQ5c7QIcHBCa2Ryzz5yqTo7VODg==}
-    peerDependencies:
-      loro-crdt: ^1.8.0
 
   lowercase-keys@2.0.0:
     resolution: {integrity: sha512-tqNXrS78oMOE73NMxK4EMLQsQowWf8jKooH9g7xPavRT706R6bkQJ6DY2Te7QukaZsulxa30wQ7bk0pm4XiHmA==}
@@ -25893,10 +25699,6 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
-  '@types/node@22.19.19':
-    dependencies:
-      undici-types: 6.21.0
-
   '@types/node@24.12.4':
     dependencies:
       undici-types: 7.16.0
@@ -26334,18 +26136,6 @@ snapshots:
       react-dom: 19.2.1(react@19.2.1)
     optionalDependencies:
       maplibre-gl: 6.18.0
-
-  '@vitejs/plugin-react@5.2.0(supports-color@8.1.1)(vite@8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
-    dependencies:
-      '@babel/core': 7.29.17(supports-color@8.1.1)
-      '@babel/plugin-transform-react-jsx-self': 7.27.1(@babel/core@7.29.17(supports-color@8.1.1))
-      '@babel/plugin-transform-react-jsx-source': 7.27.1(@babel/core@7.29.17(supports-color@8.1.1))
-      '@rolldown/pluginutils': 1.0.0-rc.3
-      '@types/babel__core': 7.20.5
-      react-refresh: 0.18.0
-      vite: 8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-    transitivePeerDependencies:
-      - supports-color
 
   '@vitejs/plugin-react@5.2.0(supports-color@8.1.1)(vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
@@ -29212,8 +29002,6 @@ snapshots:
 
   immediate@3.0.6: {}
 
-  immer@10.2.0: {}
-
   immer@11.1.8: {}
 
   immer@9.0.21: {}
@@ -30256,13 +30044,6 @@ snapshots:
   loose-envify@1.4.0:
     dependencies:
       js-tokens: 4.0.0
-
-  loro-crdt@1.12.1: {}
-
-  loro-mirror@1.2.1(loro-crdt@1.12.1):
-    dependencies:
-      immer: 10.2.0
-      loro-crdt: 1.12.1
 
   lowercase-keys@2.0.0: {}
 
@@ -34221,17 +34002,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  vite-plugin-top-level-await@1.6.0(@swc/helpers@0.5.24)(rollup@4.70.0)(vite@8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
-    dependencies:
-      '@rollup/plugin-virtual': 3.0.2(rollup@4.70.0)
-      '@swc/core': 1.15.33(@swc/helpers@0.5.24)
-      '@swc/wasm': 1.15.33
-      uuid: 11.1.1
-      vite: 8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-    transitivePeerDependencies:
-      - '@swc/helpers'
-      - rollup
-
   vite-plugin-top-level-await@1.6.0(@swc/helpers@0.5.24)(rollup@4.70.0)(vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       '@rollup/plugin-virtual': 3.0.2(rollup@4.70.0)
@@ -34243,29 +34013,9 @@ snapshots:
       - '@swc/helpers'
       - rollup
 
-  vite-plugin-wasm@3.6.0(vite@8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
-    dependencies:
-      vite: 8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-
   vite-plugin-wasm@3.6.0(vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       vite: 8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-
-  vite@8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1):
-    dependencies:
-      lightningcss: 1.33.0
-      picomatch: 4.0.7
-      postcss: 8.5.34
-      rolldown: 1.3.4
-      tinyglobby: 0.2.17
-    optionalDependencies:
-      '@types/node': 22.19.19
-      esbuild: 0.28.2
-      fsevents: 2.3.3
-      jiti: 2.7.0
-      napi-windows-process-start-time: 0.1.0
-      terser: 5.51.4
-      yaml: 2.9.1
 
   vite@8.4.1(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1):
     dependencies:

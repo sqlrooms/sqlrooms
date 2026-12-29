@@ -40,12 +40,6 @@ import {
   quoteParsedRawSqlTableReference,
 } from '@sqlrooms/duckdb';
 import {
-  CrdtSliceState,
-  createCrdtSlice,
-  createIndexedDbDocStorage,
-  createWebSocketSyncConnector,
-} from '@sqlrooms/crdt';
-import {
   createDefaultChartTypes,
   createDefaultMosaicDashboardPanelRenderers,
   createDashboardFeatureSlices,
@@ -89,7 +83,6 @@ import {
   createMarkdownDocumentsSlice,
   MarkdownDocumentsSliceConfig,
 } from '@sqlrooms/documents';
-import {createDocumentsCrdtMirror} from '@sqlrooms/crdt/documents';
 import {toast} from '@sqlrooms/ui';
 import {artifactChatAssociationMiddleware} from './artifactChatAssociation';
 import {createCliArtifactTypes} from './artifactTypes';
@@ -147,12 +140,6 @@ const defaultModelFromProvider =
 const defaultModelFromConfig =
   runtimeConfig.llmModel || defaultModelFromProvider || DEFAULT_OPENAI_MODEL;
 const CLI_PYTHON_EXECUTION_TIMEOUT_MS = 120_000;
-const CRDT_STORAGE_KEY = [
-  'sqlrooms-cli',
-  runtimeConfig.metaNamespace || '__sqlrooms',
-  runtimeConfig.dbPath || 'memory',
-  'documents',
-].join(':');
 const AI_SETTINGS_TOML_SAVE_DEBOUNCE_MS = 500;
 
 function getDefaultWorkspaceTitle(config: RuntimeConfig) {
@@ -189,31 +176,6 @@ function migrateCliRoomConfig(roomConfig: unknown) {
   }
 
   return roomConfig;
-}
-
-function createCliCrdtSyncConnector() {
-  if (!runtimeConfig.syncEnabled) return undefined;
-  return createWebSocketSyncConnector({
-    url:
-      runtimeConfig.crdtWsUrl || runtimeConfig.wsUrl || 'ws://localhost:4000',
-    roomId:
-      runtimeConfig.crdtRoomId ||
-      `sqlrooms-cli:${runtimeConfig.metaNamespace || '__sqlrooms'}:${runtimeConfig.dbPath || 'memory'}`,
-    token: runtimeConfig.wsAuthToken,
-    sendSnapshotOnConnect: false,
-  });
-}
-
-function createDisabledCrdtState(): CrdtSliceState {
-  return {
-    crdt: {
-      status: 'idle',
-      connectionStatus: 'idle',
-      setConnectionStatus: () => {},
-      initialize: async () => {},
-      destroy: async () => {},
-    },
-  };
 }
 
 const baseLoadFile = connector.loadFile.bind(connector);
@@ -903,16 +865,6 @@ export const {roomStore, useRoomStore} = createRoomStore<RoomState>(
         ...createCanvasSlice()(set, get, store),
 
         ...createMarkdownDocumentsSlice()(set, get, store),
-
-        ...(runtimeConfig.syncEnabled
-          ? createCrdtSlice<RoomState>({
-              storage: createIndexedDbDocStorage({key: CRDT_STORAGE_KEY}),
-              sync: createCliCrdtSyncConnector(),
-              mirrors: {
-                documentState: createDocumentsCrdtMirror<RoomState>(),
-              },
-            })(set, get, store)
-          : createDisabledCrdtState()),
 
         ...createWebContainerSlice({
           autoInitialize: false,

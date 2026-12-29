@@ -40,10 +40,9 @@ after theme changes and workspace reloads. Change the saved style through
 - `--ws-port` and `--mcp-port`: Removed. Use `--port` for all transports; old flags fail with migration guidance.
 - `--profile`: Select a complete production capability profile: `default`, `experimental`, or `document-charts-maps`.
 - `--experimental`: Compatibility alias for `--profile experimental`.
-- `--experimental-sync`: Enable experimental sync (CRDT) over WebSocket (Loro). Requires the `experimental` profile.
 - `--ai-devtools`: Enable the AI session devtools button in the UI, including production-built UI bundles. Can also be set with `SQLROOMS_AI_DEVTOOLS=1`.
 - `--debug`: Enable verbose debug logging, including HTTP access logs and DuckDB query timing.
-- `--meta-db`: Optional path to a dedicated DuckDB file for SQLRooms meta tables (UI state + CRDT snapshots). If omitted, meta tables are stored in the main DB.
+- `--meta-db`: Optional path to a dedicated DuckDB file for SQLRooms meta tables (UI state). If omitted, meta tables are stored in the main DB.
 - `--meta-namespace` (default `__sqlrooms`): Namespace for SQLRooms meta tables. If `--meta-db` is provided, used as ATTACH alias; otherwise used as a schema in the main DB.
 - `--no-open-browser`: Skip automatically opening the browser tab.
 - `--ui`: Optional path to a custom UI bundle directory (a Vite `dist/`). If omitted, uses the bundled default UI.
@@ -77,7 +76,11 @@ doctor-style checks for now.
 Tables created in the selected DuckDB file (or attached meta DB if `--meta-db` is provided):
 
 - `__sqlrooms.ui_state` (one row: `key='default'`)
-- `__sqlrooms.sync_rooms` (only used when `--experimental --experimental-sync` is enabled)
+
+Databases used with the removed `--experimental-sync` option may also contain
+`__sqlrooms.sync_rooms`. SQLRooms leaves that table untouched. See the
+[upgrade guide](https://sqlrooms.org/upgrade-guide#experimental-loro-sync-removed-breaking)
+to recover its contents.
 
 Uploads go to `/api/upload`. Runtime config for the UI is exposed at `/api/config` / `/config.json`.
 
@@ -309,7 +312,7 @@ instance routing, recovery, lifecycle, and current verification limitations.
 
 ## Reusable ASGI runtime
 
-The core imports no CLI, UI assets, profiles or sync implementation unless enabled:
+The core imports no CLI, UI assets or profiles:
 
 ```python
 from pathlib import Path
@@ -327,7 +330,7 @@ app = create_app(runtime, security, title="My analysis app")
 
 `create_app(..., configure=callable, lifespan=async_context_manager)` lets the caller
 register application routes/assets after protocol routes and attach resources to
-the shared lifespan. `sync_enabled=True` opts into CRDT. The caller provides its
+the shared lifespan. The caller provides its
 own credential delivery; never embed the native token in browser source or URLs.
 `DuckDBRuntime.start()`, `run_db_task(callable, query_id=...)`, `cancel_query(id)`,
 `ready`, and `close()` own the database, per-operation cursors and executor.
@@ -341,8 +344,7 @@ and 64 connections including authentication handshakes. Overflow closes the affe
 blocks the shared event loop and delays control traffic. Ping interval and timeout
 are 20 seconds. Results are reauthorized before enqueue and
 send. Metadata and final checkpoint errors propagate instead of reporting a save.
-Loro stays installed to preserve the tested sync path; disabled sync initializes
-no Loro documents or background tasks. Pandas remains required for JSON encoding.
+Pandas remains required for JSON encoding.
 
 ### Alternate local applications
 
@@ -360,9 +362,6 @@ exchange, renewal and native bootstrap routes. The composing application still
 must enforce the operation-specific `TransportSecurity` checks in middleware.
 `create_app(..., distribution="sqlrooms")` controls `/version` metadata; alternate
 applications supply their own installed distribution name.
-`DuckDBRuntime(..., sync_storage=False)` skips creation of CRDT storage tables;
-combine it with `create_app(..., sync_enabled=False)` to omit sync initialization
-and routes. Neither setting removes installed Python dependencies.
 
 Roomie under `python/roomie` is a concrete alternate composition. It owns its
 application UI/routes and `__roomie` metadata, while reusing the server, access,

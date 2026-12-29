@@ -22,7 +22,6 @@
     "@sqlrooms/artifacts": "workspace:*",
     "@sqlrooms/canvas": "workspace:*",
     "@sqlrooms/cells": "workspace:*",
-    "@sqlrooms/crdt": "workspace:*",
     "@sqlrooms/data-table": "workspace:*",
     "@sqlrooms/db": "workspace:*",
     "@sqlrooms/db-settings": "workspace:*",
@@ -68,8 +67,6 @@
     "tailwindcss": "^4.1.18",
     "ts-jest": "^29.4.4",
     "typescript": "^5.9.2",
-    "vite": "^8.2.0",
-    "vite-plugin-top-level-await": "^1.6.0",
-    "vite-plugin-wasm": "^3.5.0"
+    "vite": "^8.2.0"
   }
 }

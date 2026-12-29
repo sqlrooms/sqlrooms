@@ -35,8 +35,5 @@ credential one minute before expiry, renewing immediately when a reload restores
 a credential with less than a minute remaining. A backend restart needs a fresh link. Do not put native credentials
 or provider keys in `VITE_*` variables or disable authentication.
 
-For sync examples, change the room with `VITE_SYNC_ROOM_ID`; snapshots persist
-in the database metadata namespace.
-
 See [Python runtime documentation](../../python/sqlrooms/README.md) and
 [migration](../../python/sqlrooms/MIGRATION.md) for the wire protocol and limits.

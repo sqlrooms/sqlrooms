@@ -45,7 +45,6 @@ class Connection:
         self.wake = asyncio.Event()
         self.closed = False
         self.failure = None
-        self.control_lock = asyncio.Lock()
 
     def authorized(self):
         if self.closed:
@@ -172,8 +171,6 @@ class Connection:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        if self.transport.crdt:
-            self.transport.crdt.unregister_conn(self.identity)
         self.transport.connections.discard(self)
 
 
@@ -192,7 +189,6 @@ class DuckDBTransport:
         self.security = security
         self.connections = set()
         self.admitted = 0
-        self.crdt = None
         self.closing = False
         self.max_outgoing_bytes = max_outgoing_bytes
         self.max_outgoing_messages = max_outgoing_messages
@@ -284,17 +280,6 @@ class DuckDBTransport:
                                 self.runtime, connection, h, p, op
                             ),
                         )
-                    elif self.crdt:
-
-                        async def update(_op, payload=data):
-                            async with connection.control_lock:
-                                await self.crdt.handle_binary_update(
-                                    connection,
-                                    conn_id=connection.identity,
-                                    payload=payload,
-                                )
-
-                        connection.start(str(uuid.uuid4()), size, update)
                     else:
                         connection.send(
                             {"type": "error", "error": "binary not supported"}
@@ -352,15 +337,10 @@ class DuckDBTransport:
                             self.runtime, connection.send, q, op
                         ),
                     )
-                elif self.crdt and kind in {"crdt-join", "crdt-snapshot"}:
-
-                    async def sync(_op, q=query):
-                        async with connection.control_lock:
-                            await self.crdt.maybe_handle_json(
-                                connection, conn_id=connection.identity, message=q
-                            )
-
-                    connection.start(str(uuid.uuid4()), size, sync)
+                elif kind in {"crdt-join", "crdt-snapshot"}:
+                    raise ValueError(
+                        "Experimental sync was removed; this session is not shared"
+                    )
                 else:
                     raise ValueError("invalid message")
             except AccessDenied:

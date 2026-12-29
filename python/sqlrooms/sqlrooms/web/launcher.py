@@ -456,7 +456,6 @@ class SqlroomsHttpServer:
         port: int,
         ws_port: int | None = None,
         *,
-        sync_enabled: bool = False,
         meta_db: str | None = None,
         meta_namespace: str = "__sqlrooms",
         llm_provider: str | None = None,
@@ -547,14 +546,11 @@ class SqlroomsHttpServer:
                 f"'{resolved_capability_profile}'."
             )
         self.capability_profile = resolved_capability_profile
-        if sync_enabled and self.capability_profile != "experimental":
-            raise ValueError("sync_enabled requires capability_profile 'experimental'.")
         self.experimental_enabled = self.capability_profile == "experimental"
         self.ai_devtools = bool(ai_devtools)
         self.execution_mode = execution_mode
         self.mcp_enabled_default = bool(mcp_enabled)
         self.debug = bool(debug)
-        self.sync_enabled = bool(sync_enabled)
         self.meta_db = meta_db
         self.meta_namespace = meta_namespace
         self.access = LocalAccess()
@@ -668,8 +664,6 @@ class SqlroomsHttpServer:
                 "Meta DB is DISABLED (using schema=%s within main DB)",
                 self.meta_namespace,
             )
-        if self.sync_enabled:
-            logger.info("CRDT sync is ENABLED")
         if self.credential_file:
             logger.info("Native credential file: %s", self.credential_file.path)
         if not self.open_browser and self.serve_ui and sys.stderr.isatty():
@@ -958,11 +952,6 @@ class SqlroomsHttpServer:
             "executionMode": self.execution_mode,
             "experimentalEnabled": self.experimental_enabled,
             "aiDevtools": self.ai_devtools,
-            "syncEnabled": self.sync_enabled,
-            "crdtWsUrl": ws_url,
-            "crdtRoomId": (
-                f"sqlrooms:{self.meta_namespace}:{self.duckdb_database or 'memory'}"
-            ),
             "aiProviders": self.ai_providers
             if self.execution_mode == "embedded"
             else {},
@@ -1015,8 +1004,6 @@ class SqlroomsHttpServer:
             self.runtime,
             self.security,
             title="sqlrooms",
-            sync_enabled=self.sync_enabled,
-            allow_client_snapshots=self.sync_enabled and self.is_in_memory,
             lifespan=self._application_lifespan,
         )
         self._app_resources = app.state.resources
