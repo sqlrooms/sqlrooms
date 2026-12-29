@@ -36,7 +36,7 @@ import {
 
 /**
  * Default DuckDB schema for Mosaic pre-aggregation tables when `MosaicSlice`
- * creates a coordinator backed by the room's DuckDB slice.
+ * configures the shared default coordinator from the room's DuckDB slice.
  *
  * Uses the `__sqlrooms` prefix so `@sqlrooms/duckdb`'s default catalog and
  * schema filters automatically hide internal `preagg_*` tables.
@@ -47,9 +47,10 @@ const MOSAIC_BUILTIN_PREAGG_SCHEMA = 'mosaic';
 
 /**
  * Tracks the last explicit `preagg.schema` configured via a DuckDB-backed
- * `MosaicSlice` per coordinator so an unconfigured room sharing the same
- * coordinator and DuckDB connector does not overwrite an explicit `'mosaic'`
- * setting with {@link DEFAULT_MOSAIC_PREAGG_SCHEMA}.
+ * `MosaicSlice` per coordinator, with the connector it was configured for. An
+ * unconfigured room keeps that schema on the same DuckDB connector and gets
+ * {@link DEFAULT_MOSAIC_PREAGG_SCHEMA} on another one, where the schema may
+ * not exist.
  */
 const explicitSchemaByCoordinator = new WeakMap<
   Coordinator,
@@ -245,15 +246,16 @@ export function createMosaicSlice(props: CreateMosaicSliceProps = {}) {
             }
             const explicitSchemaEntry =
               explicitSchemaByCoordinator.get(resolvedCoordinator);
-            const hasExplicitSchemaForConnector =
-              explicitSchemaEntry?.connector === dbConnector &&
-              explicitSchemaEntry.schema ===
-                resolvedCoordinator.preaggregator.schema;
+            const currentSchema = resolvedCoordinator.preaggregator.schema;
             const shouldApplyDefaultSchema =
               explicitSchema === undefined &&
-              !hasExplicitSchemaForConnector &&
-              resolvedCoordinator.preaggregator.schema ===
-                MOSAIC_BUILTIN_PREAGG_SCHEMA;
+              (explicitSchemaEntry?.schema === currentSchema
+                ? explicitSchemaEntry.connector !== dbConnector
+                : currentSchema === MOSAIC_BUILTIN_PREAGG_SCHEMA);
+            if (shouldApplyDefaultSchema) {
+              // The record no longer describes the coordinator's schema.
+              explicitSchemaByCoordinator.delete(resolvedCoordinator);
+            }
             applyMosaicPreAggregateOptions(
               resolvedCoordinator,
               shouldApplyDefaultSchema

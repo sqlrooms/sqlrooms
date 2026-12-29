@@ -72,9 +72,9 @@ function createDuckDbTestStore(
 
 describe('MosaicSlice', () => {
   afterEach(() => {
-    const mc = defaultCoordinator();
-    mc.preaggregator.schema = 'mosaic';
-    mc.preaggregator.enabled = true;
+    // A fresh coordinator also drops the schema record MosaicSlice keeps per
+    // coordinator, so tests do not depend on each other's schema names.
+    defaultCoordinator(new Coordinator());
   });
 
   it('initializes a supplied coordinator without a DuckDB slice', async () => {
@@ -208,6 +208,42 @@ describe('MosaicSlice', () => {
     await roomB.getState().mosaic.initialize();
 
     expect(defaultCoordinator().preaggregator.schema).toBe('mosaic');
+  });
+
+  it('does not inherit an explicit schema configured for another connector', async () => {
+    const roomA = createDuckDbTestStore({schema: 'cache_a.mosaic'});
+    const roomB = createDuckDbTestStore();
+
+    await roomA.getState().mosaic.initialize();
+    await roomB.getState().mosaic.initialize();
+
+    expect(defaultCoordinator().preaggregator.schema).toBe(
+      DEFAULT_MOSAIC_PREAGG_SCHEMA,
+    );
+  });
+
+  it('applies the default when an explicit mosaic schema belongs to another connector', async () => {
+    const roomA = createDuckDbTestStore({schema: 'mosaic'});
+    const roomB = createDuckDbTestStore();
+
+    await roomA.getState().mosaic.initialize();
+    await roomB.getState().mosaic.initialize();
+
+    expect(defaultCoordinator().preaggregator.schema).toBe(
+      DEFAULT_MOSAIC_PREAGG_SCHEMA,
+    );
+  });
+
+  it('forgets an explicit schema once the default has replaced it', async () => {
+    const roomA = createDuckDbTestStore({schema: 'cache_a.mosaic'});
+    const roomB = createDuckDbTestStore();
+
+    await roomA.getState().mosaic.initialize();
+    await roomB.getState().mosaic.initialize();
+    defaultCoordinator().preaggregator.schema = 'cache_a.mosaic';
+    await roomB.getState().mosaic.initialize();
+
+    expect(defaultCoordinator().preaggregator.schema).toBe('cache_a.mosaic');
   });
 
   it('preserves an externally configured schema on the shared coordinator', async () => {
