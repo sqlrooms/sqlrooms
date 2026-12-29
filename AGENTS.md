@@ -29,6 +29,7 @@ SQLRooms is a local-first, modular analytics workspace built around DuckDB, Reac
 ## GitHub Pull Requests
 
 - Use Conventional Commit format for PR titles, for example `feat: add query snapshots` or `fix(cli): handle empty inputs`. Plain descriptive PR titles without an allowed type prefix will fail the [CI check](.github/workflows/pr-title.yml).
+- Before calling T3 Code’s `pull_request_create` tool, push the branch with `git push -u origin <branch>`. The tool then has nothing left to push and does not need to ask for push hook approval.
 
 ## Review guidelines
 
