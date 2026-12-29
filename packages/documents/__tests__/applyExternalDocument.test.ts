@@ -1,0 +1,156 @@
+import {history, undo} from '@tiptap/pm/history';
+import {type Node, Schema} from '@tiptap/pm/model';
+import {EditorState, type Transaction} from '@tiptap/pm/state';
+import {applyExternalDocument} from '../src/BlockDocumentEditor/applyExternalDocument';
+
+const id = {default: null};
+const schema = new Schema({
+  nodes: {
+    doc: {content: 'block+'},
+    blockDocumentTitle: {group: 'block', content: 'text*'},
+    paragraph: {group: 'block', content: 'text*', attrs: {id}},
+    chart: {group: 'block', attrs: {id, config: {default: null}}},
+    text: {},
+  },
+});
+
+const title = (text: string) =>
+  schema.node('blockDocumentTitle', null, schema.text(text));
+const p = (blockId: string | null, text = '') =>
+  schema.node('paragraph', {id: blockId}, text ? schema.text(text) : []);
+const chart = (blockId: string, config: string) =>
+  schema.node('chart', {id: blockId, config});
+const doc = (...blocks: Node[]) => schema.node('doc', null, blocks);
+
+function createEditor(initial: Node) {
+  let state = EditorState.create({doc: initial, plugins: [history()]});
+  const dispatch = (tr: Transaction) => {
+    state = state.apply(tr);
+  };
+  const positionOf = (blockId: string) => {
+    let found = -1;
+    state.doc.forEach((node, pos) => {
+      if (found < 0 && node.attrs.id === blockId) found = pos;
+    });
+    return found;
+  };
+  return {
+    blocks: () => state.doc.children.map((n) => n.textContent || n.attrs),
+    doc: () => state.doc,
+    edit: (change: (tr: Transaction) => Transaction) =>
+      dispatch(change(state.tr)),
+    type: (blockId: string, text: string) =>
+      dispatch(state.tr.insertText(text, positionOf(blockId) + 1)),
+    positionOf,
+    external(next: Node) {
+      const tr = applyExternalDocument(state.tr, next);
+      expect(tr.doc.eq(next)).toBe(true);
+      dispatch(tr);
+      return tr;
+    },
+    undo: () => undo(state, dispatch),
+  };
+}
+
+describe('applyExternalDocument', () => {
+  it('leaves an unchanged document alone', () => {
+    const editor = createEditor(doc(title('T'), p('a', 'A')));
+    expect(editor.external(doc(title('T'), p('a', 'A'))).docChanged).toBe(
+      false,
+    );
+  });
+
+  it('undoes only the local edit after another block changed', () => {
+    const editor = createEditor(doc(title('T'), p('a', 'A'), p('b', 'B')));
+    editor.type('a', 'human ');
+    editor.external(doc(title('T'), p('a', 'human A'), p('b', 'agent B')));
+    editor.undo();
+    expect(editor.blocks()).toEqual(['T', 'A', 'agent B']);
+  });
+
+  it('cannot undo an external change', () => {
+    const editor = createEditor(doc(p('a', 'A')));
+    editor.external(doc(p('a', 'agent')));
+    expect(editor.undo()).toBe(false);
+    expect(editor.blocks()).toEqual(['agent']);
+  });
+
+  it('undoes a local edit between two changed blocks', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.type('b', 'human ');
+    editor.external(doc(p('a', 'agent'), p('b', 'human B'), p('c', 'agent')));
+    editor.undo();
+    expect(editor.blocks()).toEqual(['agent', 'B', 'agent']);
+  });
+
+  it('undoes a local edit after blocks were inserted, removed and moved', () => {
+    const editor = createEditor(
+      doc(p('a', 'A'), p('b', 'B'), p('c', 'C'), p('d', 'D')),
+    );
+    editor.type('b', 'human ');
+    editor.external(
+      doc(p('d', 'D'), p('new', 'new'), p('b', 'human B'), p('c', 'C')),
+    );
+    editor.undo();
+    expect(editor.blocks()).toEqual(['D', 'new', 'B', 'C']);
+  });
+
+  it('restores a locally deleted block without reverting another block', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B')));
+    editor.edit((tr) => tr.delete(0, p('a', 'A').nodeSize));
+    editor.external(doc(p('b', 'agent')));
+    editor.undo();
+    expect(editor.blocks()).toEqual(['A', 'agent']);
+  });
+
+  it('keeps an external rewrite of the text the user edited', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B')));
+    editor.type('a', 'human ');
+    editor.external(doc(p('a', 'agent'), p('b', 'B')));
+    editor.undo();
+    expect(editor.blocks()).toEqual(['agent', 'B']);
+  });
+
+  it('keeps a chart in place when undoing a local change to it', () => {
+    const editor = createEditor(doc(chart('a', '1'), p('b', 'B')));
+    editor.edit((tr) =>
+      tr.setNodeMarkup(0, undefined, {id: 'a', config: 'human'}),
+    );
+    editor.external(doc(chart('a', 'agent'), p('b', 'B')));
+    editor.undo();
+    expect(editor.blocks()).toEqual([{id: 'a', config: '1'}, 'B']);
+  });
+
+  it('keeps a split undoable after normalization assigns the new ID', () => {
+    const editor = createEditor(doc(p('a', 'AB'), p('c', 'C')));
+    editor.edit((tr) => tr.split(2));
+    editor.external(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.undo();
+    expect(editor.blocks()).toEqual(['AB', 'C']);
+  });
+
+  it('reaches any target document', () => {
+    let seed = 1;
+    const random = (n: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % n;
+    };
+    const randomDoc = () => {
+      const ids = ['a', 'b', 'c', 'd', 'e', 'f']
+        .map((blockId) => [random(1000), blockId] as const)
+        .sort(([x], [y]) => x - y)
+        .slice(0, 1 + random(6));
+      return doc(
+        title(`T${random(2)}`),
+        ...ids.map(([, blockId]) =>
+          random(3) === 0
+            ? chart(blockId, `${random(2)}`)
+            : p(random(6) === 0 ? null : blockId, `${random(3)}`),
+        ),
+      );
+    };
+    for (let i = 0; i < 500; i++) {
+      createEditor(randomDoc()).external(randomDoc());
+    }
+  });
+});

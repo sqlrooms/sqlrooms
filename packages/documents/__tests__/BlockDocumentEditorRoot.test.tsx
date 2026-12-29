@@ -1,0 +1,138 @@
+/**
+ * @jest-environment jsdom
+ */
+import {jest} from '@jest/globals';
+import {Node} from '@tiptap/core';
+import type {Editor} from '@tiptap/react';
+import {act} from 'react';
+import {createRoot} from 'react-dom/client';
+import type {
+  BlockDocumentContent,
+  BlockDocumentNode,
+} from '../src/BlockDocumentSliceConfig';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+jest.unstable_mockModule('../src/block-settings/useBlockSettingsStore', () => ({
+  useBlockSettingsStore: () => undefined,
+}));
+jest.unstable_mockModule(
+  '../src/BlockDocumentEditor/BlockDocumentInsertItems',
+  () => ({createDefaultBlockDocumentInsertItems: () => []}),
+);
+// The real node views need UI packages that these tests do not exercise.
+for (const [file, name] of [
+  ['BlockDocumentChartNode', 'blockDocumentChart'],
+  ['BlockDocumentStatefulBlockNode', 'blockDocumentStatefulBlock'],
+  ['BlockDocumentImageNode', 'blockDocumentImage'],
+  ['BlockDocumentChartImageNode', 'blockDocumentChartImage'],
+] as const) {
+  jest.unstable_mockModule(
+    `../src/BlockDocumentEditor/extensions/${file}`,
+    () => ({
+      [file]: Node.create({
+        name,
+        group: 'block',
+        atom: true,
+        renderHTML: () => ['div'],
+      }),
+    }),
+  );
+}
+
+const {BlockDocumentEditorRoot} =
+  await import('../src/BlockDocumentEditor/BlockDocumentEditorRoot');
+
+const p = (id: string, text: string): BlockDocumentNode => ({
+  type: 'paragraph',
+  attrs: {id},
+  content: [{type: 'text', text}],
+});
+
+async function renderEditor(content: BlockDocumentNode[]) {
+  let editor!: Editor;
+  let value: BlockDocumentContent = {type: 'doc', content};
+  let sourceId: string | undefined;
+  let nextId = 0;
+  const generateBlockId = () => `generated-${nextId++}`;
+  const root = createRoot(
+    document.body.appendChild(document.createElement('div')),
+  );
+  const render = () =>
+    act(async () =>
+      root.render(
+        <BlockDocumentEditorRoot
+          documentId="document"
+          value={value}
+          syncSourceId={sourceId}
+          generateBlockId={generateBlockId}
+          onChange={(next, metadata) => {
+            value = next;
+            sourceId = metadata?.sourceId;
+          }}
+          onEditorReady={(ready) => {
+            editor = ready;
+          }}
+        />,
+      ),
+    );
+  await render();
+  await render();
+
+  return {
+    ids: () => value.content.map((node) => node.attrs?.id),
+    texts: () => value.content.map((node) => node.content?.[0]?.text),
+    /** Runs an editor change, then renders the value it saved. */
+    async edit(change: (editor: Editor) => void) {
+      await act(async () => change(editor));
+      await render();
+    },
+    /** Changes the stored value the way a command does. */
+    async external(next: BlockDocumentNode[]) {
+      value = {type: 'doc', content: next};
+      sourceId = undefined;
+      await render();
+    },
+    endOf(id: string) {
+      let end = -1;
+      editor.state.doc.forEach((node, pos) => {
+        if (node.attrs.id === id) end = pos + node.nodeSize - 1;
+      });
+      return end;
+    },
+    unmount: () => act(async () => root.unmount()),
+  };
+}
+
+describe('BlockDocumentEditorRoot undo', () => {
+  it('keeps an external change to another block', async () => {
+    const view = await renderEditor([p('a', 'A'), p('b', 'B')]);
+    await view.edit((editor) => {
+      editor.commands.insertContentAt(view.endOf('a'), ' human');
+    });
+    await view.external([p('a', 'A human'), p('b', 'agent')]);
+    expect(view.texts()).toEqual(['A human', 'agent']);
+
+    await view.edit((editor) => editor.commands.undo());
+    expect(view.texts()).toEqual(['A', 'agent']);
+
+    await view.edit((editor) => editor.commands.redo());
+    expect(view.texts()).toEqual(['A human', 'agent']);
+    await view.unmount();
+  });
+
+  it('undoes a paragraph split that was given a new block ID', async () => {
+    const view = await renderEditor([p('a', 'AB'), p('c', 'C')]);
+    await view.edit((editor) => {
+      editor.commands.setTextSelection(view.endOf('a') - 1);
+      editor.commands.splitBlock();
+    });
+    expect(view.texts()).toEqual(['A', 'B', 'C']);
+    expect(new Set(view.ids()).size).toBe(3);
+
+    await view.edit((editor) => editor.commands.undo());
+    expect(view.texts()).toEqual(['AB', 'C']);
+    expect(view.ids()).toEqual(['a', 'c']);
+    await view.unmount();
+  });
+});

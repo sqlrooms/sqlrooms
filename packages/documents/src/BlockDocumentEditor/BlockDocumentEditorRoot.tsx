@@ -18,6 +18,7 @@ import {
 import type {BlockDocumentContent} from '../BlockDocumentSliceConfig';
 import type {DocumentAsset} from '../DocumentAsset';
 import {useBlockSettingsStore} from '../block-settings/useBlockSettingsStore';
+import {applyExternalDocument} from './applyExternalDocument';
 import {BLOCK_DOCUMENT_CONTENT_CLASS_NAME} from './blockDocumentLayout';
 import {restoreTextSelection} from './restoreTextSelection';
 import {
@@ -312,10 +313,11 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
     const wasNodeSelection = selection instanceof NodeSelection;
     const selectedNodeId = wasNodeSelection ? selection.node.attrs.id : null;
 
-    // Build transaction to replace content and restore selection atomically
-    const tr = state.tr;
-    const newDoc = editor.schema.nodeFromJSON(editorValue);
-    tr.replaceWith(0, state.doc.content.size, newDoc.content);
+    // Update the changed blocks and restore the selection in one transaction
+    const tr = applyExternalDocument(
+      state.tr,
+      editor.schema.nodeFromJSON(editorValue),
+    );
 
     // Restore selection in the same transaction to prevent intermediate selectionUpdate events
     // NodeSelection: always restore (block selections should persist even when editor loses focus)
