@@ -84,6 +84,23 @@ If you pass a function that has its own optional third parameter directly,
 wrap it so it only gets the first two arguments, for example
 `(table, metadata) => myFilter(table, metadata)`.
 
+### `@sqlrooms/documents/crdt` moved to `@sqlrooms/crdt/documents` (breaking)
+
+`@sqlrooms/documents` no longer depends on `@sqlrooms/crdt` or `loro-mirror`. If
+you sync documents, add `@sqlrooms/crdt` to your dependencies and update the
+import. The exported names are the same:
+
+```ts
+// Before
+import {createDocumentsCrdtMirror} from '@sqlrooms/documents/crdt';
+
+// After
+import {createDocumentsCrdtMirror} from '@sqlrooms/crdt/documents';
+```
+
+`@sqlrooms/crdt` now has an `exports` map, so deep imports from its `dist` folder
+no longer resolve.
+
 ### `@sqlrooms/kepler` moved to `@kepler.gl/sqlrooms` (breaking)
 
 The Kepler.gl integration now lives in the

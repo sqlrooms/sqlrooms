@@ -90,7 +90,40 @@ snapshots/updates. The token is never added to the URL. Servers must acknowledge
 within five seconds; rejection or timeout closes the socket and uses the normal
 reconnect policy. Without a token, the connector retains its direct join behavior.
 
-### Testing & debugging
+## Syncing documents
+
+`@sqlrooms/crdt/documents` exposes Loro Mirror bindings for the state of
+[`@sqlrooms/documents`](https://github.com/sqlrooms/sqlrooms/tree/main/packages/documents).
+It needs two optional peer dependencies:
+
+```bash
+pnpm add @sqlrooms/documents @sqlrooms/artifacts
+```
+
+```ts
+import {createCrdtSlice} from '@sqlrooms/crdt';
+import {createDocumentsCrdtMirror} from '@sqlrooms/crdt/documents';
+
+createCrdtSlice({
+  mirrors: {
+    documentState: createDocumentsCrdtMirror(),
+  },
+});
+```
+
+`createDocumentsCrdtMirror()` syncs Markdown bodies, block document Tiptap JSON
+content, document-owned assets, standalone chart block configs, block document
+and Markdown artifact metadata, and their artifact tab order.
+The current artifact selection is kept local.
+
+The mirror syncs `block-document` and `markdown-document` artifact metadata without
+legacy aliases. Pre-release sync snapshots and saved AI context are not migrated;
+reset incompatible development state when upgrading.
+
+Hosted dashboard state should continue to use the host app's Mosaic persistence,
+or a future Mosaic-specific CRDT mirror.
+
+## Testing & debugging
 
 - Mirror emits `tags` metadata; we tag store-origin writes as `from-store` to avoid loops. Log `mirror.subscribe` in your app if you need deeper inspection.
 - Use the `storage` hook to inject an in-memory or temp store in tests; pass a fake `sync` connector that captures `subscribeLocalUpdates` traffic for assertions.

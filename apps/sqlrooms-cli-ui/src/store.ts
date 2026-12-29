@@ -88,7 +88,7 @@ import {
   createMarkdownDocumentsSlice,
   MarkdownDocumentsSliceConfig,
 } from '@sqlrooms/documents';
-import {createDocumentsCrdtMirror} from '@sqlrooms/documents/crdt';
+import {createDocumentsCrdtMirror} from '@sqlrooms/crdt/documents';
 import {toast} from '@sqlrooms/ui';
 import {artifactChatAssociationMiddleware} from './artifactChatAssociation';
 import {createCliArtifactTypes} from './artifactTypes';

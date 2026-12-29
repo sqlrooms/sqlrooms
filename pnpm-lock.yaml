@@ -349,7 +349,7 @@ importers:
         version: link:../../experimental/cells
       '@sqlrooms/crdt':
         specifier: workspace:*
-        version: link:../../packages/crdt
+        version: link:../../experimental/crdt
       '@sqlrooms/data-table':
         specifier: workspace:*
         version: link:../../packages/data-table
@@ -1133,7 +1133,7 @@ importers:
         version: link:../../experimental/cells
       '@sqlrooms/crdt':
         specifier: workspace:*
-        version: link:../../packages/crdt
+        version: link:../../experimental/crdt
       '@sqlrooms/dropzone':
         specifier: workspace:*
         version: link:../../packages/dropzone
@@ -2700,7 +2700,7 @@ importers:
     dependencies:
       '@sqlrooms/crdt':
         specifier: workspace:*
-        version: link:../../packages/crdt
+        version: link:../../experimental/crdt
       loro-crdt:
         specifier: ^1.10.3
         version: 1.12.1
@@ -2819,7 +2819,7 @@ importers:
         version: link:../cells
       '@sqlrooms/crdt':
         specifier: workspace:*
-        version: link:../../packages/crdt
+        version: link:../crdt
       '@sqlrooms/duckdb':
         specifier: workspace:*
         version: link:../../packages/duckdb
@@ -2923,6 +2923,46 @@ importers:
       zustand:
         specifier: ^5.0.8
         version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
+
+  experimental/crdt:
+    dependencies:
+      immer:
+        specifier: ^11.0.1
+        version: 11.1.8
+      loro-crdt:
+        specifier: ^1.10.3
+        version: 1.12.1
+      loro-mirror:
+        specifier: ^1.1.2
+        version: 1.2.1(loro-crdt@1.12.1)
+      react:
+        specifier: 19.2.1
+        version: 19.2.1
+      zustand:
+        specifier: ^5.0.8
+        version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
+    devDependencies:
+      '@jest/globals':
+        specifier: ^30.3.0
+        version: 30.4.1(supports-color@8.1.1)
+      '@sqlrooms/artifacts':
+        specifier: workspace:*
+        version: link:../../packages/artifacts
+      '@sqlrooms/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
+      '@sqlrooms/room-store':
+        specifier: workspace:*
+        version: link:../../packages/room-store
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
+      jest:
+        specifier: 30.4.2
+        version: 30.4.2(@types/node@24.12.4)(supports-color@8.1.1)
+      ts-jest:
+        specifier: ^29.4.4
+        version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
 
   experimental/db-settings:
     dependencies:
@@ -3670,37 +3710,6 @@ importers:
         specifier: ^29.4.4
         version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
 
-  packages/crdt:
-    dependencies:
-      immer:
-        specifier: ^11.0.1
-        version: 11.1.8
-      loro-crdt:
-        specifier: ^1.10.3
-        version: 1.12.1
-      loro-mirror:
-        specifier: ^1.1.2
-        version: 1.2.1(loro-crdt@1.12.1)
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      zustand:
-        specifier: ^5.0.8
-        version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
-    devDependencies:
-      '@jest/globals':
-        specifier: ^30.3.0
-        version: 30.4.1(supports-color@8.1.1)
-      '@types/jest':
-        specifier: ^30.0.0
-        version: 30.0.0
-      jest:
-        specifier: 30.4.2
-        version: 30.4.2(@types/node@24.12.4)(supports-color@8.1.1)
-      ts-jest:
-        specifier: ^29.4.4
-        version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
-
   packages/data-table:
     dependencies:
       '@sqlrooms/codemirror':
@@ -3910,9 +3919,6 @@ importers:
       '@sqlrooms/codemirror':
         specifier: workspace:*
         version: link:../codemirror
-      '@sqlrooms/crdt':
-        specifier: workspace:*
-        version: link:../crdt
       '@sqlrooms/db':
         specifier: workspace:*
         version: link:../db
@@ -3967,9 +3973,6 @@ importers:
       immer:
         specifier: ^11.0.1
         version: 11.1.8
-      loro-mirror:
-        specifier: ^1.1.2
-        version: 1.2.1(loro-crdt@1.12.1)
       lucide-react:
         specifier: ^0.555.0
         version: 0.555.0(react@19.2.1)
@@ -3995,9 +3998,6 @@ importers:
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1(@noble/hashes@2.2.0)
-      loro-crdt:
-        specifier: ^1.10.3
-        version: 1.12.1
       ts-jest:
         specifier: ^29.4.4
         version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)

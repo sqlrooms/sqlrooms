@@ -51,7 +51,6 @@ import {
   createMarkdownDocumentsSlice,
   createMarkdownDocumentBlockDefinition,
 } from '@sqlrooms/documents';
-import {createDocumentsCrdtMirror} from '@sqlrooms/documents/crdt';
 import {
   createArtifactTypeFromStatefulBlock,
   defineArtifactTypes,
@@ -789,27 +788,9 @@ metadata.
 
 ## CRDT
 
-`@sqlrooms/documents/crdt` exposes Loro Mirror bindings for document state:
-
-```ts
-createCrdtSlice({
-  mirrors: {
-    documentState: createDocumentsCrdtMirror(),
-  },
-});
-```
-
-`createDocumentsCrdtMirror()` syncs Markdown bodies, block document Tiptap JSON
-content, document-owned assets, standalone chart block configs, block document
-and Markdown artifact metadata, and their artifact tab order.
-The current artifact selection is kept local.
-
-The mirror syncs `block-document` and `markdown-document` artifact metadata without
-legacy aliases. Pre-release sync snapshots and saved AI context are not migrated;
-reset incompatible development state when upgrading.
-
-Hosted dashboard state should continue to use the host app's Mosaic persistence,
-or a future Mosaic-specific CRDT mirror.
+To sync documents between clients, use `createDocumentsCrdtMirror()` from the
+experimental [`@sqlrooms/crdt`](https://github.com/sqlrooms/sqlrooms/tree/main/experimental/crdt#syncing-documents)
+package, at `@sqlrooms/crdt/documents`.
 
 ## Knowledge Index
 

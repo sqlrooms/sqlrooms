@@ -1,6 +1,8 @@
 import {readFile, readdir} from 'node:fs/promises';
 import path from 'node:path';
-import {listPublicPackages} from './package-dirs.mjs';
+import {listPackages, listPublicPackages} from './package-dirs.mjs';
+
+const EXPERIMENTAL_CATEGORY = 'Experimental Packages';
 
 function readArguments(argv) {
   const argumentsByName = new Map();
@@ -103,6 +105,29 @@ if (isLocalVerification) {
   if (cataloguedExcludedPackages.length > 0) {
     throw new Error(
       `Packages cannot be both catalogued and excluded: ${cataloguedExcludedPackages.join(
+        ', ',
+      )}`,
+    );
+  }
+
+  const experimentalPackages = new Set(
+    (await listPackages(siteDir, ['experimental'])).map(({pkg}) =>
+      pkg.name.slice('@sqlrooms/'.length),
+    ),
+  );
+  const misgroupedPackages = apiPackageCategories.flatMap((category) =>
+    category.packages
+      .map(({name}) => name)
+      .filter(
+        (name) =>
+          experimentalPackages.has(name) !==
+          (category.text === EXPERIMENTAL_CATEGORY),
+      ),
+  );
+
+  if (misgroupedPackages.length > 0) {
+    throw new Error(
+      `Packages must be listed under "${EXPERIMENTAL_CATEGORY}" in api-packages.json if and only if they live in experimental/: ${misgroupedPackages.join(
         ', ',
       )}`,
     );
