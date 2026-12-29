@@ -4,7 +4,6 @@ import {z} from 'zod';
 import {
   AiSliceState,
   createOpenAiCompatibleChatModel,
-  DEFAULT_OPENAI_MODEL,
   streamSubAgent,
 } from '@sqlrooms/ai-core';
 
@@ -29,14 +28,15 @@ export type BookHotelInput = z.infer<typeof bookHotelInputSchema>;
 function getModel(store: StoreApi<AiSliceState>): LanguageModel {
   const state = store.getState();
   const currentSession = state.ai.getCurrentSession();
-  const provider = currentSession?.modelProvider || 'openai';
-  const modelId = currentSession?.model || DEFAULT_OPENAI_MODEL;
+  const selected = state.ai.getSelectedModel();
+  const provider = currentSession?.modelProvider || selected.modelProvider;
+  const modelId = currentSession?.model || selected.model;
 
   return createOpenAiCompatibleChatModel({
     provider,
     modelId,
-    apiKey: state.ai.getApiKeyFromSettings(),
-    baseUrl: state.ai.getBaseUrlFromSettings() || undefined,
+    apiKey: state.ai.getApiKeyFromSettings(provider, modelId),
+    baseUrl: state.ai.getBaseUrlFromSettings(provider, modelId) || undefined,
   });
 }
 

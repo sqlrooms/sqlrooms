@@ -141,12 +141,15 @@ describe('createOpenAiCompatibleChatModel', () => {
     'required' as const,
     {type: 'tool' as const, toolName: 'echo' as const},
   ])(
-    'replaces forced tool choice %j for Anthropic only',
+    'replaces forced tool choice %j only for models that reject it',
     async (toolChoice) => {
       const baseUrl = 'https://api.anthropic.com/v1';
       expect(
         (await send('claude-sonnet-5-6', {baseUrl, toolChoice})).tool_choice,
       ).toBe('auto');
+      expect(
+        (await send('claude-haiku-5-5', {baseUrl, toolChoice})).tool_choice,
+      ).not.toBe('auto');
       expect(
         (await send(DEFAULT_OPENAI_MODEL, {toolChoice})).tool_choice,
       ).not.toBe('auto');

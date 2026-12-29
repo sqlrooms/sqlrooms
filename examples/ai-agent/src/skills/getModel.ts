@@ -1,6 +1,5 @@
 import {
   createOpenAiCompatibleChatModel,
-  DEFAULT_OPENAI_MODEL,
   type AiSliceState,
 } from '@sqlrooms/ai-core';
 import type {StoreApi} from '@sqlrooms/room-store';
@@ -13,13 +12,14 @@ import type {LanguageModel} from 'ai';
 export function getModel(store: StoreApi<AiSliceState>): LanguageModel {
   const state = store.getState();
   const currentSession = state.ai.getCurrentSession();
-  const provider = currentSession?.modelProvider || 'openai';
-  const modelId = currentSession?.model || DEFAULT_OPENAI_MODEL;
+  const selected = state.ai.getSelectedModel();
+  const provider = currentSession?.modelProvider || selected.modelProvider;
+  const modelId = currentSession?.model || selected.model;
 
   return createOpenAiCompatibleChatModel({
     provider,
     modelId,
-    apiKey: state.ai.getApiKeyFromSettings(),
-    baseUrl: state.ai.getBaseUrlFromSettings() || undefined,
+    apiKey: state.ai.getApiKeyFromSettings(provider, modelId),
+    baseUrl: state.ai.getBaseUrlFromSettings(provider, modelId) || undefined,
   });
 }

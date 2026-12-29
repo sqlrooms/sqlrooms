@@ -1,16 +1,16 @@
-import {
-  createOpenAiCompatibleChatModel,
-  DEFAULT_OPENAI_MODEL,
-} from '@sqlrooms/ai';
+import {createOpenAiCompatibleChatModel} from '@sqlrooms/ai';
 import type {RoomState} from './store-types';
 
 /** Create the model a nested agent uses, matching the current chat session. */
 export function createSessionChatModel(state: RoomState) {
   const session = state.ai.getCurrentSession();
+  const selected = state.ai.getSelectedModel();
+  const provider = session?.modelProvider || selected.modelProvider;
+  const modelId = session?.model || selected.model;
   return createOpenAiCompatibleChatModel({
-    provider: session?.modelProvider || 'openai',
-    modelId: session?.model || DEFAULT_OPENAI_MODEL,
-    apiKey: state.ai.getApiKeyFromSettings(),
-    baseUrl: state.ai.getBaseUrlFromSettings() || undefined,
+    provider,
+    modelId,
+    apiKey: state.ai.getApiKeyFromSettings(provider, modelId),
+    baseUrl: state.ai.getBaseUrlFromSettings(provider, modelId) || undefined,
   });
 }

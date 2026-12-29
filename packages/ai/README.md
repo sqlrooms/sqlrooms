@@ -493,17 +493,23 @@ model, use `createOpenAiCompatibleChatModel`, which handles the differences
 between the OpenAI and Anthropic APIs the same way the main chat does:
 
 ```ts
-import {
-  createOpenAiCompatibleChatModel,
-  DEFAULT_OPENAI_MODEL,
-} from '@sqlrooms/ai';
+import {createOpenAiCompatibleChatModel} from '@sqlrooms/ai';
 
-const session = state.ai.getCurrentSession();
+// Inside the tool's `execute: async (input, options) => {...}`.
+// `options.sessionId` is the chat that called the tool. The user may have
+// switched to another chat since, so don't use `getCurrentSession()`.
+const {ai} = store.getState();
+const session = ai.config.sessions.find(({id}) => id === options.sessionId);
+const selected = ai.getSelectedModel();
+const provider = session?.modelProvider || selected.modelProvider;
+const modelId = session?.model || selected.model;
+
 const model = createOpenAiCompatibleChatModel({
-  provider: session?.modelProvider || 'openai',
-  modelId: session?.model || DEFAULT_OPENAI_MODEL,
-  apiKey: state.ai.getApiKeyFromSettings(),
-  baseUrl: state.ai.getBaseUrlFromSettings(),
+  provider,
+  modelId,
+  // Pass the same pair, so the key and URL match the model.
+  apiKey: ai.getApiKeyFromSettings(provider, modelId),
+  baseUrl: ai.getBaseUrlFromSettings(provider, modelId),
 });
 ```
 
