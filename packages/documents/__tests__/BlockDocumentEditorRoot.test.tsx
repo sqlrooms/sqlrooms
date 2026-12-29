@@ -149,6 +149,24 @@ describe('BlockDocumentEditorRoot undo', () => {
     await view.unmount();
   });
 
+  it('collapses crossed selections while the editor is blurred', async () => {
+    const view = await renderEditor([p('a', 'AA'), p('b', 'BB'), p('c', 'CC')]);
+    await view.edit((editor) => {
+      editor.commands.setTextSelection({
+        from: view.endOf('a') - 1,
+        to: view.endOf('b') - 1,
+      });
+    });
+    await view.external([p('b', 'BB'), p('c', 'CC'), p('a', 'AA')]);
+    await view.edit((editor) => {
+      expect(editor.isFocused).toBe(false);
+      expect(editor.state.selection.empty).toBe(true);
+      editor.commands.insertContent('!');
+    });
+    expect(view.texts()).toEqual(['B!B', 'CC', 'AA']);
+    await view.unmount();
+  });
+
   it('undoes a paragraph split that was given a new block ID', async () => {
     const view = await renderEditor([p('a', 'AB'), p('c', 'C')]);
     await view.edit((editor) => {

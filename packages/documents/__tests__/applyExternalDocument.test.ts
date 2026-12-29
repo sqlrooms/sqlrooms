@@ -1,12 +1,17 @@
+import {jest} from '@jest/globals';
 import {closeHistory, redo, undo} from '@tiptap/pm/history';
 import {Fragment, type Node, Schema, Slice} from '@tiptap/pm/model';
 import {EditorState, type Transaction} from '@tiptap/pm/state';
 import {setBlockAttributes} from '../src/BlockDocumentEditor/updateBlockAttributes';
 import {blockDocumentHistory} from '../src/BlockDocumentEditor/blockDocumentHistory';
-import {applyExternalDocument} from '../src/BlockDocumentEditor/applyExternalDocument';
+import {
+  applyExternalDocument,
+  BlockMap,
+} from '../src/BlockDocumentEditor/applyExternalDocument';
 
 const id = {default: null};
 const schema = new Schema({
+  marks: {bold: {}},
   nodes: {
     doc: {content: 'block+'},
     blockDocumentTitle: {group: 'block', content: 'text*'},
@@ -319,6 +324,70 @@ describe('applyExternalDocument', () => {
     expect(editor.blocks()).toEqual(['agent A', 'B', 'agent C']);
     editor.redo();
     expect(editor.doc().eq(rewritten)).toBe(true);
+  });
+
+  it('maps each external update a bounded number of times during undo', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B')));
+    editor.type('a', 'human ');
+    const updates = 100;
+    for (let i = 0; i < updates; i++) {
+      editor.external(doc(p('a', 'human A'), p('b', String(i))));
+    }
+    // Count lookups instead of timing the test on different CI machines.
+    const lookup = jest.spyOn(BlockMap.prototype, 'mapResult');
+    try {
+      editor.undo();
+      expect(editor.blocks()).toEqual(['A', '99']);
+      expect(lookup.mock.calls.length).toBeLessThan(updates * 20);
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
+  it('restores a deletion between two rewritten neighbors', () => {
+    const editor = createEditor(
+      doc(p('a', 'A'), p('b', 'B'), p('c', 'C'), p('d', 'D')),
+    );
+    editor.edit((tr) => tr.delete(3, 6));
+    const rewritten = doc(p('a', 'agent A'), p('c', 'agent C'), p('d', 'D'));
+    editor.external(rewritten);
+    editor.undo();
+    expect(editor.blocks()).toEqual(['agent A', 'B', 'agent C', 'D']);
+    editor.redo();
+    expect(editor.doc().eq(rewritten)).toBe(true);
+  });
+
+  it('recovers typing in a deleted block after undo restores it across a reorder', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.type('b', 'human ');
+    editor.edit(closeHistory);
+    editor.edit((tr) => tr.delete(3, editor.positionOf('c')));
+    const reordered = doc(p('c', 'C'), p('x', 'X'), p('a', 'A'));
+    editor.external(reordered);
+    editor.undo();
+    expect(editor.blocks()).toEqual(['human B', 'C', 'X', 'A']);
+    editor.undo();
+    expect(editor.blocks()).toEqual(['B', 'C', 'X', 'A']);
+    editor.redo();
+    editor.redo();
+    expect(editor.doc().eq(reordered)).toBe(true);
+  });
+
+  it('does not restore bold on a paragraph inserted between formatted blocks', () => {
+    const bold = schema.mark('bold');
+    const strong = (id: string, text: string) =>
+      schema.node('paragraph', {id}, schema.text(text, [bold]));
+    const a = strong('a', 'A'),
+      b = strong('b', 'B');
+    const editor = createEditor(doc(a, b));
+    editor.edit((tr) => tr.removeMark(1, 5, bold));
+    const x = p('x', 'X');
+    const inserted = doc(p('a', 'A'), x, p('b', 'B'));
+    editor.external(inserted);
+    editor.undo();
+    expect(editor.doc().eq(doc(a, x, b))).toBe(true);
+    editor.redo();
+    expect(editor.doc().eq(inserted)).toBe(true);
   });
 
   it('keeps typing undoable when a missing ID is assigned', () => {

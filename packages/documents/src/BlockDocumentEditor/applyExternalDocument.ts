@@ -31,7 +31,13 @@ function blockKey(node: ProseMirrorNode): string | undefined {
 }
 
 // Only retain offsets in history. Keeping nodes here would pin old documents.
-type Span = {from: number; to: number; size: number};
+type Span = {
+  from: number;
+  to: number;
+  size: number;
+  // Rewritten blocks retain their boundaries but lose all interior positions.
+  rewrittenSize?: number;
+};
 
 /**
  * A normal replacement map drops positions inside the replaced range. Keep
@@ -59,7 +65,12 @@ export class BlockMap extends StepMap {
     let cursor = Math.max(from, this.start);
     for (const span of this.spans) {
       if (span.from + span.size <= cursor) continue;
-      if (span.from > cursor || span.to - span.from !== offset) return false;
+      if (
+        span.rewrittenSize !== undefined ||
+        span.from > cursor ||
+        span.to - span.from !== offset
+      )
+        return false;
       cursor = span.from + span.size;
       if (cursor >= Math.min(to, end)) return true;
     }
@@ -73,6 +84,12 @@ export class BlockMap extends StepMap {
     );
     if (!span) return super.mapResult(pos, assoc);
 
+    if (span.rewrittenSize !== undefined) {
+      if (pos === span.from) return StepMap.empty.mapResult(span.to);
+      if (pos === span.from + span.size)
+        return StepMap.empty.mapResult(span.to + span.rewrittenSize);
+      return super.mapResult(pos, assoc);
+    }
     const mapped = span.to + (pos - span.from);
     return StepMap.empty.mapResult(mapped);
   }
@@ -82,10 +99,11 @@ export class BlockMap extends StepMap {
   }
 
   override invert(): StepMap {
-    const reversed = this.spans.map(({from, to, size}) => ({
+    const reversed = this.spans.map(({from, to, size, rewrittenSize}) => ({
       from: to,
       to: from,
-      size,
+      size: rewrittenSize ?? size,
+      rewrittenSize: rewrittenSize === undefined ? undefined : size,
     }));
     return new BlockMap(
       this.start,
@@ -150,7 +168,17 @@ export function applyExternalDocument(
   current.forEach(({node, pos, key}, i) => {
     const target = key ? byKey.get(key) : next[i];
     if (!key && target?.key && existingKeys.has(target.key)) return;
-    if (!target || !sameContent(node, target.node)) return;
+    if (!target) return;
+    if (!sameContent(node, target.node)) {
+      if (key)
+        spans.push({
+          from: pos,
+          to: target.pos,
+          size: node.nodeSize,
+          rewrittenSize: target.node.nodeSize,
+        });
+      return;
+    }
     if (!node.eq(target.node)) setBlockAttributes(tr, pos, target.node.attrs);
     spans.push({from: pos, to: target.pos, size: node.nodeSize});
   });

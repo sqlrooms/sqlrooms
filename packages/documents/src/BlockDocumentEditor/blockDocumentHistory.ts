@@ -10,6 +10,34 @@ import {
 } from '@tiptap/pm/transform';
 import {BlockMap} from './applyExternalDocument';
 
+// Carry the endpoints forward once. While a later local edit has removed
+// the entire range, the gap has no content to validate. Let ProseMirror
+// recover the original offsets through the matching undo in one operation.
+function preservesRange(mapping: Mapping, from: number, to: number) {
+  for (let i = mapping.from; i < mapping.to; i++) {
+    const map = mapping.maps[i]!;
+    if (map instanceof BlockMap && !map.preservesRange(from, to)) return false;
+
+    const mirror = mapping.getMirror(i);
+    if (
+      mirror !== undefined &&
+      mirror > i &&
+      mirror < mapping.to &&
+      map.mapResult(from, 1).deleted &&
+      map.mapResult(to, -1).deleted
+    ) {
+      const pair = mapping.slice(i, mirror + 1);
+      from = pair.map(from, 1);
+      to = pair.map(to, -1);
+      i = mirror;
+    } else {
+      from = map.map(from, 1);
+      to = map.map(to, -1);
+    }
+  }
+  return true;
+}
+
 /**
  * Only the step knows whether its endpoints describe an insertion or a
  * range. Keep this distinction through inversion, typing merges and redo.
@@ -37,20 +65,11 @@ class HistoryReplaceStep extends ReplaceStep {
         : new HistoryReplaceStep(anchor.pos, anchor.pos, this.slice);
     }
 
-    if (mapping instanceof Mapping) {
-      for (let i = mapping.from; i < mapping.to; i++) {
-        const map = mapping.maps[i];
-        if (!(map instanceof BlockMap)) continue;
-        // Ask each external update about the range in its own coordinates.
-        // Use Mapping.slice so mirrored steps from earlier undos still cancel.
-        const before = mapping.slice(mapping.from, i);
-        if (
-          !map.preservesRange(before.map(this.from, 1), before.map(this.to, -1))
-        ) {
-          return null;
-        }
-      }
-    }
+    if (
+      mapping instanceof Mapping &&
+      !preservesRange(mapping, this.from, this.to)
+    )
+      return null;
     const mapped = super.map(mapping);
     return mapped && HistoryReplaceStep.from(mapped);
   }
