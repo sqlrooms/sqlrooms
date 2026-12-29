@@ -103,9 +103,19 @@ unchanged.
 | The `sync` and `canvas-sync` examples                                 | See `canvas` and `query-websocket`                    |
 
 If a CRDT mirror was your app's only storage, edits are lost on reload once you
-remove it. Add each slice it covered to `sliceConfigSchemas` in
-`persistSliceConfigs()`, for example `canvas: CanvasSliceConfig` or
-`markdownDocuments: MarkdownDocumentsSliceConfig`.
+remove it. Add the slices your app needs to `sliceConfigSchemas` in
+`persistSliceConfigs()`:
+
+- **Canvas:** `canvas: CanvasSliceConfig` and `cells: CellsSliceConfig`. Cell
+  content lives in the `cells` slice, and the canvas skips nodes whose cell is
+  missing.
+- **Documents:** `markdownDocuments: MarkdownDocumentsSliceConfig`,
+  `blockDocuments: BlockDocumentsSliceConfig` and
+  `artifacts: ArtifactsSliceConfig`, for the ones you use.
+
+If you pass your own `partialize` or `merge`, update those callbacks to save and
+restore the added slices too. They replace the generated ones, so adding a schema
+alone has no effect.
 
 `@sqlrooms/crdt` also turned off Immer's auto-freeze for the whole page. Without
 it, state produced by Immer is frozen again, so code that mutates store state
