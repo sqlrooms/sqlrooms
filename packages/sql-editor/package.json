@@ -25,6 +25,7 @@
     "./package.json": "./package.json",
     "./tailwind.css": "./tailwind.css",
     "./dist": "./dist/index.js",
+    "./dist/codemirror/extensions/duck-db": "./dist/codemirror/extensions/duck-db/index.js",
     "./dist/*.js": "./dist/*.js",
     "./dist/*.d.ts": "./dist/*.d.ts",
     "./dist/*.map": "./dist/*.map",
