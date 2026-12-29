@@ -1,6 +1,7 @@
-import {history, undo} from '@tiptap/pm/history';
+import {history, redo, undo} from '@tiptap/pm/history';
 import {type Node, Schema} from '@tiptap/pm/model';
 import {EditorState, type Transaction} from '@tiptap/pm/state';
+import {setBlockAttributes} from '../src/BlockDocumentEditor/updateBlockAttributes';
 import {applyExternalDocument} from '../src/BlockDocumentEditor/applyExternalDocument';
 
 const id = {default: null};
@@ -43,12 +44,13 @@ function createEditor(initial: Node) {
       dispatch(state.tr.insertText(text, positionOf(blockId) + 1)),
     positionOf,
     external(next: Node) {
-      const tr = applyExternalDocument(state.tr, next);
+      const tr = applyExternalDocument(state, next);
       expect(tr.doc.eq(next)).toBe(true);
       dispatch(tr);
       return tr;
     },
     undo: () => undo(state, dispatch),
+    redo: () => redo(state, dispatch),
   };
 }
 
@@ -119,6 +121,50 @@ describe('applyExternalDocument', () => {
     editor.external(doc(chart('a', 'agent'), p('b', 'B')));
     editor.undo();
     expect(editor.blocks()).toEqual([{id: 'a', config: '1'}, 'B']);
+  });
+
+  it('does not undo typing in a replacement with identical text', () => {
+    const editor = createEditor(doc(p('a', 'A')));
+    editor.type('a', 'human ');
+    const replacement = doc(p('b', 'human A'));
+    editor.external(replacement);
+    editor.undo();
+    expect(editor.doc().eq(replacement)).toBe(true);
+  });
+
+  it('does not undo chart settings on a replacement chart', () => {
+    const editor = createEditor(doc(chart('a', '1'), p('c', 'C')));
+    editor.edit((tr) => setBlockAttributes(tr, 0, {config: 'human'}));
+    const replacement = doc(chart('b', 'agent'), p('c', 'C'));
+    editor.external(replacement);
+    editor.undo();
+    expect(editor.doc().toJSON()).toEqual(replacement.toJSON());
+  });
+
+  it.each(['a', 'b'])(
+    'keeps typing in %s undoable across an adjacent swap',
+    (id) => {
+      const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+      editor.type(id, 'human ');
+      const swapped = doc(
+        p('b', id === 'b' ? 'human B' : 'B'),
+        p('a', id === 'a' ? 'human A' : 'A'),
+        p('c', 'C'),
+      );
+      editor.external(swapped);
+      editor.undo();
+      expect(editor.blocks()).toEqual(['B', 'A', 'C']);
+      editor.redo();
+      expect(editor.doc().eq(swapped)).toBe(true);
+    },
+  );
+
+  it('keeps typing undoable when a missing ID is assigned', () => {
+    const editor = createEditor(doc(p(null, 'A')));
+    editor.edit((tr) => tr.insertText('human ', 1));
+    editor.external(doc(p('a', 'human A')));
+    editor.undo();
+    expect(editor.doc().eq(doc(p('a', 'A')))).toBe(true);
   });
 
   it('keeps a split undoable after normalization assigns the new ID', () => {

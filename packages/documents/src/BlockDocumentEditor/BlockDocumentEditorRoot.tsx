@@ -315,7 +315,7 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
 
     // Update the changed blocks and restore the selection in one transaction
     const tr = applyExternalDocument(
-      state.tr,
+      state,
       editor.schema.nodeFromJSON(editorValue),
     );
 

@@ -1,5 +1,6 @@
 import {mergeAttributes, Node} from '@tiptap/core';
 import {ReactNodeViewRenderer} from '@tiptap/react';
+import {blockAttributeUpdater} from '../updateBlockAttributes';
 import {BlockDocumentStatefulBlockNodeView} from '../node-views/BlockDocumentStatefulBlockNodeView';
 import {stopWidgetNodeViewEvent} from './nodeViewEvents';
 
@@ -37,8 +38,16 @@ export const BlockDocumentStatefulBlockNode = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(BlockDocumentStatefulBlockNodeView, {
-      stopEvent: stopWidgetNodeViewEvent,
-    });
+    return ReactNodeViewRenderer(
+      (props) => (
+        <BlockDocumentStatefulBlockNodeView
+          {...props}
+          updateAttributes={blockAttributeUpdater(props)}
+        />
+      ),
+      {
+        stopEvent: stopWidgetNodeViewEvent,
+      },
+    );
   },
 });

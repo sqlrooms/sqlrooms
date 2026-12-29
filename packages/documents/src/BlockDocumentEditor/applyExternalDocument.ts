@@ -1,19 +1,33 @@
+import {redo, undo} from '@tiptap/pm/history';
 import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
-import type {Transaction} from '@tiptap/pm/state';
+import type {EditorState, Transaction} from '@tiptap/pm/state';
 import {BLOCK_DOCUMENT_TITLE_NODE_NAME} from './extensions/BlockDocumentTitleNode';
+import {setBlockAttributes} from './updateBlockAttributes';
 
-type Block = {node: ProseMirrorNode; pos: number};
+type Block = {node: ProseMirrorNode; pos: number; key?: string};
 
 function topLevelBlocks(doc: ProseMirrorNode): Block[] {
   const blocks: Block[] = [];
-  doc.forEach((node, pos) => blocks.push({node, pos}));
+  const seen = new Set<string>();
+  doc.forEach((node, pos) => {
+    // Splitting a block copies its ID. Only the first occurrence keeps it.
+    const key = blockKey(node);
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      blocks.push({node, pos, key});
+    } else {
+      blocks.push({node, pos});
+    }
+  });
   return blocks;
 }
 
 function blockKey(node: ProseMirrorNode): string | undefined {
   // The title has no ID, but there is only ever one.
   if (node.type.name === BLOCK_DOCUMENT_TITLE_NODE_NAME) return node.type.name;
-  return typeof node.attrs.id === 'string' ? node.attrs.id : undefined;
+  return typeof node.attrs.id === 'string' && node.attrs.id
+    ? `id:${node.attrs.id}`
+    : undefined;
 }
 
 /**
@@ -21,35 +35,50 @@ function blockKey(node: ProseMirrorNode): string | undefined {
  * largest set that keeps its order. A moved block is left out, so moving one
  * block does not count as replacing all the blocks it moved past.
  */
-function matchBlocks(current: Block[], next: Block[]): [number, number][] {
+function matchBlocks(
+  state: EditorState,
+  current: Block[],
+  next: Block[],
+): [number, number][] {
   const currentIndexes = new Map<string, number>();
-  current.forEach(({node}, index) => {
-    const key = blockKey(node);
-    // Splitting a block copies its ID; the first occurrence keeps it.
-    if (key !== undefined && !currentIndexes.has(key)) {
-      currentIndexes.set(key, index);
-    }
+  current.forEach(({key}, index) => {
+    if (key !== undefined) currentIndexes.set(key, index);
   });
-  const pairs = next.flatMap(({node}, nextIndex): [number, number][] => {
-    const key = blockKey(node);
+  const pairs = next.flatMap(({key}, nextIndex): [number, number][] => {
     const index = key === undefined ? undefined : currentIndexes.get(key);
     return index === undefined ? [] : [[index, nextIndex]];
   });
 
-  // Longest increasing subsequence of the current indexes.
-  const lengths: number[] = [];
+  if (pairs.every(([index], i) => !i || pairs[i - 1]![0] < index)) return pairs;
+
+  // A swap alone cannot tell us which block moved. Preview the pending
+  // history events without dispatching them. Unchanged nodes retain identity.
+  const edited = new Set<ProseMirrorNode>();
+  const preview = (tr: Transaction) => {
+    const unchanged = new Set(tr.doc.children);
+    for (const {node} of current) {
+      if (!unchanged.has(node)) edited.add(node);
+    }
+  };
+  undo(state, preview);
+  redo(state, preview);
+
+  // Longest increasing subsequence, breaking ties by the number of edited
+  // blocks retained. The bonus for all edits together is less than one match.
+  const scores: number[] = [];
   const previous: number[] = [];
   let last = -1;
   pairs.forEach(([index], i) => {
-    lengths[i] = 1;
+    const weight = pairs.length + 1 + Number(edited.has(current[index]!.node));
+    scores[i] = weight;
     previous[i] = -1;
     for (let j = 0; j < i; j++) {
-      if (pairs[j]![0] < index && lengths[j]! + 1 > lengths[i]!) {
-        lengths[i] = lengths[j]! + 1;
+      if (pairs[j]![0] < index && scores[j]! + weight > scores[i]!) {
+        scores[i] = scores[j]! + weight;
         previous[i] = j;
       }
     }
-    if (last < 0 || lengths[i]! > lengths[last]!) last = i;
+    if (last < 0 || scores[i]! > scores[last]!) last = i;
   });
   const matches: [number, number][] = [];
   for (let i = last; i >= 0; i = previous[i]!) matches.unshift(pairs[i]!);
@@ -62,21 +91,7 @@ function sameContent(a: ProseMirrorNode, b: ProseMirrorNode): boolean {
 }
 
 /**
- * Attribute steps do not move or delete positions, so undo steps recorded for
- * the block stay valid.
- */
-function setBlockAttributes(
-  tr: Transaction,
-  {node, pos}: Block,
-  next: ProseMirrorNode,
-) {
-  for (const [name, value] of Object.entries(next.attrs)) {
-    if (node.attrs[name] !== value) tr.setNodeAttribute(pos, name, value);
-  }
-}
-
-/**
- * Turns the transaction's document into `nextDoc`, a version that came from
+ * Turns the editor's document into `nextDoc`, a version that came from
  * outside the editor, such as an agent's command.
  *
  * Only blocks that differ are touched, and the transaction is kept out of the
@@ -89,12 +104,13 @@ function setBlockAttributes(
  * attributes.
  */
 export function applyExternalDocument(
-  tr: Transaction,
+  state: EditorState,
   nextDoc: ProseMirrorNode,
 ): Transaction {
+  const tr = state.tr;
   const current = topLevelBlocks(tr.doc);
   const next = topLevelBlocks(nextDoc);
-  const matches = matchBlocks(current, next);
+  const matches = matchBlocks(state, current, next);
 
   // Work backwards so that earlier positions stay valid.
   let currentEnd = current.length;
@@ -108,10 +124,13 @@ export function applyExternalDocument(
     const added = next.slice(nextIndex + 1, nextEnd);
     const onlyAttributesChanged =
       removed.length === added.length &&
-      removed.every(({node}, j) => sameContent(node, added[j]!.node));
+      removed.every(
+        ({node, key}, j) =>
+          key === undefined && sameContent(node, added[j]!.node),
+      );
     if (onlyAttributesChanged) {
       removed.forEach((block, j) =>
-        setBlockAttributes(tr, block, added[j]!.node),
+        setBlockAttributes(tr, block.pos, added[j]!.node.attrs),
       );
     } else {
       const from = current[currentIndex + 1]?.pos ?? tr.doc.content.size;
@@ -134,7 +153,9 @@ export function applyExternalDocument(
     const block = current[currentIndex]!;
     const nextNode = next[nextIndex]!.node;
     if (sameContent(block.node, nextNode)) {
-      if (!block.node.eq(nextNode)) setBlockAttributes(tr, block, nextNode);
+      if (!block.node.eq(nextNode)) {
+        setBlockAttributes(tr, block.pos, nextNode.attrs);
+      }
     } else {
       tr.replaceWith(block.pos, block.pos + block.node.nodeSize, nextNode);
     }

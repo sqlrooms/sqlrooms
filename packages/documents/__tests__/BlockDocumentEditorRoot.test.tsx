@@ -121,6 +121,19 @@ describe('BlockDocumentEditorRoot undo', () => {
     await view.unmount();
   });
 
+  it('keeps pending redo when another block moves ahead of the edited block', async () => {
+    const view = await renderEditor([p('a', 'A'), p('b', 'B'), p('c', 'C')]);
+    await view.edit((editor) => {
+      editor.commands.insertContentAt(view.endOf('a'), ' human');
+    });
+    await view.edit((editor) => editor.commands.undo());
+    await view.external([p('b', 'B'), p('a', 'A'), p('c', 'C')]);
+    await view.edit((editor) => editor.commands.redo());
+    expect(view.texts()).toEqual(['B', 'A human', 'C']);
+    expect(view.ids()).toEqual(['b', 'a', 'c']);
+    await view.unmount();
+  });
+
   it('undoes a paragraph split that was given a new block ID', async () => {
     const view = await renderEditor([p('a', 'AB'), p('c', 'C')]);
     await view.edit((editor) => {

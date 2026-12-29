@@ -1,4 +1,5 @@
 import {mergeAttributes, Node, ReactNodeViewRenderer} from '@tiptap/react';
+import {blockAttributeUpdater} from '../updateBlockAttributes';
 import {BlockDocumentChartNodeView} from '../node-views/BlockDocumentChartNodeView';
 import {stopWidgetNodeViewEvent} from './nodeViewEvents';
 
@@ -60,8 +61,16 @@ export const BlockDocumentChartNode = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(BlockDocumentChartNodeView, {
-      stopEvent: stopWidgetNodeViewEvent,
-    });
+    return ReactNodeViewRenderer(
+      (props) => (
+        <BlockDocumentChartNodeView
+          {...props}
+          updateAttributes={blockAttributeUpdater(props)}
+        />
+      ),
+      {
+        stopEvent: stopWidgetNodeViewEvent,
+      },
+    );
   },
 });
