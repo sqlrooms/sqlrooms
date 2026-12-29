@@ -54,6 +54,18 @@ DEFAULT_CAPABILITY_PROFILE = "default"
 EXPERIMENTAL_CAPABILITY_PROFILE = "experimental"
 
 
+def _reject_removed_sync(value: bool) -> None:
+    """Fail while parsing, so the flag is rejected before any subcommand runs."""
+    if value:
+        typer.echo(
+            "--experimental-sync and --sync were removed; shared editing is not available. "
+            "Existing sync snapshots are left untouched. Recovery steps: "
+            "https://sqlrooms.org/upgrade-guide#experimental-loro-sync-removed-breaking",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+
 def _get_cli_version() -> str:
     package_json = Path(__file__).resolve().parents[1] / "package.json"
     try:
@@ -549,15 +561,13 @@ def main(
         "--profile",
         help="Named capability profile: default, experimental, or document-charts-maps. Overrides [app].profile from the config file.",
     ),
-    experimental_sync: bool = typer.Option(
+    _removed_sync: bool = typer.Option(
         False,
         "--experimental-sync",
-        hidden=True,
-    ),
-    legacy_sync: bool = typer.Option(
-        False,
         "--sync",
         hidden=True,
+        is_eager=True,
+        callback=_reject_removed_sync,
     ),
     ai_devtools: bool = typer.Option(
         False,
@@ -633,14 +643,6 @@ def main(
         )
         logging.getLogger().handlers = [handler]
 
-    if experimental_sync or legacy_sync:
-        typer.echo(
-            "--experimental-sync and --sync were removed; shared editing is not available. "
-            "Existing sync snapshots are left untouched. Recovery steps: "
-            "https://sqlrooms.org/upgrade-guide#experimental-loro-sync-removed-breaking",
-            err=True,
-        )
-        raise typer.Exit(code=1)
     if execution_mode not in {"embedded", "external"}:
         raise typer.BadParameter(
             "Expected embedded or external", param_hint="--execution-mode"

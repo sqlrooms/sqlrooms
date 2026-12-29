@@ -70,13 +70,19 @@ def test_cli_rejects_blank_database_path():
     ],
 )
 def test_removed_sync_flags_fail_without_touching_the_database(tmp_path, args):
-    path = tmp_path / "workspace.duckdb"
-    result = runner.invoke(app, [*args, "--no-open-browser", str(path)])
-
-    assert result.exit_code == 1
-    assert "were removed; shared editing is not available" in result.stderr
-    assert "sync snapshots are left untouched" in result.stderr
-    assert not path.exists()
+    path = str(tmp_path / "workspace.duckdb")
+    server = ["server", "--db-path", path]
+    for command in (
+        [*args, "--no-open-browser", path],
+        [*args, *server],
+        [*args, path, *server],
+        [*server, *args],
+    ):
+        result = runner.invoke(app, command)
+        assert result.exit_code == 1, command
+        assert "were removed; shared editing is not available" in result.stderr
+        assert "sync snapshots are left untouched" in result.stderr
+        assert not (tmp_path / "workspace.duckdb").exists()
 
 
 def test_load_capability_profile_from_config(tmp_path):

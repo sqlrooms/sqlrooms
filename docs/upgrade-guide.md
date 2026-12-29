@@ -141,9 +141,10 @@ Stop SQLRooms, back up your files, and export the snapshots at any time:
    for index, (room, data) in enumerate(snapshots):
        doc = LoroDoc()
        doc.import_(data)
-       target = output / f"snapshot-{index}.json"
+       target = output / f"{source.stem}-{index}.json"
        content = {"room": room, "state": doc.get_deep_value()}
-       target.write_text(json.dumps(content, indent=2, ensure_ascii=False), "utf-8")
+       with target.open("x", encoding="utf-8") as file:  # Never overwrite an export
+           json.dump(content, file, indent=2, ensure_ascii=False)
        print(f"{room} -> {target}")
    if not snapshots:
        print("No sync snapshots found")
@@ -182,14 +183,20 @@ const [keys, values] = await Promise.all([
 ]);
 db.close();
 keys.forEach((key, index) => {
+  // Some older snapshots were stored as base64 text.
+  const value = values[index];
+  const bytes =
+    typeof value === 'string'
+      ? Uint8Array.from(atob(value), (char) => char.charCodeAt(0))
+      : value;
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([values[index]]));
+  link.href = URL.createObjectURL(new Blob([bytes]));
   link.download = `${String(key).replace(/[^\w.-]+/g, '_')}.loro`;
   link.click();
 });
 ```
 
-Run the script on each downloaded `.loro` file. If your app used
+Run the script on each downloaded `.loro` file; they can share one output folder. If your app used
 `createLocalStorageDocStorage()`, its snapshot is a base64 string under the key
 you chose; decode it to a `.loro` file first. Snapshots from in-memory servers
 are not recoverable from the server after it stops.
