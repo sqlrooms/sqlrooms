@@ -6,7 +6,7 @@ import TableRow from '@tiptap/extension-table-row';
 import TaskItem from '@tiptap/extension-task-item';
 import TaskList from '@tiptap/extension-task-list';
 import {Editor, useEditor} from '@tiptap/react';
-import {NodeSelection, TextSelection} from '@tiptap/pm/state';
+import {NodeSelection} from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import {
   type FC,
@@ -317,26 +317,19 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
 
     // Update the changed blocks and restore the selection in one transaction
     const tr = applyExternalDocument(
-      state,
+      state.tr,
       editor.schema.nodeFromJSON(editorValue),
     );
 
     // Restore selection in the same transaction to prevent intermediate selectionUpdate events
     // NodeSelection: always restore (block selections should persist even when editor loses focus)
-    // A reorder can flip a blurred range and select unrelated blocks on refocus.
+    // TextSelection: only restore if editor was focused (avoid unexpected cursor movement)
     if (wasNodeSelection && selectedNodeId) {
       const nodePos = findNodePositionById(tr.doc, selectedNodeId);
       if (nodePos !== null) {
         tr.setSelection(NodeSelection.create(tr.doc, nodePos));
       }
-    } else if (
-      editor.isFocused ||
-      (selection instanceof TextSelection &&
-        !selection.empty &&
-        !tr.selection.empty &&
-        selection.anchor < selection.head !==
-          tr.selection.anchor < tr.selection.head)
-    ) {
+    } else if (editor.isFocused) {
       tr.setSelection(restoreTextSelection(selection, tr.doc));
     }
 

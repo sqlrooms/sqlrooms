@@ -1,6 +1,5 @@
 import {mergeAttributes, Node} from '@tiptap/core';
 import {ReactNodeViewRenderer} from '@tiptap/react';
-import {blockAttributeUpdater} from '../updateBlockAttributes';
 import {BlockDocumentImageNodeView} from '../node-views/BlockDocumentImageNodeView';
 
 export function createBlockDocumentAssetFigureNode({
@@ -41,11 +40,7 @@ export function createBlockDocumentAssetFigureNode({
 
     addNodeView() {
       return ReactNodeViewRenderer((props) => (
-        <BlockDocumentImageNodeView
-          {...props}
-          updateAttributes={blockAttributeUpdater(props)}
-          label={label}
-        />
+        <BlockDocumentImageNodeView {...props} label={label} />
       ));
     },
   });

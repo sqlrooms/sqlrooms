@@ -1,184 +1,139 @@
 import {UndoRedo} from '@tiptap/extensions';
 import {history, isHistoryTransaction} from '@tiptap/pm/history';
-import type {Node} from '@tiptap/pm/model';
-import {Plugin, TextSelection, type Transaction} from '@tiptap/pm/state';
-import {
-  type Mappable,
-  Mapping,
-  ReplaceAroundStep,
-  ReplaceStep,
-  Step,
-  type StepMap,
-} from '@tiptap/pm/transform';
-import {BlockMap} from './applyExternalDocument';
+import {Fragment, type Node, Slice} from '@tiptap/pm/model';
+import {Plugin, type Transaction} from '@tiptap/pm/state';
+import {type Mappable, Step, StepResult} from '@tiptap/pm/transform';
 
-// A lift removes two wrapper tokens but preserves the gap between them.
-// Only a single deleted interval can hide the whole range until its mirror.
-function removesRange(map: StepMap, from: number, to: number) {
-  let removed = false;
-  map.forEach((start, end) => {
-    if (start <= from && to <= end && start < end) removed = true;
-  });
-  return removed;
+type Range = {from: number; to: number};
+
+/** The ranges a step replaces, reformats or changes attributes in. */
+function stepRanges(step: Step, doc: Node): Range[] {
+  const {from, to, pos, steps} = step as {
+    from?: number;
+    to?: number;
+    pos?: number;
+    steps?: Step[];
+  };
+  if (from !== undefined && to !== undefined) return [{from, to}];
+  if (pos !== undefined) {
+    return [{from: pos, to: pos + (doc.nodeAt(pos)?.nodeSize ?? 0)}];
+  }
+  // Undoing a formatting change across blocks combines a step per text node.
+  if (steps) return steps.flatMap((part) => stepRanges(part, doc));
+  // Rather skip an unknown step than let it change someone else's block.
+  return [{from: 0, to: doc.content.size}];
 }
 
-// Carry the endpoints forward once. While a later local edit has removed
-// the entire range, the gap has no content to validate. Let ProseMirror
-// recover the original offsets through the matching undo in one operation.
-function preservesRange(mapping: Mapping, from: number, to: number) {
-  for (let i = mapping.from; i < mapping.to; i++) {
-    const map = mapping.maps[i]!;
-    if (map instanceof BlockMap && !map.preservesRange(from, to)) return false;
-
-    const mirror = mapping.getMirror(i);
-    if (
-      mirror !== undefined &&
-      mirror > i &&
-      mirror < mapping.to &&
-      removesRange(map, from, to)
-    ) {
-      const pair = mapping.slice(i, mirror + 1);
-      from = pair.map(from, 1);
-      to = pair.map(to, -1);
-      i = mirror;
-    } else {
-      from = map.map(from, 1);
-      to = map.map(to, -1);
+// IDs are assigned to new blocks after the edit that created them, so a
+// changed ID does not mean that the content changed.
+function withoutBlockIds(fragment: Fragment): Fragment {
+  const nodes: Node[] = [];
+  fragment.forEach((node) => {
+    if (node.isText) {
+      nodes.push(node);
+      return;
     }
-  }
-  return true;
+    const attrs = 'id' in node.attrs ? {...node.attrs, id: null} : node.attrs;
+    const content = withoutBlockIds(node.content);
+    nodes.push(node.type.create(attrs, content, node.marks));
+  });
+  return Fragment.fromArray(nodes);
+}
+
+function contentIn(doc: Node, {from, to}: Range): Slice {
+  const {content, openStart, openEnd} = doc.slice(from, to);
+  return new Slice(withoutBlockIds(content), openStart, openEnd);
+}
+
+function isInTextBlock(doc: Node, {from, to}: Range): boolean {
+  if (to > doc.content.size) return false;
+  const $from = doc.resolve(from);
+  return $from.parent.isTextblock && $from.sameParent(doc.resolve(to));
 }
 
 /**
- * Only the step knows whether its endpoints describe an insertion or a
- * range. Keep this distinction through inversion, typing merges and redo.
+ * An undo or redo step that applies only while its ranges are still as the
+ * person left them. Otherwise ProseMirror skips the step, so undoing a paste
+ * cannot delete a chart that an agent inserted into the pasted blocks.
  */
-class HistoryReplaceStep extends ReplaceStep {
-  static from(step: ReplaceStep) {
-    return new HistoryReplaceStep(step.from, step.to, step.slice);
-  }
-
-  override invert(doc: Node) {
-    return HistoryReplaceStep.from(super.invert(doc));
-  }
-
-  override merge(other: Step): ReplaceStep | null {
-    const merged = super.merge(other);
-    return merged && HistoryReplaceStep.from(merged);
-  }
-
-  override map(mapping: Mappable): ReplaceStep | null {
-    if (this.from === this.to) {
-      // Follow the right neighbor even if the left neighbor moved past it.
-      const anchor = mapping.mapResult(this.from, 1);
-      return anchor.deletedAcross
-        ? null
-        : new HistoryReplaceStep(anchor.pos, anchor.pos, this.slice);
-    }
-
-    if (
-      mapping instanceof Mapping &&
-      !preservesRange(mapping, this.from, this.to)
-    ) {
-      return null;
-    }
-    const mapped = super.map(mapping);
-    return mapped && HistoryReplaceStep.from(mapped);
-  }
-}
-
-// Delegate to the original step to preserve its structural checks. A lift
-// or wrap must not capture external blocks in the gap it carries along.
-class HistoryAroundStep extends Step {
-  constructor(private readonly step: ReplaceAroundStep) {
+class GuardedStep extends Step {
+  private constructor(
+    private readonly step: Step,
+    /** The content to find, or `null` if each range is within a text block. */
+    private readonly expected: Slice[] | null,
+  ) {
     super();
   }
 
-  apply(doc: Node) {
-    return this.step.apply(doc);
+  /** Inverts a step that applies to `doc` and guards the result. */
+  static invertOf(step: Step, doc: Node): Step {
+    const inverted = step.invert(doc);
+    const after = step.apply(doc).doc;
+    if (!after) return inverted;
+    const ranges = stepRanges(inverted, after);
+    // External changes replace whole blocks, which already drops the steps
+    // inside them. These steps only have to stay within one block, in case it
+    // was split since. Not comparing content lets ProseMirror merge typing.
+    return new GuardedStep(
+      inverted,
+      ranges.every((range) => isInTextBlock(after, range))
+        ? null
+        : ranges.map((range) => contentIn(after, range)),
+    );
   }
+
+  private isUnchangedIn(doc: Node): boolean {
+    const {expected} = this;
+    const ranges = stepRanges(this.step, doc);
+    if (!expected) return ranges.every((range) => isInTextBlock(doc, range));
+    return (
+      ranges.length === expected.length &&
+      ranges.every(
+        (range, i) =>
+          range.to <= doc.content.size &&
+          contentIn(doc, range).eq(expected[i]!),
+      )
+    );
+  }
+
+  apply(doc: Node) {
+    return this.isUnchangedIn(doc)
+      ? this.step.apply(doc)
+      : StepResult.fail('The content changed since this edit');
+  }
+
+  merge(other: Step) {
+    if (!(other instanceof GuardedStep) || this.expected || other.expected) {
+      return null;
+    }
+    const merged = this.step.merge(other.step);
+    return merged && new GuardedStep(merged, null);
+  }
+
   getMap() {
     return this.step.getMap();
   }
+
   invert(doc: Node) {
-    return new HistoryAroundStep(this.step.invert(doc));
+    return GuardedStep.invertOf(this.step, doc);
   }
+
+  map(mapping: Mappable) {
+    const mapped = this.step.map(mapping);
+    return mapped && new GuardedStep(mapped, this.expected);
+  }
+
   toJSON() {
     return this.step.toJSON();
   }
-
-  map(mapping: Mappable): Step | null {
-    const {from, to, gapFrom, gapTo} = this.step;
-    if (
-      mapping instanceof Mapping &&
-      (!preservesRange(mapping, from, to) ||
-        !preservesRange(mapping, gapFrom, gapTo))
-    ) {
-      return null;
-    }
-    const mapped = this.step.map(mapping);
-    return mapped && new HistoryAroundStep(mapped);
-  }
 }
 
-function historyStep(step: Step) {
-  if (step instanceof ReplaceStep) return HistoryReplaceStep.from(step);
-  if (step instanceof ReplaceAroundStep) return new HistoryAroundStep(step);
-  return step;
-}
-
-// A saved selection is mapped independently of the editor's live selection.
-function textBookmark(
-  anchor: number,
-  head: number,
-): ReturnType<TextSelection['getBookmark']> {
-  return {
-    anchor,
-    head,
-    map(mapping) {
-      const a = mapping.map(anchor);
-      const h = mapping.map(head);
-      const crossed = anchor < head ? a > h : a < h;
-      const start = Math.min(a, h);
-      return crossed ? textBookmark(start, start) : textBookmark(a, h);
-    },
-    resolve(doc) {
-      return TextSelection.between(doc.resolve(anchor), doc.resolve(head));
-    },
-  };
-}
-
-// ProseMirror snapshots the live selection both when recording an edit and
-// when moving it to the opposite history branch. Protect both bookmarks.
-class BlockTextSelection extends TextSelection {
-  override getBookmark() {
-    return textBookmark(this.anchor, this.head);
-  }
-
-  override map(doc: Node, mapping: Mappable) {
-    return this.getBookmark().map(mapping).resolve(doc);
-  }
-}
-
-/** Keep ProseMirror's history grouping, selection bookmarks and native undo handlers. */
+/** ProseMirror's history, recording guarded steps. */
 export function blockDocumentHistory(options?: Parameters<typeof history>[0]) {
   const base = history(options);
   const field = base.spec.state!;
   return new Plugin({
     ...base.spec,
-    appendTransaction(_transactions, _old, state) {
-      const {selection} = state;
-      if (
-        !(selection instanceof TextSelection) ||
-        selection instanceof BlockTextSelection ||
-        selection.$anchor.index(0) === selection.$head.index(0)
-      ) {
-        return null;
-      }
-      return state.tr.setSelection(
-        new BlockTextSelection(selection.$anchor, selection.$head),
-      );
-    },
     state: {
       ...field,
       apply(tr, value, state, next) {
@@ -189,9 +144,11 @@ export function blockDocumentHistory(options?: Parameters<typeof history>[0]) {
         ) {
           return field.apply(tr, value, state, next);
         }
-        // Give only the history plugin a view with block-aware inverses.
-        // The original steps have already run and remain intact for other plugins.
-        const steps = tr.steps.map(historyStep);
+        // History stores the inverse of each step. Only the history plugin sees
+        // this view of the transaction; the original steps stay as they are.
+        const steps = tr.steps.map((step) => ({
+          invert: (doc: Node) => GuardedStep.invertOf(step, doc),
+        }));
         const recorded: Transaction = Object.create(tr, {
           steps: {value: steps},
         });
@@ -201,7 +158,7 @@ export function blockDocumentHistory(options?: Parameters<typeof history>[0]) {
   });
 }
 
-/** Use the same block-aware history for Tiptap commands and keyboard shortcuts. */
+/** Tiptap's undo and redo commands and shortcuts on top of the guarded history. */
 export const BlockDocumentUndoRedo = UndoRedo.extend({
   addProseMirrorPlugins() {
     return [blockDocumentHistory(this.options)];

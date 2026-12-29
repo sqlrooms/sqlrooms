@@ -121,16 +121,16 @@ describe('BlockDocumentEditorRoot undo', () => {
     await view.unmount();
   });
 
-  it('keeps pending redo when another block moves ahead of the edited block', async () => {
+  it('keeps pending redo when other blocks swap', async () => {
     const view = await renderEditor([p('a', 'A'), p('b', 'B'), p('c', 'C')]);
     await view.edit((editor) => {
       editor.commands.insertContentAt(view.endOf('a'), ' human');
     });
     await view.edit((editor) => editor.commands.undo());
-    await view.external([p('b', 'B'), p('a', 'A'), p('c', 'C')]);
+    await view.external([p('a', 'A'), p('c', 'C'), p('b', 'B')]);
     await view.edit((editor) => editor.commands.redo());
-    expect(view.texts()).toEqual(['B', 'A human', 'C']);
-    expect(view.ids()).toEqual(['b', 'a', 'c']);
+    expect(view.texts()).toEqual(['A human', 'C', 'B']);
+    expect(view.ids()).toEqual(['a', 'c', 'b']);
     await view.unmount();
   });
 

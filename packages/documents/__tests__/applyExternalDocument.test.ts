@@ -1,13 +1,8 @@
-import {jest} from '@jest/globals';
 import {closeHistory, redo, undo} from '@tiptap/pm/history';
 import {Fragment, type Node, Schema, Slice} from '@tiptap/pm/model';
 import {EditorState, TextSelection, type Transaction} from '@tiptap/pm/state';
-import {setBlockAttributes} from '../src/BlockDocumentEditor/updateBlockAttributes';
 import {blockDocumentHistory} from '../src/BlockDocumentEditor/blockDocumentHistory';
-import {
-  applyExternalDocument,
-  BlockMap,
-} from '../src/BlockDocumentEditor/applyExternalDocument';
+import {applyExternalDocument} from '../src/BlockDocumentEditor/applyExternalDocument';
 
 const id = {default: null};
 const schema = new Schema({
@@ -48,14 +43,13 @@ function createEditor(initial: Node) {
   return {
     blocks: () => state.doc.children.map((n) => n.textContent || n.attrs),
     doc: () => state.doc,
-    selection: () => state.selection,
     edit: (change: (tr: Transaction) => Transaction) =>
       dispatch(change(state.tr)),
     type: (blockId: string, text: string) =>
       dispatch(state.tr.insertText(text, positionOf(blockId) + 1)),
     positionOf,
     external(next: Node) {
-      const tr = applyExternalDocument(state, next);
+      const tr = applyExternalDocument(state.tr, next);
       expect(tr.doc.eq(next)).toBe(true);
       dispatch(tr);
       return tr;
@@ -124,14 +118,19 @@ describe('applyExternalDocument', () => {
     expect(editor.blocks()).toEqual(['agent', 'B']);
   });
 
-  it('keeps a chart in place when undoing a local change to it', () => {
+  it('undoes local chart settings only while they are unchanged', () => {
     const editor = createEditor(doc(chart('a', '1'), p('b', 'B')));
     editor.edit((tr) =>
       tr.setNodeMarkup(0, undefined, {id: 'a', config: 'human'}),
     );
-    editor.external(doc(chart('a', 'agent'), p('b', 'B')));
+    editor.external(doc(chart('a', 'human'), p('b', 'agent')));
     editor.undo();
-    expect(editor.blocks()).toEqual([{id: 'a', config: '1'}, 'B']);
+    expect(editor.blocks()).toEqual([{id: 'a', config: '1'}, 'agent']);
+    editor.redo();
+
+    editor.external(doc(chart('a', 'agent'), p('b', 'agent')));
+    editor.undo();
+    expect(editor.blocks()).toEqual([{id: 'a', config: 'agent'}, 'agent']);
   });
 
   it('does not undo typing in a replacement with identical text', () => {
@@ -145,81 +144,23 @@ describe('applyExternalDocument', () => {
 
   it('does not undo chart settings on a replacement chart', () => {
     const editor = createEditor(doc(chart('a', '1'), p('c', 'C')));
-    editor.edit((tr) => setBlockAttributes(tr, 0, {config: 'human'}));
+    editor.edit((tr) => tr.setNodeAttribute(0, 'config', 'human'));
     const replacement = doc(chart('b', 'agent'), p('c', 'C'));
     editor.external(replacement);
     editor.undo();
     expect(editor.doc().toJSON()).toEqual(replacement.toJSON());
   });
 
-  it.each(['a', 'b'])(
-    'keeps typing in %s undoable across an adjacent swap',
-    (id) => {
-      const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
-      editor.type(id, 'human ');
-      const swapped = doc(
-        p('b', id === 'b' ? 'human B' : 'B'),
-        p('a', id === 'a' ? 'human A' : 'A'),
-        p('c', 'C'),
-      );
-      editor.external(swapped);
-      editor.undo();
-      expect(editor.blocks()).toEqual(['B', 'A', 'C']);
-      editor.redo();
-      expect(editor.doc().eq(swapped)).toBe(true);
-    },
-  );
-
-  it('preserves an older undo event across an adjacent swap', () => {
+  it('drops undo for a moved block and keeps it for the others', () => {
     const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
-    editor.type('a', 'first ');
-    editor.edit(closeHistory);
-    editor.type('c', 'last ');
-    editor.external(doc(p('b', 'B'), p('a', 'first A'), p('c', 'last C')));
-
-    expect(editor.undo()).toBe(true);
-    expect(editor.blocks()).toEqual(['B', 'first A', 'C']);
-    expect(editor.undo()).toBe(true);
-    expect(editor.blocks()).toEqual(['B', 'A', 'C']);
-  });
-
-  it('preserves a later redo event across an adjacent swap', () => {
-    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
-    editor.type('c', 'first ');
+    editor.type('b', 'first ');
     editor.edit(closeHistory);
     editor.type('a', 'last ');
+    editor.external(doc(p('b', 'first B'), p('c', 'C'), p('a', 'last A')));
     editor.undo();
+    expect(editor.blocks()).toEqual(['first B', 'C', 'last A']);
     editor.undo();
-    editor.external(doc(p('b', 'B'), p('a', 'A'), p('c', 'C')));
-
-    expect(editor.redo()).toBe(true);
-    expect(editor.blocks()).toEqual(['B', 'A', 'first C']);
-    expect(editor.redo()).toBe(true);
-    expect(editor.blocks()).toEqual(['B', 'last A', 'first C']);
-  });
-
-  it('keeps both edits undoable when the edited blocks swap', () => {
-    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
-    editor.type('a', 'first ');
-    editor.edit(closeHistory);
-    editor.type('b', 'last ');
-    const swapped = doc(p('b', 'last B'), p('a', 'first A'), p('c', 'agent C'));
-    editor.external(swapped);
-    editor.undo();
-    expect(editor.blocks()).toEqual(['B', 'first A', 'agent C']);
-    editor.undo();
-    expect(editor.blocks()).toEqual(['B', 'A', 'agent C']);
-    editor.redo();
-    editor.redo();
-    expect(editor.doc().eq(swapped)).toBe(true);
-  });
-
-  it('keeps typing undoable after moving a block past two others', () => {
-    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
-    editor.type('a', 'first ');
-    editor.external(doc(p('b', 'B'), p('c', 'C'), p('a', 'first A')));
-    editor.undo();
-    expect(editor.blocks()).toEqual(['B', 'C', 'A']);
+    expect(editor.blocks()).toEqual(['B', 'C', 'last A']);
   });
 
   it('does not undo a split through a newly inserted chart', () => {
@@ -328,22 +269,49 @@ describe('applyExternalDocument', () => {
     expect(editor.doc().eq(rewritten)).toBe(true);
   });
 
-  it('maps each external update a bounded number of times during undo', () => {
-    const editor = createEditor(doc(p('a', 'A'), p('b', 'B')));
+  it('keeps a chart inserted into typing that was split', () => {
+    const editor = createEditor(doc(p('a', 'A')));
     editor.type('a', 'human ');
-    const updates = 100;
-    for (let i = 0; i < updates; i++) {
-      editor.external(doc(p('a', 'human A'), p('b', String(i))));
+    editor.edit(closeHistory);
+    editor.edit((tr) => tr.split(3));
+    editor.external(doc(p('a', 'hu'), chart('x', 'agent'), p('b', 'man A')));
+    const inserted = editor.doc();
+    editor.undo();
+    editor.undo();
+    expect(editor.doc().eq(inserted)).toBe(true);
+  });
+
+  it('undoes consecutive typing in one step', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B')));
+    for (const [i, letter] of [...'typed '].entries()) {
+      editor.edit((tr) => tr.insertText(letter, i + 1));
     }
-    // Count lookups instead of timing the test on different CI machines.
-    const lookup = jest.spyOn(BlockMap.prototype, 'mapResult');
-    try {
-      editor.undo();
-      expect(editor.blocks()).toEqual(['A', '99']);
-      expect(lookup.mock.calls.length).toBeLessThan(updates * 20);
-    } finally {
-      lookup.mockRestore();
-    }
+    editor.external(doc(p('a', 'typed A'), p('b', 'agent')));
+    editor.undo();
+    expect(editor.blocks()).toEqual(['A', 'agent']);
+    editor.redo();
+    expect(editor.blocks()).toEqual(['typed A', 'agent']);
+  });
+
+  it('keeps charts inserted into a paste that was partly deleted', () => {
+    const editor = createEditor(doc(p('a', 'A')));
+    editor.edit((tr) => tr.insert(0, [p('x', 'X'), p('y', 'Y')]));
+    editor.edit(closeHistory);
+    editor.type('x', 'human ');
+    editor.edit(closeHistory);
+    editor.edit((tr) =>
+      tr.delete(editor.positionOf('y'), editor.positionOf('a')),
+    );
+    editor.external(doc(p('x', 'human X'), chart('c', 'agent'), p('a', 'A')));
+    editor.undo();
+    editor.undo();
+    editor.undo();
+    expect(editor.blocks()).toEqual([
+      'X',
+      {id: 'c', config: 'agent'},
+      'Y',
+      'A',
+    ]);
   });
 
   it('restores a deletion between two rewritten neighbors', () => {
@@ -405,7 +373,7 @@ describe('applyExternalDocument', () => {
     [2, 6],
     [6, 2],
   ])(
-    'collapses crossed history bookmarks after a reorder (%i to %i)',
+    'does not select an unrelated block after a reorder (%i to %i)',
     (anchor, head) => {
       const editor = createEditor(
         doc(p('a', 'AA'), p('b', 'BB'), p('c', 'CC')),
@@ -418,11 +386,9 @@ describe('applyExternalDocument', () => {
       const moved = doc(b!, c!, a!);
       editor.external(moved);
       editor.undo();
-      expect(editor.selection().empty).toBe(true);
       expect(editor.blocks()).toEqual(['BB', 'CC', 'AA']);
       editor.redo();
       expect(editor.doc().eq(moved)).toBe(true);
-      expect(editor.selection().empty).toBe(true);
       editor.edit((tr) => tr.insertText('!'));
       expect(editor.doc().child(1).eq(c!)).toBe(true);
     },
