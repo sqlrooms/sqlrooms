@@ -1,6 +1,6 @@
-import {history, redo, redoDepth, undo, undoDepth} from '@tiptap/pm/history';
-import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
+import type {Node as ProseMirrorNode, Slice} from '@tiptap/pm/model';
 import type {EditorState, Transaction} from '@tiptap/pm/state';
+import {ReplaceStep, StepMap} from '@tiptap/pm/transform';
 import {BLOCK_DOCUMENT_TITLE_NODE_NAME} from './extensions/BlockDocumentTitleNode';
 import {setBlockAttributes} from './updateBlockAttributes';
 
@@ -30,74 +30,108 @@ function blockKey(node: ProseMirrorNode): string | undefined {
     : undefined;
 }
 
-// Reconfiguring preserves history by plugin key while keeping other plugins
-// from running on the preview transactions. Each branch starts at the live doc.
-function blocksWithHistory(state: EditorState, current: Block[]) {
-  const start = state.reconfigure({plugins: [history()]});
-  const edited = new Set<ProseMirrorNode>();
-  function preview(command: typeof undo, depth: number) {
-    let cursor = start;
-    const advance = (tr: Transaction) => {
-      cursor = cursor.apply(tr);
-      // Unchanged blocks retain their node identity across transactions.
-      const unchanged = new Set(cursor.doc.children);
-      for (const {node} of current) {
-        if (!unchanged.has(node)) edited.add(node);
-      }
-    };
-    for (let i = 0; i < depth; i++) {
-      if (!command(cursor, advance)) break;
-    }
-  }
-  preview(undo, undoDepth(start));
-  preview(redo, redoDepth(start));
-  return edited;
-}
+// Only retain offsets in history. Keeping nodes here would pin old documents.
+type Span = {from: number; to: number; size: number};
 
 /**
- * Pairs `[currentIndex, nextIndex]` of blocks with the same ID, limited to the
- * largest set that keeps its order. A moved block is left out, so moving one
- * block does not count as replacing all the blocks it moved past.
+ * A normal replacement map drops positions inside the replaced range. Keep
+ * positions within surviving blocks relative to their IDs, even when their
+ * order changes. At a shared boundary, assoc selects the left or right block.
  */
-function matchBlocks(
-  state: EditorState,
-  current: Block[],
-  next: Block[],
-): [number, number][] {
-  const currentIndexes = new Map<string, number>();
-  current.forEach(({key}, index) => {
-    if (key !== undefined) currentIndexes.set(key, index);
-  });
-  const pairs = next.flatMap(({key}, nextIndex): [number, number][] => {
-    const index = key === undefined ? undefined : currentIndexes.get(key);
-    return index === undefined ? [] : [[index, nextIndex]];
-  });
+class BlockMap extends StepMap {
+  private readonly brokenJoins = new Set<number>();
 
-  if (pairs.every(([index], i) => !i || pairs[i - 1]![0] < index)) return pairs;
-
-  // A swap alone cannot tell us which block moved.
-  const edited = blocksWithHistory(state, current);
-
-  // Longest increasing subsequence, breaking ties by the number of edited
-  // blocks retained. The bonus for all edits together is less than one match.
-  const scores: number[] = [];
-  const previous: number[] = [];
-  let last = -1;
-  pairs.forEach(([index], i) => {
-    const weight = pairs.length + 1 + Number(edited.has(current[index]!.node));
-    scores[i] = weight;
-    previous[i] = -1;
-    for (let j = 0; j < i; j++) {
-      if (pairs[j]![0] < index && scores[j]! + weight > scores[i]!) {
-        scores[i] = scores[j]! + weight;
-        previous[i] = j;
+  constructor(
+    private readonly start: number,
+    private readonly oldSize: number,
+    private readonly newSize: number,
+    private readonly spans: Span[],
+  ) {
+    super([start, oldSize, newSize]);
+    // Every internal boundary in the replaced range is gone unless
+    // both neighbors survived and are still adjacent in the same order.
+    spans.forEach((span, i) => {
+      const left = spans[i - 1];
+      const right = spans[i + 1];
+      const end = span.from + span.size;
+      if (
+        span.from >= start &&
+        (!left ||
+          left.from + left.size !== span.from ||
+          left.to + left.size !== span.to)
+      ) {
+        this.brokenJoins.add(span.from);
       }
+      if (
+        end <= start + oldSize &&
+        (!right || right.from !== end || right.to !== span.to + span.size)
+      ) {
+        this.brokenJoins.add(end);
+      }
+    });
+  }
+
+  override mapResult(pos: number, assoc = 1) {
+    const token = assoc < 0 ? pos - 1 : pos;
+    const span = this.spans.find(
+      ({from, size}) => token >= from && token < from + size,
+    );
+    if (!span) return super.mapResult(pos, assoc);
+
+    const mapped = span.to + (pos - span.from);
+    // Undoing a split deletes the closing and opening tokens around a join.
+    // When those tokens separate, mark both inward-facing endpoints deleted
+    // across so ReplaceStep.map drops the join. Outward-facing text edits
+    // still map normally. A replacement covering the point gives us the
+    // deletion flags while keeping the mapped position unchanged.
+    if (
+      span.size > 1 &&
+      this.brokenJoins.has(pos + assoc) &&
+      (assoc < 0 ? pos === span.from + 1 : pos === span.from + span.size - 1)
+    ) {
+      return new StepMap([mapped - 1, 2, 1]).mapResult(mapped, 1);
     }
-    if (last < 0 || scores[i]! > scores[last]!) last = i;
-  });
-  const matches: [number, number][] = [];
-  for (let i = last; i >= 0; i = previous[i]!) matches.unshift(pairs[i]!);
-  return matches;
+    return StepMap.empty.mapResult(mapped);
+  }
+
+  override map(pos: number, assoc = 1) {
+    return this.mapResult(pos, assoc).pos;
+  }
+
+  override invert(): StepMap {
+    const reversed = this.spans.map(({from, to, size}) => ({
+      from: to,
+      to: from,
+      size,
+    }));
+    return new BlockMap(
+      this.start,
+      this.newSize,
+      this.oldSize,
+      reversed.sort((a, b) => a.from - b.from),
+    );
+  }
+}
+
+/** Local, non-history replacement with a position map for surviving blocks. */
+class BlockReplaceStep extends ReplaceStep {
+  constructor(
+    from: number,
+    to: number,
+    slice: Slice,
+    private readonly spans: Span[],
+  ) {
+    super(from, to, slice);
+  }
+
+  override getMap() {
+    return new BlockMap(
+      this.from,
+      this.to - this.from,
+      this.slice.size,
+      this.spans,
+    );
+  }
 }
 
 /** Whether two nodes differ in their attributes at most. */
@@ -109,10 +143,9 @@ function sameContent(a: ProseMirrorNode, b: ProseMirrorNode): boolean {
  * Turns the editor's document into `nextDoc`, a version that came from
  * outside the editor, such as an agent's command.
  *
- * Only blocks that differ are touched, and the transaction is kept out of the
- * undo history. Undo then reverts the person's own edits and leaves changes to
- * other blocks alone. Replacing the whole document would instead discard the
- * positions that the person's earlier edits refer to.
+ * Keep the update out of undo history and map existing history positions
+ * through the update by block ID. This lets undo follow a moved block without
+ * reverting external edits to its neighbors.
  *
  * If both changed the same block, undo either has no effect on it or, for
  * blocks without editable content such as charts, restores its earlier
@@ -125,58 +158,52 @@ export function applyExternalDocument(
   const tr = state.tr;
   const current = topLevelBlocks(tr.doc);
   const next = topLevelBlocks(nextDoc);
-  const matches = matchBlocks(state, current, next);
+  const byKey = new Map(next.map((block) => [block.key, block]));
+  const existingKeys = new Set(current.map(({key}) => key));
+  const spans: Span[] = [];
 
-  // Work backwards so that earlier positions stay valid.
-  let currentEnd = current.length;
-  let nextEnd = next.length;
-  for (let i = matches.length - 1; i >= -1; i--) {
-    const [currentIndex, nextIndex] = matches[i] ?? [-1, -1];
+  // Apply attribute changes in place, including IDs assigned after a split.
+  // A distinct valid ID always represents a replacement.
+  current.forEach(({node, pos, key}, i) => {
+    const target = key ? byKey.get(key) : next[i];
+    if (!key && target?.key && existingKeys.has(target.key)) return;
+    if (!target || !sameContent(node, target.node)) return;
+    if (!node.eq(target.node)) setBlockAttributes(tr, pos, target.node.attrs);
+    spans.push({from: pos, to: target.pos, size: node.nodeSize});
+  });
 
-    // Unmatched blocks after this match: inserted, removed, moved, or waiting
-    // for normalization to assign their ID.
-    const removed = current.slice(currentIndex + 1, currentEnd);
-    const added = next.slice(nextIndex + 1, nextEnd);
-    const onlyAttributesChanged =
-      removed.length === added.length &&
-      removed.every(
-        ({node, key}, j) =>
-          key === undefined && sameContent(node, added[j]!.node),
-      );
-    if (onlyAttributesChanged) {
-      removed.forEach((block, j) =>
-        setBlockAttributes(tr, block.pos, added[j]!.node.attrs),
-      );
-    } else {
-      const from = current[currentIndex + 1]?.pos ?? tr.doc.content.size;
-      const lastRemoved = removed[removed.length - 1];
-      const to = lastRemoved
-        ? lastRemoved.pos + lastRemoved.node.nodeSize
-        : from;
-      if (added.length > 0) {
-        tr.replaceWith(
-          from,
-          to,
-          added.map(({node}) => node),
-        );
-      } else {
-        tr.delete(from, to);
-      }
-    }
-
-    if (i < 0) break;
-    const block = current[currentIndex]!;
-    const nextNode = next[nextIndex]!.node;
-    if (sameContent(block.node, nextNode)) {
-      if (!block.node.eq(nextNode)) {
-        setBlockAttributes(tr, block.pos, nextNode.attrs);
-      }
-    } else {
-      tr.replaceWith(block.pos, block.pos + block.node.nodeSize, nextNode);
-    }
-    currentEnd = currentIndex;
-    nextEnd = nextIndex;
+  // Trim unchanged edges at whole-block boundaries. A move must be one
+  // step so history can follow every block through the permutation.
+  const before = tr.doc;
+  let first = 0;
+  let from = 0;
+  let oldEnd = before.childCount;
+  let newEnd = nextDoc.childCount;
+  while (
+    first < oldEnd &&
+    first < newEnd &&
+    before.child(first).eq(nextDoc.child(first))
+  ) {
+    from += before.child(first++).nodeSize;
   }
-
+  let suffix = 0;
+  while (
+    oldEnd > first &&
+    newEnd > first &&
+    before.child(oldEnd - 1).eq(nextDoc.child(newEnd - 1))
+  ) {
+    suffix += before.child(--oldEnd).nodeSize;
+    newEnd--;
+  }
+  if (oldEnd > first || newEnd > first) {
+    const to = before.content.size - suffix;
+    const slice = nextDoc.slice(from, nextDoc.content.size - suffix);
+    // The default map handles positions outside the replacement. Include
+    // just the immediate neighbors to detect joins across its edges.
+    const affected = spans.filter(
+      (span) => span.from <= to && span.from + span.size >= from,
+    );
+    tr.step(new BlockReplaceStep(from, to, slice, affected));
+  }
   return tr.setMeta('addToHistory', false);
 }

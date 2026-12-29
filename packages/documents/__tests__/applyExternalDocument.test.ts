@@ -187,6 +187,74 @@ describe('applyExternalDocument', () => {
     expect(editor.blocks()).toEqual(['B', 'last A', 'first C']);
   });
 
+  it('keeps both edits undoable when the edited blocks swap', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.type('a', 'first ');
+    editor.edit(closeHistory);
+    editor.type('b', 'last ');
+    const swapped = doc(p('b', 'last B'), p('a', 'first A'), p('c', 'agent C'));
+    editor.external(swapped);
+    editor.undo();
+    expect(editor.blocks()).toEqual(['B', 'first A', 'agent C']);
+    editor.undo();
+    expect(editor.blocks()).toEqual(['B', 'A', 'agent C']);
+    editor.redo();
+    editor.redo();
+    expect(editor.doc().eq(swapped)).toBe(true);
+  });
+
+  it('keeps typing undoable after moving a block past two others', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.type('a', 'first ');
+    editor.external(doc(p('b', 'B'), p('c', 'C'), p('a', 'first A')));
+    editor.undo();
+    expect(editor.blocks()).toEqual(['B', 'C', 'A']);
+  });
+
+  it('does not undo a split through a newly inserted chart', () => {
+    const editor = createEditor(doc(p('a', 'AB'), p('c', 'C')));
+    editor.type('c', 'first ');
+    editor.edit(closeHistory);
+    editor.edit((tr) => tr.split(2));
+    editor.external(doc(p('a', 'A'), p('b', 'B'), p('c', 'first C')));
+    const inserted = doc(
+      p('a', 'A'),
+      chart('x', 'agent'),
+      p('b', 'B'),
+      p('c', 'first C'),
+    );
+    editor.external(inserted);
+    editor.undo();
+    expect(editor.doc().eq(inserted)).toBe(true);
+    editor.undo();
+    expect(editor.blocks()).toEqual([
+      'A',
+      {id: 'x', config: 'agent'},
+      'B',
+      'C',
+    ]);
+  });
+
+  it('keeps typing on either side of an inserted chart undoable', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('b', 'B')));
+    editor.edit((tr) => tr.insertText('!', 2));
+    editor.edit(closeHistory);
+    editor.type('b', '?');
+    editor.external(doc(p('a', 'A!'), chart('x', 'agent'), p('b', '?B')));
+    editor.undo();
+    editor.undo();
+    expect(editor.blocks()).toEqual(['A', {id: 'x', config: 'agent'}, 'B']);
+  });
+
+  it('keeps a split undoable when both halves move together', () => {
+    const editor = createEditor(doc(p('a', 'AB'), p('c', 'C')));
+    editor.edit((tr) => tr.split(2));
+    editor.external(doc(p('a', 'A'), p('b', 'B'), p('c', 'C')));
+    editor.external(doc(p('c', 'C'), p('a', 'A'), p('b', 'B')));
+    editor.undo();
+    expect(editor.blocks()).toEqual(['C', 'AB']);
+  });
+
   it('keeps typing undoable when a missing ID is assigned', () => {
     const editor = createEditor(doc(p(null, 'A')));
     editor.edit((tr) => tr.insertText('human ', 1));
