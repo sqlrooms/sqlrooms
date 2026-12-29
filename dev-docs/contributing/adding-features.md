@@ -47,8 +47,9 @@ the [upgrade guide](../../docs/upgrade-guide.md).
 - Start the README with the **Experimental** notice, start the `description` in
   `package.json` with `Experimental:`, and list the package under "Experimental
   Packages" in `docs/.vitepress/api-packages.json`.
-- Some packages in `packages/` also carry the notice. The same expectations apply
-  to them. They can move to `experimental/` if no core package depends on them.
+- `crdt`, `mcp` and `duckdb-node` are also marked experimental but stay in
+  `packages/`. The first two are being developed towards core, and `duckdb`'s tests
+  use `duckdb-node`. Expect API changes in them too.
 
 **Graduating:** move a package to `packages/` and drop the notices when it has a
 named maintainer, tests for its main behavior, documentation for its public API, at

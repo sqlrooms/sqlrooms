@@ -1,6 +1,7 @@
 {
-  "name": "@sqlrooms/db-settings",
+  "name": "@sqlrooms/ai-rag",
   "version": "0.29.0",
+  "description": "Experimental: Retrieval-augmented generation over DuckDB-backed embeddings for SQLRooms",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sqlrooms/sqlrooms.git"
@@ -26,14 +27,15 @@
     "typedoc": "typedoc"
   },
   "dependencies": {
-    "@sqlrooms/db": "workspace:*",
+    "@sqlrooms/ai-core": "workspace:*",
+    "@sqlrooms/duckdb": "workspace:*",
     "@sqlrooms/room-store": "workspace:*",
     "@sqlrooms/ui": "workspace:*",
-    "immer": "^11.0.1",
-    "lucide-react": "^0.556.0",
+    "ai": "^6.0.177",
     "zod": "^4.1.8"
   },
   "peerDependencies": {
+    "apache-arrow": "17.0.0",
     "react": ">=18",
     "react-dom": ">=18"
   },

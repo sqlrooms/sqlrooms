@@ -234,7 +234,7 @@ importers:
     dependencies:
       '@sqlrooms/app-runtime':
         specifier: workspace:*
-        version: link:../../packages/app-runtime
+        version: link:../../experimental/app-runtime
       '@sqlrooms/artifacts':
         specifier: workspace:*
         version: link:../../packages/artifacts
@@ -337,7 +337,7 @@ importers:
         version: link:../../packages/ai
       '@sqlrooms/app-runtime':
         specifier: workspace:*
-        version: link:../../packages/app-runtime
+        version: link:../../experimental/app-runtime
       '@sqlrooms/artifacts':
         specifier: workspace:*
         version: link:../../packages/artifacts
@@ -358,7 +358,7 @@ importers:
         version: link:../../packages/db
       '@sqlrooms/db-settings':
         specifier: workspace:*
-        version: link:../../packages/db-settings
+        version: link:../../experimental/db-settings
       '@sqlrooms/deck':
         specifier: workspace:*
         version: link:../../packages/deck
@@ -385,7 +385,7 @@ importers:
         version: link:../../experimental/pivot
       '@sqlrooms/python':
         specifier: workspace:*
-        version: link:../../packages/python
+        version: link:../../experimental/python
       '@sqlrooms/room-shell':
         specifier: workspace:*
         version: link:../../packages/room-shell
@@ -409,7 +409,7 @@ importers:
         version: link:../../packages/vega
       '@sqlrooms/webcontainer':
         specifier: workspace:*
-        version: link:../../packages/webcontainer
+        version: link:../../experimental/webcontainer
       '@webcontainer/api':
         specifier: ^1.6.1
         version: 1.6.4
@@ -838,7 +838,7 @@ importers:
         version: link:../../packages/ai-core
       '@sqlrooms/ai-rag':
         specifier: workspace:*
-        version: link:../../packages/ai-rag
+        version: link:../../experimental/ai-rag
       '@sqlrooms/dropzone':
         specifier: workspace:*
         version: link:../../packages/dropzone
@@ -1002,7 +1002,7 @@ importers:
         version: link:../../packages/ui
       '@sqlrooms/webcontainer':
         specifier: workspace:*
-        version: link:../../packages/webcontainer
+        version: link:../../experimental/webcontainer
       '@webcontainer/api':
         specifier: ^1.6.1
         version: 1.6.4
@@ -1486,7 +1486,7 @@ importers:
         version: link:../../packages/deck
       '@sqlrooms/discuss':
         specifier: workspace:*
-        version: link:../../packages/discuss
+        version: link:../../experimental/discuss
       '@sqlrooms/dropzone':
         specifier: workspace:*
         version: link:../../packages/dropzone
@@ -1565,7 +1565,7 @@ importers:
         version: 9.4.3(@deck.gl/core@9.4.3(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.3)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.3))))(@luma.gl/core@9.4.3)(maplibre-gl@6.18.0)
       '@sqlrooms/discuss':
         specifier: workspace:*
-        version: link:../../packages/discuss
+        version: link:../../experimental/discuss
       '@sqlrooms/duckdb':
         specifier: workspace:*
         version: link:../../packages/duckdb
@@ -2742,6 +2742,73 @@ importers:
         specifier: ^3.5.0
         version: 3.6.0(vite@8.4.1(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
+  experimental/ai-rag:
+    dependencies:
+      '@sqlrooms/ai-core':
+        specifier: workspace:*
+        version: link:../../packages/ai-core
+      '@sqlrooms/duckdb':
+        specifier: workspace:*
+        version: link:../../packages/duckdb
+      '@sqlrooms/room-store':
+        specifier: workspace:*
+        version: link:../../packages/room-store
+      '@sqlrooms/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      ai:
+        specifier: ^6.0.177
+        version: 6.0.352(zod@4.6.7)
+      apache-arrow:
+        specifier: 17.0.0
+        version: 17.0.0
+      react:
+        specifier: 19.2.1
+        version: 19.2.1
+      react-dom:
+        specifier: 19.2.1
+        version: 19.2.1(react@19.2.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  experimental/app-runtime:
+    dependencies:
+      '@sqlrooms/blocks':
+        specifier: workspace:*
+        version: link:../../packages/blocks
+      '@sqlrooms/duckdb-core':
+        specifier: workspace:*
+        version: link:../../packages/duckdb-core
+      '@sqlrooms/room-store':
+        specifier: workspace:*
+        version: link:../../packages/room-store
+      immer:
+        specifier: ^11.0.1
+        version: 11.1.8
+      lucide-react:
+        specifier: ^0.556.0
+        version: 0.556.0(react@19.2.1)
+      react:
+        specifier: 19.2.1
+        version: 19.2.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
+      '@types/react':
+        specifier: 19.2.7
+        version: 19.2.7
+      jest:
+        specifier: 30.4.2
+        version: 30.4.2(@types/node@24.12.4)(supports-color@8.1.1)
+      ts-jest:
+        specifier: ^29.4.4
+        version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
+
   experimental/canvas:
     dependencies:
       '@paralleldrive/cuid2':
@@ -2857,6 +2924,63 @@ importers:
         specifier: ^5.0.8
         version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
 
+  experimental/db-settings:
+    dependencies:
+      '@sqlrooms/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@sqlrooms/room-store':
+        specifier: workspace:*
+        version: link:../../packages/room-store
+      '@sqlrooms/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      immer:
+        specifier: ^11.0.1
+        version: 11.1.8
+      lucide-react:
+        specifier: ^0.556.0
+        version: 0.556.0(react@19.2.1)
+      react:
+        specifier: 19.2.1
+        version: 19.2.1
+      react-dom:
+        specifier: 19.2.1
+        version: 19.2.1(react@19.2.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  experimental/discuss:
+    dependencies:
+      '@paralleldrive/cuid2':
+        specifier: ^3.0.0
+        version: 3.3.0
+      '@sqlrooms/room-shell':
+        specifier: workspace:*
+        version: link:../../packages/room-shell
+      '@sqlrooms/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@sqlrooms/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
+      immer:
+        specifier: ^11.0.1
+        version: 11.1.8
+      lucide-react:
+        specifier: ^0.556.0
+        version: 0.556.0(react@19.2.1)
+      react:
+        specifier: 19.2.1
+        version: 19.2.1
+      react-dom:
+        specifier: 19.2.1
+        version: 19.2.1(react@19.2.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   experimental/notebook:
     dependencies:
       '@paralleldrive/cuid2':
@@ -2968,6 +3092,118 @@ importers:
       ts-jest:
         specifier: ^29.4.4
         version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
+
+  experimental/python:
+    dependencies:
+      '@codemirror/autocomplete':
+        specifier: ^6.20.2
+        version: 6.20.4
+      '@codemirror/commands':
+        specifier: ^6.10.3
+        version: 6.11.2
+      '@codemirror/lang-python':
+        specifier: ^6.2.1
+        version: 6.2.1
+      '@codemirror/state':
+        specifier: ^6.6.0
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: ^6.42.1
+        version: 6.44.4
+      '@paralleldrive/cuid2':
+        specifier: ^3.0.0
+        version: 3.3.0
+      '@sqlrooms/blocks':
+        specifier: workspace:*
+        version: link:../../packages/blocks
+      '@sqlrooms/codemirror':
+        specifier: workspace:*
+        version: link:../../packages/codemirror
+      '@sqlrooms/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
+      '@sqlrooms/room-store':
+        specifier: workspace:*
+        version: link:../../packages/room-store
+      '@sqlrooms/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      immer:
+        specifier: ^11.0.1
+        version: 11.1.8
+      lucide-react:
+        specifier: ^0.556.0
+        version: 0.556.0(react@19.2.1)
+      pyodide:
+        specifier: 0.28.3
+        version: 0.28.3
+      react:
+        specifier: 19.2.1
+        version: 19.2.1
+      react-dom:
+        specifier: 19.2.1
+        version: 19.2.1(react@19.2.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@sqlrooms/preset-eslint':
+        specifier: workspace:*
+        version: link:../../packages/preset-eslint
+      '@sqlrooms/preset-typedoc':
+        specifier: workspace:*
+        version: link:../../packages/preset-typedoc
+      '@sqlrooms/preset-typescript':
+        specifier: workspace:*
+        version: link:../../packages/preset-typescript
+      '@types/react':
+        specifier: 19.2.7
+        version: 19.2.7
+      '@types/react-dom':
+        specifier: 19.2.3
+        version: 19.2.3(@types/react@19.2.7)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
+  experimental/webcontainer:
+    dependencies:
+      '@sqlrooms/monaco-editor':
+        specifier: workspace:*
+        version: link:../../packages/monaco-editor
+      '@sqlrooms/room-store':
+        specifier: workspace:*
+        version: link:../../packages/room-store
+      '@sqlrooms/schema-tree':
+        specifier: workspace:*
+        version: link:../../packages/schema-tree
+      '@sqlrooms/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@webcontainer/api':
+        specifier: ^1.6.1
+        version: 1.6.4
+      '@xterm/xterm':
+        specifier: ^5.5.0
+        version: 5.5.0
+      ai:
+        specifier: ^6.0.177
+        version: 6.0.352(zod@4.6.7)
+      immer:
+        specifier: ^11.0.1
+        version: 11.1.8
+      just-bash:
+        specifier: ^2.14.0
+        version: 2.14.5(supports-color@8.1.1)
+      lucide-react:
+        specifier: ^0.555.0
+        version: 0.555.0(react@19.2.1)
+      react:
+        specifier: 19.2.1
+        version: 19.2.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/ai:
     dependencies:
@@ -3146,36 +3382,6 @@ importers:
         specifier: ^5.0.8
         version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
 
-  packages/ai-rag:
-    dependencies:
-      '@sqlrooms/ai-core':
-        specifier: workspace:*
-        version: link:../ai-core
-      '@sqlrooms/duckdb':
-        specifier: workspace:*
-        version: link:../duckdb
-      '@sqlrooms/room-store':
-        specifier: workspace:*
-        version: link:../room-store
-      '@sqlrooms/ui':
-        specifier: workspace:*
-        version: link:../ui
-      ai:
-        specifier: ^6.0.177
-        version: 6.0.352(zod@4.6.7)
-      apache-arrow:
-        specifier: 17.0.0
-        version: 17.0.0
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      react-dom:
-        specifier: 19.2.1
-        version: 19.2.1(react@19.2.1)
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-
   packages/ai-settings:
     dependencies:
       '@sqlrooms/ai-config':
@@ -3208,43 +3414,6 @@ importers:
       recharts:
         specifier: ^2.12.7
         version: 2.15.4(react-dom@19.2.1(react@19.2.1))(react@19.2.1)
-
-  packages/app-runtime:
-    dependencies:
-      '@sqlrooms/blocks':
-        specifier: workspace:*
-        version: link:../blocks
-      '@sqlrooms/duckdb-core':
-        specifier: workspace:*
-        version: link:../duckdb-core
-      '@sqlrooms/room-store':
-        specifier: workspace:*
-        version: link:../room-store
-      immer:
-        specifier: ^11.0.1
-        version: 11.1.8
-      lucide-react:
-        specifier: ^0.556.0
-        version: 0.556.0(react@19.2.1)
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/jest':
-        specifier: ^30.0.0
-        version: 30.0.0
-      '@types/react':
-        specifier: 19.2.7
-        version: 19.2.7
-      jest:
-        specifier: 30.4.2
-        version: 30.4.2(@types/node@24.12.4)(supports-color@8.1.1)
-      ts-jest:
-        specifier: ^29.4.4
-        version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
 
   packages/artifacts:
     dependencies:
@@ -3575,33 +3744,6 @@ importers:
         specifier: ^5.0.8
         version: 5.0.13(@types/react@19.2.7)(immer@11.1.8)(react@19.2.1)(use-sync-external-store@1.6.0(react@19.2.1))
 
-  packages/db-settings:
-    dependencies:
-      '@sqlrooms/db':
-        specifier: workspace:*
-        version: link:../db
-      '@sqlrooms/room-store':
-        specifier: workspace:*
-        version: link:../room-store
-      '@sqlrooms/ui':
-        specifier: workspace:*
-        version: link:../ui
-      immer:
-        specifier: ^11.0.1
-        version: 11.1.8
-      lucide-react:
-        specifier: ^0.556.0
-        version: 0.556.0(react@19.2.1)
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      react-dom:
-        specifier: 19.2.1
-        version: 19.2.1(react@19.2.1)
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-
   packages/deck:
     dependencies:
       '@deck.gl/core':
@@ -3713,36 +3855,6 @@ importers:
       ts-jest:
         specifier: ^29.4.4
         version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
-
-  packages/discuss:
-    dependencies:
-      '@paralleldrive/cuid2':
-        specifier: ^3.0.0
-        version: 3.3.0
-      '@sqlrooms/room-shell':
-        specifier: workspace:*
-        version: link:../room-shell
-      '@sqlrooms/ui':
-        specifier: workspace:*
-        version: link:../ui
-      '@sqlrooms/utils':
-        specifier: workspace:*
-        version: link:../utils
-      immer:
-        specifier: ^11.0.1
-        version: 11.1.8
-      lucide-react:
-        specifier: ^0.556.0
-        version: 0.556.0(react@19.2.1)
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      react-dom:
-        specifier: 19.2.1
-        version: 19.2.1(react@19.2.1)
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
 
   packages/documents:
     dependencies:
@@ -4304,79 +4416,6 @@ importers:
 
   packages/preset-typescript: {}
 
-  packages/python:
-    dependencies:
-      '@codemirror/autocomplete':
-        specifier: ^6.20.2
-        version: 6.20.4
-      '@codemirror/commands':
-        specifier: ^6.10.3
-        version: 6.11.2
-      '@codemirror/lang-python':
-        specifier: ^6.2.1
-        version: 6.2.1
-      '@codemirror/state':
-        specifier: ^6.6.0
-        version: 6.7.6
-      '@codemirror/view':
-        specifier: ^6.42.1
-        version: 6.44.4
-      '@paralleldrive/cuid2':
-        specifier: ^3.0.0
-        version: 3.3.0
-      '@sqlrooms/blocks':
-        specifier: workspace:*
-        version: link:../blocks
-      '@sqlrooms/codemirror':
-        specifier: workspace:*
-        version: link:../codemirror
-      '@sqlrooms/documents':
-        specifier: workspace:*
-        version: link:../documents
-      '@sqlrooms/room-store':
-        specifier: workspace:*
-        version: link:../room-store
-      '@sqlrooms/ui':
-        specifier: workspace:*
-        version: link:../ui
-      immer:
-        specifier: ^11.0.1
-        version: 11.1.8
-      lucide-react:
-        specifier: ^0.556.0
-        version: 0.556.0(react@19.2.1)
-      pyodide:
-        specifier: 0.28.3
-        version: 0.28.3
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      react-dom:
-        specifier: 19.2.1
-        version: 19.2.1(react@19.2.1)
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@sqlrooms/preset-eslint':
-        specifier: workspace:*
-        version: link:../preset-eslint
-      '@sqlrooms/preset-typedoc':
-        specifier: workspace:*
-        version: link:../preset-typedoc
-      '@sqlrooms/preset-typescript':
-        specifier: workspace:*
-        version: link:../preset-typescript
-      '@types/react':
-        specifier: 19.2.7
-        version: 19.2.7
-      '@types/react-dom':
-        specifier: 19.2.3
-        version: 19.2.3(@types/react@19.2.7)
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-
   packages/recharts:
     dependencies:
       '@sqlrooms/ui':
@@ -4902,45 +4941,6 @@ importers:
       ts-jest:
         specifier: ^29.4.4
         version: 29.4.15(@babel/core@7.29.17(supports-color@8.1.1))(@jest/transform@30.4.1(supports-color@8.1.1))(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.4.1)(jest@30.4.2(@types/node@24.12.4)(supports-color@8.1.1))(typescript@5.9.3)
-
-  packages/webcontainer:
-    dependencies:
-      '@sqlrooms/monaco-editor':
-        specifier: workspace:*
-        version: link:../monaco-editor
-      '@sqlrooms/room-store':
-        specifier: workspace:*
-        version: link:../room-store
-      '@sqlrooms/schema-tree':
-        specifier: workspace:*
-        version: link:../schema-tree
-      '@sqlrooms/ui':
-        specifier: workspace:*
-        version: link:../ui
-      '@webcontainer/api':
-        specifier: ^1.6.1
-        version: 1.6.4
-      '@xterm/xterm':
-        specifier: ^5.5.0
-        version: 5.5.0
-      ai:
-        specifier: ^6.0.177
-        version: 6.0.352(zod@4.6.7)
-      immer:
-        specifier: ^11.0.1
-        version: 11.1.8
-      just-bash:
-        specifier: ^2.14.0
-        version: 2.14.5(supports-color@8.1.1)
-      lucide-react:
-        specifier: ^0.555.0
-        version: 0.555.0(react@19.2.1)
-      react:
-        specifier: 19.2.1
-        version: 19.2.1
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
 
   python/roomie:
     devDependencies:

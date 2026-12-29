@@ -75,7 +75,7 @@ export default defineConfig({
         find: 'node:zlib',
         replacement: fileURLToPath(
           new URL(
-            '../../packages/webcontainer/src/shims/node-zlib.ts',
+            '../../experimental/webcontainer/src/shims/node-zlib.ts',
             import.meta.url,
           ),
         ),
