@@ -16,6 +16,7 @@ import {
   createAiSettingsSlice,
   createAiSlice,
   createDefaultAiToolRenderers,
+  DEFAULT_OPENAI_MODEL,
 } from '@sqlrooms/ai';
 import {
   createHtmlAppRuntimeSlice,
@@ -144,7 +145,7 @@ const defaultProviderFromConfig =
 const defaultModelFromProvider =
   runtimeAiProviders[defaultProviderFromConfig]?.models?.[0]?.modelName;
 const defaultModelFromConfig =
-  runtimeConfig.llmModel || defaultModelFromProvider || 'gpt-4o-mini';
+  runtimeConfig.llmModel || defaultModelFromProvider || DEFAULT_OPENAI_MODEL;
 const CLI_PYTHON_EXECUTION_TIMEOUT_MS = 120_000;
 const CRDT_STORAGE_KEY = [
   'sqlrooms-cli',

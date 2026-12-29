@@ -122,19 +122,19 @@ profile = "default"
 
 [ai]
 default_provider = "openai"
-default_model = "gpt-5"
+default_model = "gpt-6-luna"
 
 [[ai.providers]]
 id = "openai"
 base_url = "https://api.openai.com/v1"
 api_key_env = "OPENAI_API_KEY"
-models = ["gpt-5", "gpt-4.1"]
+models = ["gpt-6-luna", "gpt-5.2"]
 
 [[ai.providers]]
 id = "anthropic"
-base_url = "https://api.anthropic.com"
+base_url = "https://api.anthropic.com/v1"
 api_key_env = "ANTHROPIC_API_KEY"
-models = ["claude-4-sonnet"]
+models = ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5"]
 
 [[ai.custom_models]]
 model_name = "local-qwen"

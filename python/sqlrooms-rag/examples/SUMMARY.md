@@ -239,7 +239,7 @@ async function searchDocs(query: string) {
 
   // 4. Get answer from LLM
   const completion = await openai.chat.completions.create({
-    model: 'gpt-4',
+    model: 'gpt-6-luna',
     messages: [
       {role: 'system', content: 'Answer based on the DuckDB documentation.'},
       {role: 'user', content: `Context:\n${context}\n\nQuestion: ${query}`},

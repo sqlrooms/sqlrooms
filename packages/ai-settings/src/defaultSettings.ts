@@ -10,19 +10,25 @@ export function createDefaultAiSettingsConfig(
         apiKey: '',
         models: [
           {
-            modelName: 'gpt-4.1',
+            modelName: 'gpt-6-luna',
           },
           {
-            modelName: 'gpt-5',
+            modelName: 'gpt-5.2',
           },
         ],
       },
       anthropic: {
-        baseUrl: 'https://api.anthropic.com',
+        baseUrl: 'https://api.anthropic.com/v1',
         apiKey: '',
         models: [
           {
-            modelName: 'claude-4-sonnet',
+            modelName: 'claude-sonnet-5-6',
+          },
+          {
+            modelName: 'claude-opus-5-6',
+          },
+          {
+            modelName: 'claude-haiku-5-5',
           },
         ],
       },
