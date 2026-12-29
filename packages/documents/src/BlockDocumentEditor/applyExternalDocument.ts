@@ -160,14 +160,18 @@ export function applyExternalDocument(
   const current = topLevelBlocks(tr.doc);
   const next = topLevelBlocks(nextDoc);
   const byKey = new Map(next.map((block) => [block.key, block]));
-  const existingKeys = new Set(current.map(({key}) => key));
+  // Positional ID backfill is safe only when all known blocks stayed put.
+  // Otherwise an inserted lookalike could inherit the split's undo step.
+  const canBackfill =
+    current.length === next.length &&
+    current.every(({key}, i) => !key || key === next[i]!.key);
   const spans: Span[] = [];
 
   // Apply attribute changes in place, including IDs assigned after a split.
   // A distinct valid ID always represents a replacement.
   current.forEach(({node, pos, key}, i) => {
+    if (!key && !canBackfill) return;
     const target = key ? byKey.get(key) : next[i];
-    if (!key && target?.key && existingKeys.has(target.key)) return;
     if (!target) return;
     if (!sameContent(node, target.node)) {
       if (key)

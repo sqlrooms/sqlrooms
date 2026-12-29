@@ -1,7 +1,7 @@
 import {jest} from '@jest/globals';
 import {closeHistory, redo, undo} from '@tiptap/pm/history';
 import {Fragment, type Node, Schema, Slice} from '@tiptap/pm/model';
-import {EditorState, type Transaction} from '@tiptap/pm/state';
+import {EditorState, TextSelection, type Transaction} from '@tiptap/pm/state';
 import {setBlockAttributes} from '../src/BlockDocumentEditor/updateBlockAttributes';
 import {blockDocumentHistory} from '../src/BlockDocumentEditor/blockDocumentHistory';
 import {
@@ -16,6 +16,7 @@ const schema = new Schema({
     doc: {content: 'block+'},
     blockDocumentTitle: {group: 'block', content: 'text*'},
     paragraph: {group: 'block', content: 'text*', attrs: {id}},
+    blockquote: {group: 'block', content: 'block+', attrs: {id}},
     chart: {group: 'block', attrs: {id, config: {default: null}}},
     text: {},
   },
@@ -47,6 +48,7 @@ function createEditor(initial: Node) {
   return {
     blocks: () => state.doc.children.map((n) => n.textContent || n.attrs),
     doc: () => state.doc,
+    selection: () => state.selection,
     edit: (change: (tr: Transaction) => Transaction) =>
       dispatch(change(state.tr)),
     type: (blockId: string, text: string) =>
@@ -389,6 +391,72 @@ describe('applyExternalDocument', () => {
     editor.redo();
     expect(editor.doc().eq(inserted)).toBe(true);
   });
+
+  it('does not mistake an external empty paragraph for an unnormalized split', () => {
+    const editor = createEditor(doc(p('a', 'A'), p('c', 'C')));
+    editor.edit((tr) => tr.split(2));
+    const inserted = doc(p('a', 'A'), p('x'), p('b'), p('c', 'C'));
+    editor.external(inserted);
+    editor.undo();
+    expect(editor.doc().eq(inserted)).toBe(true);
+  });
+
+  it.each([
+    [2, 6],
+    [6, 2],
+  ])(
+    'collapses crossed history bookmarks after a reorder (%i to %i)',
+    (anchor, head) => {
+      const editor = createEditor(
+        doc(p('a', 'AA'), p('b', 'BB'), p('c', 'CC')),
+      );
+      editor.edit((tr) =>
+        tr.setSelection(TextSelection.create(tr.doc, anchor, head)),
+      );
+      editor.edit((tr) => tr.addMark(2, 6, schema.mark('bold')));
+      const [a, b, c] = editor.doc().children;
+      const moved = doc(b!, c!, a!);
+      editor.external(moved);
+      editor.undo();
+      expect(editor.selection().empty).toBe(true);
+      expect(editor.blocks()).toEqual(['BB', 'CC', 'AA']);
+      editor.redo();
+      expect(editor.doc().eq(moved)).toBe(true);
+      expect(editor.selection().empty).toBe(true);
+      editor.edit((tr) => tr.insertText('!'));
+      expect(editor.doc().child(1).eq(c!)).toBe(true);
+    },
+  );
+
+  it.each([true, false])(
+    'guards lift and insertion undo with external chart = %s',
+    (insertChart) => {
+      const a = p('a', 'A'),
+        b = p('b', 'B'),
+        c = p('c', 'C');
+      const quote = schema.node('blockquote', {id: 'quote'}, [b, c]);
+      const editor = createEditor(doc(a));
+      editor.edit((tr) => tr.insert(a.nodeSize, quote));
+      editor.edit(closeHistory);
+      editor.edit((tr) =>
+        tr.lift(tr.doc.resolve(5).blockRange(tr.doc.resolve(8))!, 0),
+      );
+      const lifted = doc(
+        a,
+        b,
+        ...(insertChart ? [chart('x', 'agent')] : []),
+        c,
+      );
+      editor.external(lifted);
+      editor.undo();
+      expect(editor.doc().eq(insertChart ? lifted : doc(a, quote))).toBe(true);
+      editor.undo();
+      expect(editor.doc().eq(insertChart ? lifted : doc(a))).toBe(true);
+      editor.redo();
+      editor.redo();
+      expect(editor.doc().eq(lifted)).toBe(true);
+    },
+  );
 
   it('keeps typing undoable when a missing ID is assigned', () => {
     const editor = createEditor(doc(p(null, 'A')));
