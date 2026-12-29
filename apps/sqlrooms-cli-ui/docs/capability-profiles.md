@@ -88,7 +88,6 @@ or omissions in a future headless eval target:
 - chart and map canvas/WebGL rendering quality;
 - WebContainer runtime and generated-app preview diagnostics;
 - Pyodide execution and browser worker lifecycle;
-- IndexedDB persistence and optional CRDT websocket synchronization;
 - file picker, drag/drop upload, toast, layout, and sidebar interactions.
 
 The behavioral factories and durable stores behind document, chart, dashboard,

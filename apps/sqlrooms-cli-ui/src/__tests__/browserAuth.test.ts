@@ -219,7 +219,6 @@ describe('explicit browser authorization', () => {
       expect(config).toMatchObject({
         apiBaseUrl: base.slice(0, -1),
         wsUrl: `ws://localhost:4173${base}ws/duckdb`,
-        crdtWsUrl: `ws://localhost:4173${base}ws/duckdb`,
         mcp: {bridgeUrl: `ws://localhost:4173${base}ws/mcp-bridge`},
       });
       await fetchRuntimeStartupStatus();

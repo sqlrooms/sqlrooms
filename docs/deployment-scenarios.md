@@ -43,6 +43,8 @@ Reference:
 
 ## 3) Collaborative shared rooms with `sqlrooms server` (coming soon)
 
+> SQLRooms has no built-in shared editing today. The experimental Loro sync was removed; [#1126](https://github.com/sqlrooms/sqlrooms/issues/1126) tracks its successor.
+
 Use server-backed sessions when many users need to see and edit the same analytical workspace in near real time.
 
 - **How it works:** A shared server runtime hosts DuckDB + sync endpoints; browser clients connect over WebSockets.
@@ -57,7 +59,6 @@ A common deployment pattern is session-per-room on demand (for example, containe
 
 Examples and references:
 
-- [Sync example](https://github.com/sqlrooms/examples/tree/main/sync)
 - [`sqlrooms server` README](https://github.com/sqlrooms/sqlrooms/tree/main/python/sqlrooms)
 - [Build your own data warehouse with DuckDB, DBT, and Modal](https://modal.com/docs/examples/dbt_duckdb)
 

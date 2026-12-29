@@ -32,7 +32,7 @@ def test_cli_help():
     assert "--debug" in stdout
     assert "--experimental" in stdout
     assert "--profile" in stdout
-    assert "--experimental-sync" in stdout
+    assert "--experimental-sync" not in stdout
     assert "--sync" not in stdout
     assert "next free port" in stdout
 
@@ -61,11 +61,22 @@ def test_cli_rejects_blank_database_path():
     assert "Please provide a DuckDB project file" in result.stderr
 
 
-def test_experimental_sync_requires_experimental():
-    result = runner.invoke(app, ["--experimental-sync"])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--experimental-sync"],
+        ["--sync"],
+        ["--experimental", "--experimental-sync"],
+    ],
+)
+def test_removed_sync_flags_fail_without_touching_the_database(tmp_path, args):
+    path = tmp_path / "workspace.duckdb"
+    result = runner.invoke(app, [*args, "--no-open-browser", str(path)])
 
     assert result.exit_code == 1
-    assert "--experimental-sync requires --experimental" in result.stderr
+    assert "were removed; shared editing is not available" in result.stderr
+    assert "sync snapshots are left untouched" in result.stderr
+    assert not path.exists()
 
 
 def test_load_capability_profile_from_config(tmp_path):
@@ -193,13 +204,6 @@ def test_cli_loads_profile_from_config(monkeypatch, tmp_path):
 
     assert result.exit_code == 0
     assert captured["capability_profile"] == "experimental"
-
-
-def test_legacy_sync_flag_is_hidden_and_rejected():
-    result = runner.invoke(app, ["--sync"])
-
-    assert result.exit_code == 1
-    assert "--sync has been renamed to --experimental-sync" in result.stderr
 
 
 def test_resolve_http_port_honors_explicit_port(monkeypatch):

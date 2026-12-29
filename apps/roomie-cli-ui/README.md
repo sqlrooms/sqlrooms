@@ -7,7 +7,7 @@ plus ordinary editorial content. Arbitrary custom Mosaic specs are excluded;
 rendered charts and tables use physical local data. HTML query requests pass the
 host's local-read admission policy before reaching the shared query executor. Dashboard panels are limited to Mosaic charts
 and table explorers. Backing state is document-owned and is not exposed as extra
-artifacts. No assistant, provider configuration, profiles or CRDT slice is loaded.
+artifacts. No assistant, provider configuration or profiles are loaded.
 
 The **External AI** status opens connection instructions, led by the interactive
 `roomie agent setup` command, with Claude Code, Codex, and manual MCP/skill setup

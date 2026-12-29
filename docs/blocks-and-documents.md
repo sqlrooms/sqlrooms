@@ -347,7 +347,7 @@ Captions belong to the document reference. A feature's own display name belongs
 to its backing instance and should be changed through that feature's UI or
 commands.
 
-## Commands, AI, and collaboration
+## Commands and AI
 
 `createBlockDocumentCommands()` exposes validated append, move, update, and
 remove operations under `block-document.*` for palettes and other command
@@ -356,13 +356,7 @@ surfaces. Python block commands from `createPythonBlockCommands()` in
 use `createBlockDocumentCommandAiAdapter()` so tools invoke those same commands
 instead of maintaining a separate mutation path.
 
-For collaborative workspaces, `createDocumentsCrdtMirror()` from
-`@sqlrooms/crdt/documents` mirrors document configs to Loro. The room store
-remains the application-facing state model; the mirror handles synchronization
-and loop prevention. The shared mirror covers both document families and uses
-`markdownDocuments` for its Markdown state field. Experimental CRDT snapshots
-and saved AI context are not migrated across these renamings. For local
-workspace migration requirements, see the [Upgrade Guide](/upgrade-guide#sqlroomsdocuments-canonical-document-names-breaking).
+For local workspace migration requirements, see the [Upgrade Guide](/upgrade-guide#sqlroomsdocuments-canonical-document-names-breaking).
 
 See the [`@sqlrooms/blocks` API reference](/api/blocks/), the
 [`@sqlrooms/documents` API reference](/api/documents/), and

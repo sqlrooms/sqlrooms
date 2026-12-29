@@ -552,7 +552,7 @@ def main(
     experimental_sync: bool = typer.Option(
         False,
         "--experimental-sync",
-        help="Enable experimental sync (CRDT) over WebSocket (Loro). Requires the experimental capability profile.",
+        hidden=True,
     ),
     legacy_sync: bool = typer.Option(
         False,
@@ -594,7 +594,7 @@ def main(
     meta_db: str | None = typer.Option(
         None,
         "--meta-db",
-        help="Optional path to a dedicated DuckDB file for SQLRooms meta state (UI state + CRDT snapshots). If omitted, stores meta tables in the main DB.",
+        help="Optional path to a dedicated DuckDB file for SQLRooms meta state (UI state). If omitted, stores meta tables in the main DB.",
     ),
     meta_namespace: str = typer.Option(
         "__sqlrooms",
@@ -633,9 +633,11 @@ def main(
         )
         logging.getLogger().handlers = [handler]
 
-    if legacy_sync:
+    if experimental_sync or legacy_sync:
         typer.echo(
-            "--sync has been renamed to --experimental-sync and is not part of the public launch surface.",
+            "--experimental-sync and --sync were removed; shared editing is not available. "
+            "Existing sync snapshots are left untouched. Recovery steps: "
+            "https://sqlrooms.org/upgrade-guide#experimental-loro-sync-removed-breaking",
             err=True,
         )
         raise typer.Exit(code=1)
@@ -684,16 +686,6 @@ def main(
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc
 
-    if (
-        experimental_sync
-        and resolved_capability_profile != EXPERIMENTAL_CAPABILITY_PROFILE
-    ):
-        typer.echo(
-            "--experimental-sync requires --experimental or --profile experimental.",
-            err=True,
-        )
-        raise typer.Exit(code=1)
-
     resolved_db_path = db_path if db_path is not None else db_path_option
     if resolved_db_path is None or not resolved_db_path.strip():
         typer.echo(
@@ -726,7 +718,6 @@ def main(
         host=host,
         port=selected_port,
         ws_port=ws_port,
-        sync_enabled=experimental_sync,
         capability_profile=resolved_capability_profile,
         meta_db=meta_db,
         meta_namespace=meta_namespace,

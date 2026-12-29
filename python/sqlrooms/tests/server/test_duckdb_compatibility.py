@@ -12,7 +12,6 @@ import pyarrow as pa
 import pytest
 from sqlrooms.server.query import get_arrow, get_arrow_bytes, get_json
 from sqlrooms.server.runtime import DuckDBRuntime
-from sqlrooms.server.crdt.state import CrdtState
 
 
 def test_arrow_values_round_trip():
@@ -97,7 +96,6 @@ async def test_local_imports_and_metadata_reopen(tmp_path):
             return con.execute("SELECT count(*) FROM parquet_data").fetchone()
 
         assert await runtime.run_db_task(imports) == (2,)
-        await runtime.save_crdt_snapshot("room", b"snapshot")
     finally:
         await runtime.close()
     with duckdb.connect(runtime.database_path) as con:
@@ -105,29 +103,6 @@ async def test_local_imports_and_metadata_reopen(tmp_path):
         assert json.loads(
             con.execute("SELECT payload_json FROM __sqlrooms.ui_state").fetchone()[0]
         ) == {"document": {"blocks": []}}
-        assert con.execute("SELECT snapshot FROM __sqlrooms.sync_rooms").fetchone() == (
-            b"snapshot",
-        )
-
-
-@pytest.mark.asyncio
-async def test_sync_snapshot_hydrates_after_runtime_restart(tmp_path):
-    path = str(tmp_path / "sync.duckdb")
-    for iteration in range(2):
-        runtime = DuckDBRuntime(path, tmp_path, extensions=[])
-        await runtime.start()
-        sync = CrdtState(runtime)
-        try:
-            room = await sync.ensure_loaded("compatibility")
-            if iteration == 0:
-                room.doc.get_map("data").insert("value", "saved")
-                room.doc.commit()
-                room.dirty = True
-            else:
-                assert room.doc.get_map("data").get_deep_value() == {"value": "saved"}
-        finally:
-            await sync.close()
-            await runtime.close()
 
 
 @pytest.mark.asyncio

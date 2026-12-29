@@ -7,7 +7,6 @@ describe('resolveCliDevProxyConfig', () => {
       resolveCliDevProxyConfig(
         {
           wsUrl: 'ws://localhost:4273/ws/duckdb',
-          crdtWsUrl: 'ws://localhost:4273/ws/duckdb',
           apiBaseUrl: '',
           mcp: {
             enabled: true,
@@ -20,7 +19,6 @@ describe('resolveCliDevProxyConfig', () => {
       ),
     ).toMatchObject({
       wsUrl: 'ws://192.0.2.10:3100/ws/duckdb',
-      crdtWsUrl: 'ws://192.0.2.10:3100/ws/duckdb',
       apiBaseUrl: '',
       mcp: {
         url: 'http://127.0.0.1:42100/mcp',
@@ -36,7 +34,6 @@ describe('resolveCliDevProxyConfig', () => {
       }),
     ).toMatchObject({
       wsUrl: 'wss://dev.example.test:3100/ws/duckdb',
-      crdtWsUrl: 'wss://dev.example.test:3100/ws/duckdb',
     });
   });
 
@@ -55,7 +52,6 @@ describe('resolveCliDevProxyConfig', () => {
     const config = {
       apiBaseUrl: '',
       wsUrl: 'wss://tunnel.example.test/ws/duckdb',
-      crdtWsUrl: 'wss://tunnel.example.test/ws/duckdb',
     };
 
     expect(
