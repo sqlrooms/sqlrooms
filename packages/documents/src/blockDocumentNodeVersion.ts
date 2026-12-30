@@ -13,7 +13,9 @@ function hasExtraFields(node: BlockDocumentNode, schema: Schema): boolean {
     Object.keys(node).some(
       (key) => !['type', 'attrs', 'content', 'marks', 'text'].includes(key),
     ) ||
-    (node.type !== 'text' && node.text !== undefined) ||
+    (node.type === 'text'
+      ? node.content !== undefined
+      : node.text !== undefined) ||
     Object.keys(node.attrs ?? {}).some(
       (key) => !Object.hasOwn(attrs ?? {}, key),
     ) ||

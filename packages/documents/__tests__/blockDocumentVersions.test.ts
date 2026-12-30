@@ -244,6 +244,38 @@ describe('block versions in commands', () => {
     },
   );
 
+  it('protects stored content that the editor ignores on text nodes', async () => {
+    const {invoke, read, content, editAsPerson} = await setup();
+    const blockId = 'nested';
+    const block = (text: string) => ({
+      id: blockId,
+      type: 'paragraph',
+      text: [{type: 'text', text: 'Visible', content: [{type: 'text', text}]}],
+    });
+    await invoke('append-blocks', {blocks: [block('before')]});
+    const expectedVersion = await read(blockId);
+    expect(
+      await invoke('update-block', {
+        blockId,
+        expectedVersion,
+        block: block('after'),
+      }),
+    ).toMatchObject({success: true});
+
+    const before = content();
+    expect(
+      await invoke('remove-block', {blockId, expectedVersion}),
+    ).toMatchObject({
+      code: BLOCK_DOCUMENT_VERSION_CONFLICT_CODE,
+      data: {reason: 'changed'},
+    });
+    expect(content()).toBe(before);
+
+    const updated = await read(blockId);
+    editAsPerson((editor) => editor.commands.insertContentAt(1, 'My '));
+    expect(await read(blockId)).not.toBe(updated);
+  });
+
   it('returns a version with each block that is read', async () => {
     const {invoke, read} = await setup();
     const {data} = await invoke('get');
