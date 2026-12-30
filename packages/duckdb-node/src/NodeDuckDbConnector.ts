@@ -198,11 +198,12 @@ export function createNodeDuckDbConnector(
 
       const qualifiedName = buildQualifiedName(tableName, opts?.schema);
       const method = opts?.method ?? 'auto';
+      const source = literalToSQL(fileName);
 
       const sql =
         method === 'auto'
-          ? `CREATE OR REPLACE TABLE ${qualifiedName} AS SELECT * FROM '${fileName}'`
-          : `CREATE OR REPLACE TABLE ${qualifiedName} AS SELECT * FROM ${method}('${fileName}')`;
+          ? `CREATE OR REPLACE TABLE ${qualifiedName} AS SELECT * FROM ${source}`
+          : `CREATE OR REPLACE TABLE ${qualifiedName} AS SELECT * FROM ${method}(${source})`;
 
       await enqueueOperation(async () => {
         await ensureConnection().run(sql);

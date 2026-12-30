@@ -3,7 +3,12 @@ import {
   DuckDbConnector,
   createBaseDuckDbConnector,
 } from '@sqlrooms/duckdb-core';
-import {load, loadObjects, loadSpatial} from '@sqlrooms/duckdb-core';
+import {
+  literalToSQL,
+  load,
+  loadObjects,
+  loadSpatial,
+} from '@sqlrooms/duckdb-core';
 
 import {
   LoadFileOptions,
@@ -455,7 +460,7 @@ export function createWebSocketDuckDbConnector(
       if (ext === 'arrow') {
         // No dedicated insert endpoint over WS; fall back to SQL semantics.
         // Users should provide a server-accessible path.
-        const sql = `CREATE OR REPLACE TABLE ${tableName} AS SELECT * FROM read_ipc('${filePath}')`;
+        const sql = `CREATE OR REPLACE TABLE ${tableName} AS SELECT * FROM read_ipc(${literalToSQL(filePath)})`;
         await impl.executeQueryInternal?.(sql, new AbortController().signal);
         return;
       }

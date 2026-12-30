@@ -1,4 +1,7 @@
 import * as arrow from 'apache-arrow';
+import {mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {
   createNodeDuckDbConnector,
   NodeDuckDbConnector,
@@ -578,6 +581,25 @@ describe('NodeDuckDbConnector', () => {
           payload: '00FF',
         },
       ]);
+    });
+  });
+
+  describe('loadFile', () => {
+    it('should load a file whose path contains a single quote', async () => {
+      const dir = await mkdtemp(join(tmpdir(), "sqlrooms-o'brien-"));
+      const file = join(dir, "john's data.csv");
+      try {
+        await writeFile(file, 'id,name\n1,a\n2,b\n');
+        await connector.loadFile(file, 'detected');
+        await connector.loadFile(file, 'explicit', {method: 'read_csv'});
+
+        for (const name of ['detected', 'explicit']) {
+          const table = await connector.query(`SELECT * FROM ${name}`);
+          expect(table.numRows).toBe(2);
+        }
+      } finally {
+        await rm(dir, {recursive: true, force: true});
+      }
     });
   });
 
