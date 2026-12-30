@@ -82,15 +82,20 @@ must now also hide `__sqlrooms_mosaic`, or call `defaultLoadTableSchemasFilter`
 
 In a persistent database (OPFS or a file on disk), the old `mosaic.preagg_*`
 tables are no longer used, but they stay in the file and still appear in
-`db.tables`. To remove them, first check that the schema holds nothing else.
-This query lists its other tables and views in the current database, and must
+`db.tables`. Skip this cleanup if you kept `preagg: {schema: 'mosaic'}`: Mosaic
+still uses those tables.
+
+To remove them, first check that the schema holds nothing else. Mosaic names
+its cache tables `preagg_` followed by a hexadecimal hash. This query lists
+every other table and view of the schema in the current database, and must
 return no rows:
 
 ```sql
 SELECT table_name, table_type FROM information_schema.tables
 WHERE table_catalog = current_database()
   AND table_schema = 'mosaic'
-  AND NOT starts_with(table_name, 'preagg_');
+  AND NOT (table_type = 'BASE TABLE'
+           AND regexp_full_match(table_name, 'preagg_[0-9a-f]{1,8}'));
 ```
 
 Then drop the schema. `CASCADE` also drops any macros, sequences and types
