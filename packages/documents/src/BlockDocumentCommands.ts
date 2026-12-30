@@ -172,11 +172,9 @@ function createBlockDocumentMutationInputs(
     .describe(
       'Version of the block when you last read it. If the block has changed or been deleted since, the command returns a block-version-conflict and writes nothing.',
     );
-  // Cast so that one input type serves both forms; `execute` handles a missing
-  // version either way.
-  const expectedVersion = (
-    requireBlockVersions ? versionSchema : versionSchema.optional()
-  ) as z.ZodOptional<z.ZodString>;
+  const expectedVersion = requireBlockVersions
+    ? versionSchema
+    : versionSchema.optional();
   const blockSchema = configSchema
     ? z.discriminatedUnion('type', [
         BlockDocumentChartBlock.extend({
@@ -188,11 +186,16 @@ function createBlockDocumentMutationInputs(
       ])
     : BlockDocumentEditableBlock;
 
+  // Replacement IDs are ignored. Only blocks being added need their own ID.
+  const newBlockSchema = blockSchema.refine((block) => block.id.length > 0, {
+    path: ['id'],
+    message: 'Block ID cannot be empty.',
+  });
   const BlockDocumentCreateInput = z
     .object({
       title: z.string().optional().describe('Optional artifact title.'),
       blocks: z
-        .array(blockSchema)
+        .array(newBlockSchema)
         .optional()
         .describe('Initial top-level blocks.'),
       select: z
@@ -204,7 +207,7 @@ function createBlockDocumentMutationInputs(
 
   const BlockDocumentBlocksInput = z.object({
     artifactId: z.string().describe('Target block document artifact ID.'),
-    blocks: z.array(blockSchema).describe('Blocks to add.'),
+    blocks: z.array(newBlockSchema).describe('Blocks to add.'),
   });
 
   const BlockDocumentInsertBlocksInput = BlockDocumentBlocksInput.extend({
@@ -274,6 +277,7 @@ function createBlockDocumentCreateChartBlockInput({
     artifactId: z.string().describe('Target block document artifact ID.'),
     blockId: z
       .string()
+      .min(1)
       .optional()
       .describe('Optional explicit chart block ID.'),
     intent: z
@@ -315,6 +319,7 @@ const BlockDocumentCreateStatefulBlockInput = z.object({
     ),
   blockId: z
     .string()
+    .min(1)
     .optional()
     .describe('Optional explicit document block ID.'),
   blockInstanceId: z
@@ -486,12 +491,23 @@ export function createBlockDocumentCommands<
     }: {artifactId: string; blockId: string; expectedVersion?: string},
     mutationCommandId: string,
   ) => {
-    const block = findBlockById(state, artifactId, blockId);
-    if (expectedVersion !== undefined && block?.version !== expectedVersion) {
+    // A version can only authorize one node. In particular, removeBlock
+    // removes every match if an imported document contains duplicate IDs.
+    const matches =
+      state.blockDocuments
+        .getBlockDocument(artifactId)
+        ?.content.content.filter(
+          (node) => blockDocumentNodeId(node) === blockId,
+        ) ?? [];
+    const block = matches[0] && toVersionedBlock(matches[0]);
+    if (
+      expectedVersion !== undefined &&
+      (matches.length !== 1 || block?.version !== expectedVersion)
+    ) {
       return versionConflict(mutationCommandId, {
         artifactId,
         blockId,
-        reason: block ? 'changed' : 'deleted',
+        reason: matches.length ? 'changed' : 'deleted',
       });
     }
     if (!block) return missingBlock(mutationCommandId, blockId);
@@ -703,7 +719,7 @@ export function createBlockDocumentCommands<
           state,
           commandId('append-blocks'),
           artifactId,
-          blockResultData(state, artifactId, blocks),
+          blockResultData(blocks),
         );
       },
     },
@@ -735,7 +751,7 @@ export function createBlockDocumentCommands<
           artifactId,
           {
             index,
-            ...blockResultData(state, artifactId, blocks),
+            ...blockResultData(blocks),
           },
         );
       },
@@ -788,7 +804,7 @@ export function createBlockDocumentCommands<
           state,
           commandId('update-block'),
           artifactId,
-          blockResultData(state, artifactId, [replacementBlock]),
+          blockResultData([replacementBlock]),
         );
       },
     },
@@ -826,7 +842,7 @@ export function createBlockDocumentCommands<
           artifactId,
           {
             removedBlock: target.block,
-            ...blockResultData(state, artifactId, [target.block]),
+            ...blockResultData([target.block]),
           },
         );
       },
@@ -869,7 +885,7 @@ export function createBlockDocumentCommands<
           artifactId,
           {
             toIndex,
-            ...blockResultData(state, artifactId, [target.block]),
+            ...blockResultData([target.block]),
           },
         );
       },
@@ -920,7 +936,7 @@ export function createBlockDocumentCommands<
             ...(tableName !== undefined ? {tableName} : {}),
             selectionGroupId,
             caption,
-            ...blockResultData(state, artifactId, [block]),
+            ...blockResultData([block]),
           },
         );
       },
@@ -1010,7 +1026,7 @@ export function createBlockDocumentCommands<
             instanceTitle: blockTitle,
             caption,
             height: height ?? blockConfig?.defaultHeight,
-            ...blockResultData(state, artifactId, [block]),
+            ...blockResultData([block]),
           },
         );
       },
@@ -1122,15 +1138,17 @@ function findBlockById(
   return node && toVersionedBlock(node);
 }
 
-function blockResultData(
-  state: BlockDocumentCommandState,
-  artifactId: string,
-  changedBlocks: BlockDocumentBlockType[],
-) {
-  // Report each block's new version, so that a caller can change it again
-  // without another read. A removed block is returned as it was.
-  const blocks = changedBlocks.map(
-    (block) => findBlockById(state, artifactId, block.id) ?? block,
+function blockResultData(changedBlocks: BlockDocumentBlockType[]) {
+  // Preserve the command's response shape. Inserts and replacements use the
+  // same conversion as the store. Moves and removals already have the version
+  // of the original node, including fields the block DTO cannot represent.
+  const blocks = changedBlocks.map((block) =>
+    'version' in block
+      ? block
+      : {
+          ...block,
+          version: blockDocumentNodeVersion(blockDocumentBlockToNode(block)),
+        },
   );
   const blockIds = blocks.map((block) => block.id);
   const blockTypes = blocks.map((block) => block.type);

@@ -153,11 +153,106 @@ const changes = (expectedVersion: string | undefined) =>
   ] as const;
 
 describe('block versions in commands', () => {
+  it.each([
+    ['create', {blocks: [paragraph('', 'New')]}],
+    ['append-blocks', {blocks: [paragraph('', 'New')]}],
+    ['insert-blocks', {index: 0, blocks: [paragraph('', 'New')]}],
+    ['create-chart-block', {blockId: '', config: histogram}],
+    ['create-stateful-block', {blockId: '', blockType: 'dashboard'}],
+  ] as const)('rejects empty IDs before %s writes', async (suffix, input) => {
+    const {invoke, content} = await setup();
+    const before = content();
+    expect(await invoke(suffix, input)).toMatchObject({
+      success: false,
+      error: expect.stringMatching(/Block ID cannot be empty|blockId/),
+    });
+    expect(content()).toBe(before);
+  });
+
+  it('preserves the input shape of unversioned callers in mutation results', async () => {
+    const {invoke, read} = await setup();
+    const list = {
+      id: 'list',
+      type: 'list',
+      ordered: false,
+      items: [paragraph('item', 'One').text],
+    };
+    const result = await invoke('append-blocks', {blocks: [list]});
+    expect(result.data).toMatchObject({
+      block: {...list, version: await read('list')},
+    });
+  });
+
+  it('rejects removal when another stored block has the same ID', async () => {
+    const {invoke, read, setContent, content} = await setup();
+    const expectedVersion = await read('a');
+    const a = content().content[1]!;
+    setContent([
+      ...content().content,
+      {...a, attrs: {...a.attrs, caption: 'Other'}},
+    ]);
+    const before = content();
+    expect(
+      await invoke('remove-block', {blockId: 'a', expectedVersion}),
+    ).toMatchObject({
+      code: BLOCK_DOCUMENT_VERSION_CONFLICT_CODE,
+    });
+    expect(content()).toBe(before);
+  });
+
+  it.each(['node', 'nested', 'mark'])(
+    'protects unknown %s attributes on stored content',
+    async (where) => {
+      const {invoke, read, setContent, content} = await setup();
+      const attrs = (place: string, value: string) =>
+        where === place ? {custom: value} : {};
+      const quote = (value: string) => ({
+        type: 'blockquote',
+        attrs: {id: 'quote', ...attrs('node', value)},
+        content: [
+          {
+            type: 'paragraph',
+            attrs: attrs('nested', value),
+            content: [
+              {
+                type: 'text',
+                text: 'Link',
+                marks: [
+                  {
+                    type: 'link',
+                    attrs: {
+                      href: 'https://example.org',
+                      ...attrs('mark', value),
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      setContent([quote('before')]);
+      const expectedVersion = await read('quote');
+      setContent([quote('after')]);
+      const before = content();
+      expect(
+        await invoke('remove-block', {blockId: 'quote', expectedVersion}),
+      ).toMatchObject({
+        code: BLOCK_DOCUMENT_VERSION_CONFLICT_CODE,
+      });
+      expect(content()).toBe(before);
+    },
+  );
+
   it('returns a version with each block that is read', async () => {
     const {invoke, read} = await setup();
     const {data} = await invoke('get');
     const versions = (data as any).blocks.map((block: any) => block.version);
-    expect(versions).toHaveLength(3);
+    expect(versions).toEqual([
+      expect.any(String),
+      expect.any(String),
+      expect.any(String),
+    ]);
     expect(new Set(versions).size).toBe(3);
     expect(await read('a')).toBe(versions[1]);
   });
@@ -231,6 +326,27 @@ describe('block versions in commands', () => {
     ).toMatchObject({success: true});
     expect(caption('a')).toBe('Agent');
     expect(content().content[0]?.content?.[0]?.text).toBe('My Note');
+  });
+
+  it('keeps versions across editor defaults, mark ordering and joined text', async () => {
+    const {invoke, read, editAsPerson} = await setup();
+    const marks = [
+      {type: 'italic'},
+      {type: 'bold'},
+      {type: 'link', attrs: {href: 'https://example.org'}},
+    ];
+    const part = {type: 'text', text: 'word', marks};
+    const result = await invoke('append-blocks', {
+      blocks: [
+        {id: 'marked', type: 'paragraph', text: [part, part]},
+        {id: 'tasks', type: 'todo', checked: true, text: [part]},
+      ],
+    });
+    const versions = (result.data as any).affectedBlocks.map(
+      (block: any) => block.version,
+    );
+    editAsPerson((editor) => editor.commands.insertContentAt(1, 'My '));
+    expect([await read('marked'), await read('tasks')]).toEqual(versions);
   });
 
   it('does not count a move as a change', async () => {

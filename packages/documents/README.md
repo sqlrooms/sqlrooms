@@ -54,18 +54,29 @@ if (result.code === BLOCK_DOCUMENT_VERSION_CONFLICT_CODE) {
 }
 ```
 
-A successful change returns the new version in `data.block.version`. The check
-and the write happen in one synchronous step. `expectedVersion` is optional
-unless the host passes `requireBlockVersions: true` to
+Single-block mutations return the version in `data.block.version`. Removal
+returns the removed block's last version. Append and insert return all added
+blocks in `data.affectedBlocks`. Document creation returns them in `data.blocks`.
+Supply a nonempty `id` on each new block in `blocks`.
+The dedicated chart and stateful creation commands generate a `blockId` when
+omitted and reject an empty one. Replacement IDs are ignored.
+
+The check and the write happen in one synchronous step. `expectedVersion` is
+optional unless the host passes `requireBlockVersions: true` to
 `createBlockDocumentCommands`. UI code that reads nodes from the store can get
 the same version from `blockDocumentNodeVersion(node)`.
 
 The version is an opaque hash of the block's content and settings. It survives
 saving and reloading, and does not change when the block moves or when the editor
-saves the document after an edit to another block. Limits:
+fills in defaults after an edit to another block. A versioned write requires a
+unique target ID. Duplicate matches return a `changed` conflict.
 
-- It covers a whole top-level block, but not `intent`, which the editor does not
-  keep. For a stateful block it covers the reference, not the backing state.
+### Coverage and limits
+
+- The version includes nested content, marks and unknown fields. If an editor
+  save discards unrecognized fields, that loss counts as a change.
+- The editor drops top-level `intent`, so the version excludes it. For a
+  stateful block the version covers only the reference and its settings.
 - Retrying an update that changed the block returns a conflict. Retrying an
   update that changed nothing, or a move, succeeds again.
 - Pasting a copy above its original gives the copy the original's ID. The

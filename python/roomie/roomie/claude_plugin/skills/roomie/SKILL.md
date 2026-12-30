@@ -13,7 +13,9 @@ only top-level artifact. Create it with block-document.create. Use
 block-document.create-chart-block for a Mosaic ChartConfig; use
 block-document.create-stateful-block with data-table, dashboard, or html-app.
 Blocks are document-owned; preserve their blockInstanceId when revising them.
-Always supply a unique blockId when creating a block, also where it is optional.
+Give each new block a unique, nonempty ID within its document. Use id on each
+entry in blocks for create, append-blocks and insert-blocks. Supply blockId for
+create-chart-block and create-stateful-block even when optional.
 If the response is lost, look for that ID in the document to see if it was added.
 
 The person may edit the document while you work. block-document.get and
