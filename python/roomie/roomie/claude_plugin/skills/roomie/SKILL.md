@@ -13,6 +13,24 @@ only top-level artifact. Create it with block-document.create. Use
 block-document.create-chart-block for a Mosaic ChartConfig; use
 block-document.create-stateful-block with data-table, dashboard, or html-app.
 Blocks are document-owned; preserve their blockInstanceId when revising them.
+Give each new block a unique, nonempty ID within its document. Use id on each
+entry in blocks for create, append-blocks and insert-blocks. Supply blockId for
+create-chart-block and create-stateful-block even when optional.
+If the response is lost, look for that ID in the document to see if it was added.
+
+The person may edit the document while you work. block-document.get and
+block-document.inspect-block return a version with each block. Pass the version of
+the block you based your change on as expectedVersion to
+block-document.update-block, block-document.remove-block and
+block-document.move-block. They reject calls without it. Successful changes return
+the block's new version in data.block.version; use it for your next change.
+A block-version-conflict means that the person or another agent changed or deleted
+the block since you read it, and nothing was written. Read the block again and
+reconsider your change: keep their edits, and ask if the two conflict. Never
+resend the old change with only the version replaced, and do not recreate a
+deleted block unless asked. Versions cover the block in the document, not the
+contents of dashboards, data tables and HTML apps: read those again before
+changing them.
 Use dashboard.\* commands for chart/table panels, data-table.configure for column
 and sort preferences, and html-app.write-revision and revision commands for HTML.
 HTML apps use /index.html and the existing sandboxed query bridge. Do not request

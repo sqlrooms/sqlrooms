@@ -1,13 +1,5 @@
-import Link from '@tiptap/extension-link';
-import {Table} from '@tiptap/extension-table';
-import TableCell from '@tiptap/extension-table-cell';
-import TableHeader from '@tiptap/extension-table-header';
-import TableRow from '@tiptap/extension-table-row';
-import TaskItem from '@tiptap/extension-task-item';
-import TaskList from '@tiptap/extension-task-list';
 import {Editor, useEditor} from '@tiptap/react';
 import {NodeSelection} from '@tiptap/pm/state';
-import StarterKit from '@tiptap/starter-kit';
 import {
   type FC,
   type PropsWithChildren,
@@ -18,22 +10,11 @@ import {
 import type {BlockDocumentContent} from '../BlockDocumentSliceConfig';
 import type {DocumentAsset} from '../DocumentAsset';
 import {useBlockSettingsStore} from '../block-settings/useBlockSettingsStore';
-import {BlockDocumentUndoRedo} from './blockDocumentHistory';
 import {applyExternalDocument} from './applyExternalDocument';
 import {BLOCK_DOCUMENT_CONTENT_CLASS_NAME} from './blockDocumentLayout';
 import {restoreTextSelection} from './restoreTextSelection';
-import {
-  BlockDocumentBlockIdExtension,
-  getBlockNodeExtensionNames,
-} from './extensions/BlockDocumentBlockIdExtension';
-import {BlockDocumentChartImageNode} from './extensions/BlockDocumentChartImageNode';
-import {BlockDocumentChartNode} from './extensions/BlockDocumentChartNode';
-import {BlockDocumentImageNode} from './extensions/BlockDocumentImageNode';
-import {BlockDocumentStatefulBlockNode} from './extensions/BlockDocumentStatefulBlockNode';
-import {
-  BLOCK_DOCUMENT_TITLE_NODE_NAME,
-  BlockDocumentTitleNode,
-} from './extensions/BlockDocumentTitleNode';
+import {BLOCK_DOCUMENT_TITLE_NODE_NAME} from './extensions/BlockDocumentTitleNode';
+import {createBlockDocumentExtensions} from './extensions/createBlockDocumentExtensions';
 import {
   BlockDocumentEditorContext,
   type BlockDocumentEditorChangeHandler,
@@ -208,32 +189,7 @@ export const BlockDocumentEditorRoot: FC<BlockDocumentEditorRootProps> = ({
   );
   const editorValueKey = stableStringify(editorValue);
 
-  const extensions = useMemo(() => {
-    const documentExtensions = [
-      StarterKit.configure({link: false, undoRedo: false}),
-      BlockDocumentUndoRedo,
-      BlockDocumentTitleNode,
-      Link.configure({openOnClick: false}),
-      TaskList,
-      TaskItem.configure({nested: true}),
-      Table.configure({resizable: true}),
-      TableRow,
-      TableHeader,
-      TableCell,
-      BlockDocumentImageNode,
-      BlockDocumentChartImageNode,
-      BlockDocumentChartNode,
-      BlockDocumentStatefulBlockNode,
-    ];
-    return [
-      BlockDocumentBlockIdExtension.configure({
-        types: getBlockNodeExtensionNames(documentExtensions).filter(
-          (name) => name !== BLOCK_DOCUMENT_TITLE_NODE_NAME,
-        ),
-      }),
-      ...documentExtensions,
-    ];
-  }, []);
+  const extensions = useMemo(() => createBlockDocumentExtensions(), []);
 
   const editor = useEditor(
     {

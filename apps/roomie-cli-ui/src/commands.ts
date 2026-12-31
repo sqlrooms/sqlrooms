@@ -79,6 +79,7 @@ export function createRoomieCommands(options: {
       commandGroup: 'Document',
       allowedBlockTypes: [...EDITORIAL_BLOCKS, 'chart', 'statefulBlock'],
       statefulBlockTypes: blockTypes,
+      requireBlockVersions: true,
     }),
     ...createMosaicDashboardCommands<RoomState>(),
     ...createHtmlAppRevisionCommands<RoomState>({

@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {getTableIdentity} from '@sqlrooms/duckdb';
 import {authorizedFetch} from './auth';
 import {connector, roomStore, useRoomStore} from './store';
-import {documentBlocks} from './Document';
+import {documentBlocks, documentBlockVersion} from './Document';
 
 /** Manual commands use the same registry and schema validation as MCP. */
 export function CommandDialog({
@@ -21,16 +21,22 @@ export function CommandDialog({
   const [busy, setBusy] = useState(false);
   const [path, setPath] = useState('');
   const [result, setResult] = useState('');
-  const [selected, setSelected] = useState('');
+  // Document selection can change under an open dialog. Block IDs are local
+  // to a document, and identical blocks can have identical versions.
+  const [currentId] = useState(
+    () => roomStore.getState().artifacts.config.currentArtifactId,
+  );
+  const [chosen, setChosen] =
+    useState<ReturnType<typeof documentBlocks>[number]>();
+  // Version of the selected block when its content was loaded for editing.
+  const [version, setVersion] = useState<string>();
   const [name, setName] = useState('');
   const tables = useRoomStore((s) => s.db.tables);
   const [tableName, setTableName] = useState(
     tables[0] ? getTableIdentity(tables[0].table) : '',
   );
   const [field, setField] = useState(tables[0]?.columns[0]?.name ?? '');
-  const currentId = roomStore.getState().artifacts.config.currentArtifactId;
   const blocks = currentId ? documentBlocks(currentId) : [];
-  const chosen = blocks.find((b) => b.id === selected);
   const isCreate = command?.startsWith('block-document.create-');
   const isEdit = title === 'Edit document blocks';
   const call = async (id: string, args: unknown) => {
@@ -88,6 +94,7 @@ export function CommandDialog({
           await call('block-document.update-block', {
             artifactId: currentId,
             blockId: chosen.id,
+            expectedVersion: version,
             block: JSON.parse(text),
           });
       } else if (command) {
@@ -219,10 +226,20 @@ export function CommandDialog({
               <select
                 aria-label="Select block"
                 className="w-full"
-                value={selected}
+                value={chosen?.id ?? ''}
                 onChange={(e) => {
-                  const block = blocks.find((b) => b.id === e.target.value);
-                  setSelected(e.target.value);
+                  // Read the content and its version together. The list from the
+                  // last render may be older than the stored document.
+                  const block = currentId
+                    ? documentBlocks(currentId).find(
+                        (b) => b.id === e.target.value,
+                      )
+                    : undefined;
+                  setChosen(block);
+                  setVersion(
+                    currentId &&
+                      documentBlockVersion(currentId, e.target.value),
+                  );
                   if (
                     block?.type === 'statefulBlock' &&
                     block.blockType === 'html-app'
