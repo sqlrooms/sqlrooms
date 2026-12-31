@@ -32,6 +32,7 @@ const SKILL_FILES = [
   'references/documents.md',
   'references/charts.md',
   'references/maps.md',
+  'references/analysis.md',
 ];
 
 /** Builds the selected harness with the SQLRooms skill, plugin and policy. */

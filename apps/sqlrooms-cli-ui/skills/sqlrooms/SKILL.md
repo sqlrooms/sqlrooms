@@ -2,7 +2,7 @@
 name: sqlrooms
 description: Create and edit SQLRooms documents, charts, and maps through a connected SQLRooms MCP workspace. Use for workspace authoring, not repository code changes.
 metadata:
-  version: '7'
+  version: '8'
 ---
 
 Use the SQLRooms MCP tools to operate the live workspace. SQLRooms owns data and
@@ -61,6 +61,7 @@ cancelled request is not permission to try a different route.
    with `get_command`. Invoke them through `execute_command`.
 3. Read [documents](references/documents.md) before authoring. For visualization
    work also read [charts](references/charts.md) and [maps](references/maps.md).
+   When several views answer one question, read [analysis](references/analysis.md).
 4. Read the existing document before mutation. Pass explicit IDs on every targeted
    operation. Retain unrelated blocks, map resources, IDs, and configuration.
 5. Verify using document/map read commands and bounded data queries. Tool failures
