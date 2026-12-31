@@ -39,10 +39,11 @@ export function load(
     ...file
   } = options;
   const params = parameters({...defaults, ...file});
+  const source = literalToSQL(fileName);
   const read =
     method === 'auto'
-      ? `'${fileName}'${params ? ', ' + params : ''}`
-      : `${method}('${fileName}'${params ? ', ' + params : ''})`;
+      ? `${source}${params ? ', ' + params : ''}`
+      : `${method}(${source}${params ? ', ' + params : ''})`;
   const filter = where ? ` WHERE ${where}` : '';
   const query = `SELECT ${select.join(', ')} FROM ${read}${filter}`;
   return (
@@ -186,7 +187,7 @@ function toDuckDBValue(value: unknown): string {
     case 'boolean':
       return String(value);
     case 'string':
-      return `'${value}'`;
+      return literalToSQL(value);
     case 'undefined':
     case 'object':
       if (value == null) {
@@ -197,7 +198,7 @@ function toDuckDBValue(value: unknown): string {
         return (
           '{' +
           Object.entries(value)
-            .map(([k, v]) => `'${k}': ${toDuckDBValue(v)}`)
+            .map(([k, v]) => `${literalToSQL(k)}: ${toDuckDBValue(v)}`)
             .join(', ') +
           '}'
         );
