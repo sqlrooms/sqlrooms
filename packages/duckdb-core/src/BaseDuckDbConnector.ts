@@ -11,10 +11,42 @@ import {createJsonRowAccessor} from './typedRowAccessor';
 export interface BaseDuckDbConnectorOptions {
   dbPath?: string;
   initializationQuery?: string;
+  /**
+   * Optional hook invoked once per connector initialization lifecycle, after
+   * the underlying connection is open and `initializationQuery` has completed,
+   * and before `initialize()` resolves.
+   *
+   * Use this for multi-statement setup that needs per-statement error handling
+   * (such as optional extensions or idempotent migrations) or programmatic
+   * post-open work.
+   *
+   * If `onInitialized` throws, the underlying connection remains open and the
+   * next `initialize()` call retries only `onInitialized` without re-running
+   * `initializeInternal()` or `initializationQuery`. Calling `destroy()` resets
+   * initialization state so a subsequent `initialize()` runs both stages again.
+   *
+   * `context.signal` aborts when `destroy()` is called. `initialize()` then
+   * rejects at once, but the hook itself keeps running: pass the signal to
+   * `connector.query()` and check it between steps, or a late step can run on
+   * the connection opened by the next `initialize()`.
+   *
+   * Do not await `connector.initialize()` inside `onInitialized`, directly or
+   * through a DuckDB slice method such as `db.getConnector()` or
+   * `db.refreshTableSchemas()`: it waits for this hook and never resolves.
+   */
+  onInitialized?: (
+    connector: DuckDbConnector,
+    context: {signal: AbortSignal},
+  ) => Promise<void> | void;
 }
 
 export interface BaseDuckDbConnectorImpl {
-  initializeInternal?(): Promise<void>;
+  /**
+   * Opens the underlying connection. `signal` aborts when `destroy()` is called
+   * during the open. `destroy()` waits for this promise before it calls
+   * `destroyInternal()`, so reject on abort if the open can hang.
+   */
+  initializeInternal?(signal: AbortSignal): Promise<void>;
   destroyInternal?(): Promise<void>;
   executeQueryInternal<T extends arrow.TypeMap = any>(
     query: string,
@@ -39,25 +71,70 @@ export interface BaseDuckDbConnectorImpl {
   ): Promise<void>;
 }
 
+/**
+ * Settles like `promise`, or rejects with `signal.reason` once `signal` aborts.
+ *
+ * @internal
+ */
+export function rejectOnAbort<T>(
+  promise: Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      if (signal.aborted) reject(signal.reason);
+      signal.addEventListener('abort', () => reject(signal.reason), {
+        once: true,
+      });
+    }),
+  ]);
+}
+
 export function createBaseDuckDbConnector(
   {
     dbPath = ':memory:',
     initializationQuery = '',
+    onInitialized,
   }: BaseDuckDbConnectorOptions = {},
   impl: BaseDuckDbConnectorImpl,
 ): DuckDbConnector {
   const state = {
     dbPath,
     initializationQuery,
+    internalInitialized: false,
+    internalInitializing: null as Promise<void> | null,
     initialized: false,
     initializing: null as Promise<void> | null,
+    initController: null as AbortController | null,
+    destroying: null as Promise<void> | null,
     activeQueries: new Map<string, AbortController>(),
   };
 
   const ensureInitialized = async () => {
-    if (!state.initialized && state.initializing) {
-      await state.initializing;
+    if (!state.internalInitialized && state.internalInitializing) {
+      await state.internalInitializing;
     }
+  };
+
+  const open = async (signal: AbortSignal) => {
+    // The connection being closed and the new one share the connector's state.
+    if (state.destroying) await state.destroying;
+    signal.throwIfAborted();
+    await impl.initializeInternal?.(signal);
+    signal.throwIfAborted();
+    if (initializationQuery) {
+      try {
+        await impl.executeQueryInternal(initializationQuery, signal);
+      } catch (err) {
+        // The next initialize() opens again, so do not leave this one open.
+        // After an abort, destroy() closes it.
+        if (!signal.aborted) await impl.destroyInternal?.().catch(() => {});
+        throw err;
+      }
+      signal.throwIfAborted();
+    }
+    state.internalInitialized = true;
   };
 
   const initialize = async () => {
@@ -67,28 +144,57 @@ export function createBaseDuckDbConnector(
     if (state.initializing) {
       return state.initializing;
     }
-    state.initializing = (async () => {
-      await impl.initializeInternal?.();
-      if (initializationQuery) {
-        await impl.executeQueryInternal(
-          initializationQuery,
-          new AbortController().signal,
-        );
+    const controller = new AbortController();
+    const {signal} = controller;
+    state.initController = controller;
+    const steps = (async () => {
+      if (!state.internalInitialized) {
+        const opening = open(signal).finally(() => {
+          if (state.internalInitializing === opening) {
+            state.internalInitializing = null;
+          }
+        });
+        state.internalInitializing = opening;
+        await opening;
       }
+      await onInitialized?.(connector, {signal});
+      signal.throwIfAborted();
       state.initialized = true;
-      state.initializing = null;
-    })().catch((err) => {
-      state.initialized = false;
-      state.initializing = null;
-      throw err;
+    })();
+    const run = rejectOnAbort(steps, signal).finally(() => {
+      if (state.initializing === run) {
+        state.initializing = null;
+      }
     });
-    return state.initializing;
+    state.initializing = run;
+    return run;
   };
 
   const destroy = async () => {
-    await impl.destroyInternal?.();
     state.initialized = false;
+    state.internalInitialized = false;
     state.initializing = null;
+    state.initController?.abort(
+      new Error('DuckDB connector was destroyed during initialization'),
+    );
+    state.initController = null;
+    const previous = state.destroying;
+    const opening = state.internalInitializing;
+    const run = (async () => {
+      if (previous) await previous;
+      // Closing before the open settles would miss what it still creates.
+      if (opening) await opening.catch(() => {});
+      await impl.destroyInternal?.();
+    })();
+    const settled = run
+      .catch(() => {})
+      .then(() => {
+        if (state.destroying === settled) {
+          state.destroying = null;
+        }
+      });
+    state.destroying = settled;
+    return run;
   };
 
   const generateQueryId = () =>
@@ -205,7 +311,7 @@ export function createBaseDuckDbConnector(
     await query(loadObjectsSql(tableName, file, opts));
   };
 
-  return {
+  const connector: DuckDbConnector = {
     initialize,
     destroy,
     execute,
@@ -215,4 +321,6 @@ export function createBaseDuckDbConnector(
     loadArrow,
     loadObjects,
   };
+
+  return connector;
 }

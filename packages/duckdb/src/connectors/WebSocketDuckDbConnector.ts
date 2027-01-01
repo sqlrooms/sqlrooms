@@ -2,6 +2,7 @@ import {
   BaseDuckDbConnectorImpl,
   DuckDbConnector,
   createBaseDuckDbConnector,
+  rejectOnAbort,
 } from '@sqlrooms/duckdb-core';
 import {
   literalToSQL,
@@ -31,6 +32,24 @@ export interface WebSocketDuckDbConnectorOptions {
 
   /** SQL to run after initialization */
   initializationQuery?: string;
+
+  /**
+   * Optional hook invoked once per `initialize()` lifecycle (reset on
+   * `destroy()`), after the socket is connected and `initializationQuery` has
+   * completed.
+   *
+   * Does not re-run when the socket reopens. `initializationQuery` re-runs only
+   * on an explicit `reconnect()`, not when a query reopens a dropped socket; use
+   * `onConnectionStatusChange` to react to every reopen.
+   *
+   * `context.signal` aborts on `destroy()`. Do not await
+   * `connector.initialize()` or DuckDB slice methods such as
+   * `db.getConnector()` inside this hook: they wait for it and never resolve.
+   */
+  onInitialized?: (
+    connector: WebSocketDuckDbConnector,
+    context: {signal: AbortSignal},
+  ) => Promise<void> | void;
 
   /** Optional handler for server notifications `{ type: 'notify', payload }` */
   onNotification?: (payload: any) => void;
@@ -74,8 +93,8 @@ export interface WebSocketDuckDbConnector extends DuckDbConnector {
   ): () => void;
 
   /**
-   * Reopen the persistent WebSocket and rerun connector initialization SQL
-   * without destroying the connector instance.
+   * Reopen the persistent WebSocket and rerun `initializationQuery` without
+   * destroying the connector instance (does not re-run `onInitialized`).
    */
   reconnect(): Promise<void>;
 }
@@ -103,6 +122,7 @@ export function createWebSocketDuckDbConnector(
   const {
     wsUrl = 'ws://localhost:4000',
     initializationQuery = '',
+    onInitialized,
     subscribeChannels,
     authToken,
   } = options;
@@ -372,8 +392,8 @@ export function createWebSocketDuckDbConnector(
   };
 
   const impl: BaseDuckDbConnectorImpl = {
-    async initializeInternal() {
-      await ensureSocket();
+    async initializeInternal(signal) {
+      await rejectOnAbort(ensureSocket(), signal);
       // Subscribe on initialize, too (if socket was already open)
       resubscribe();
     },
@@ -527,11 +547,16 @@ export function createWebSocketDuckDbConnector(
   };
 
   const base = createBaseDuckDbConnector(
-    {initializationQuery: initializationQuery},
+    {
+      initializationQuery: initializationQuery,
+      onInitialized: onInitialized
+        ? (_, context) => onInitialized(connector, context)
+        : undefined,
+    },
     impl,
   );
 
-  return {
+  const connector: WebSocketDuckDbConnector = {
     ...base,
     get type() {
       return 'ws' as const;
@@ -555,4 +580,6 @@ export function createWebSocketDuckDbConnector(
       }
     },
   };
+
+  return connector;
 }

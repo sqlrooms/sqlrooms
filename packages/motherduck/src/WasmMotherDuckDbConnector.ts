@@ -3,6 +3,7 @@ import {
   BaseDuckDbConnectorImpl,
   createBaseDuckDbConnector,
   DuckDbConnector,
+  rejectOnAbort,
 } from '@sqlrooms/duckdb';
 import * as arrow from 'apache-arrow';
 import {RecordBatch} from 'apache-arrow';
@@ -21,6 +22,22 @@ export function isWasmMotherDuckDbConnector(
 
 export interface WasmMotherDuckDbConnectorOptions extends MDConnectionParams {
   initializationQuery?: string;
+  /**
+   * Optional hook invoked once per connector initialization lifecycle, after
+   * the MotherDuck connection is ready and `initializationQuery` has completed,
+   * and before `initialize()` resolves.
+   *
+   * Receives the initialized `WasmMotherDuckDbConnector` (with
+   * `getConnection()` available).
+   *
+   * `context.signal` aborts on `destroy()`. Do not await
+   * `connector.initialize()` or DuckDB slice methods such as
+   * `db.getConnector()` inside this hook: they wait for it and never resolve.
+   */
+  onInitialized?: (
+    connector: WasmMotherDuckDbConnector,
+    context: {signal: AbortSignal},
+  ) => Promise<void> | void;
 }
 
 export interface WasmMotherDuckDbConnector extends DuckDbConnector {
@@ -31,13 +48,13 @@ export interface WasmMotherDuckDbConnector extends DuckDbConnector {
 export function createWasmMotherDuckDbConnector(
   options: WasmMotherDuckDbConnectorOptions,
 ): WasmMotherDuckDbConnector {
-  const {initializationQuery = '', ...params} = options;
+  const {initializationQuery = '', onInitialized, ...params} = options;
   let connection: MDConnection | null = null;
 
   const impl: BaseDuckDbConnectorImpl = {
-    async initializeInternal() {
+    async initializeInternal(signal) {
       connection = MDConnection.create(params);
-      await connection.isInitialized();
+      await rejectOnAbort(connection.isInitialized(), signal);
     },
 
     async destroyInternal() {
@@ -83,9 +100,17 @@ export function createWasmMotherDuckDbConnector(
     },
   };
 
-  const base = createBaseDuckDbConnector({initializationQuery}, impl);
+  const base = createBaseDuckDbConnector(
+    {
+      initializationQuery,
+      onInitialized: onInitialized
+        ? (_, context) => onInitialized(connector, context)
+        : undefined,
+    },
+    impl,
+  );
 
-  return {
+  const connector: WasmMotherDuckDbConnector = {
     ...base,
     getConnection() {
       if (!connection) {
@@ -97,4 +122,6 @@ export function createWasmMotherDuckDbConnector(
       return 'wasm-motherduck' as const;
     },
   };
+
+  return connector;
 }

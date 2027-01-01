@@ -8,6 +8,7 @@ import {
   load,
   loadObjects as loadObjectsSql,
   loadSpatial,
+  rejectOnAbort,
 } from '@sqlrooms/duckdb-core';
 import {
   LoadFileOptions,
@@ -48,6 +49,22 @@ export interface WasmDuckDbConnectorOptions extends duckdb.DuckDBConfig {
   /** @deprecated use `path` instead */
   dbPath?: string;
   initializationQuery?: string;
+  /**
+   * Optional hook invoked once per connector initialization lifecycle, after
+   * the DuckDB-Wasm instance is open and `initializationQuery` has completed,
+   * and before `initialize()` resolves.
+   *
+   * Receives the initialized `WasmDuckDbConnector` (with `getDb()` and
+   * `getConnection()` available).
+   *
+   * `context.signal` aborts on `destroy()`. Do not await
+   * `connector.initialize()` or DuckDB slice methods such as
+   * `db.getConnector()` inside this hook: they wait for it and never resolve.
+   */
+  onInitialized?: (
+    connector: WasmDuckDbConnector,
+    context: {signal: AbortSignal},
+  ) => Promise<void> | void;
   logging?: boolean;
   /**
    * DuckDB bundles to use. Defaults to jsDelivr bundles. To use locally
@@ -77,6 +94,7 @@ export function createWasmDuckDbConnector(
   const {
     logging = false,
     initializationQuery = '',
+    onInitialized,
     dbPath = ':memory:',
     bundles = duckdb.getJsDelivrBundles(),
     ...restConfig
@@ -87,13 +105,14 @@ export function createWasmDuckDbConnector(
   let worker: Worker | null = null;
 
   const impl: BaseDuckDbConnectorImpl = {
-    async initializeInternal() {
+    async initializeInternal(signal) {
       if (!globalThis.Worker) {
         throw new Error('No Worker support in this environment');
       }
       try {
         const allBundles = bundles;
         const bestBundle = await duckdb.selectBundle(allBundles);
+        signal.throwIfAborted();
         if (!bestBundle.mainWorker) {
           throw new Error('No best bundle found for DuckDB worker');
         }
@@ -124,15 +143,18 @@ export function createWasmDuckDbConnector(
         const pthreadWorker = bestBundle.pthreadWorker
           ? new URL(bestBundle.pthreadWorker, globalThis.location.origin).href
           : undefined;
-        await db.instantiate(mainModule, pthreadWorker);
+        await rejectOnAbort(db.instantiate(mainModule, pthreadWorker), signal);
         URL.revokeObjectURL(workerUrl);
 
-        await db.open({
-          ...restConfig,
-          path: restConfig.path ?? dbPath,
-        });
+        await rejectOnAbort(
+          db.open({
+            ...restConfig,
+            path: restConfig.path ?? dbPath,
+          }),
+          signal,
+        );
 
-        conn = await db.connect();
+        conn = await rejectOnAbort(db.connect(), signal);
       } catch (err) {
         if (conn) {
           try {
@@ -326,7 +348,16 @@ export function createWasmDuckDbConnector(
     },
   };
 
-  const base = createBaseDuckDbConnector({dbPath, initializationQuery}, impl);
+  const base = createBaseDuckDbConnector(
+    {
+      dbPath,
+      initializationQuery,
+      onInitialized: onInitialized
+        ? (_, context) => onInitialized(connector, context)
+        : undefined,
+    },
+    impl,
+  );
 
   async function withTempRegisteredFile(
     file: string | File,
@@ -359,7 +390,7 @@ export function createWasmDuckDbConnector(
     }
   }
 
-  return {
+  const connector: WasmDuckDbConnector = {
     ...base,
     getDb() {
       if (!db) {
@@ -377,4 +408,6 @@ export function createWasmDuckDbConnector(
       return 'wasm' as const;
     },
   };
+
+  return connector;
 }

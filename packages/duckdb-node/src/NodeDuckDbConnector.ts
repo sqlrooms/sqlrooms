@@ -33,6 +33,23 @@ export interface NodeDuckDbConnectorOptions {
   initializationQuery?: string;
 
   /**
+   * Optional hook invoked once per connector initialization lifecycle, after
+   * the DuckDB instance is open and `initializationQuery` has completed, and
+   * before `initialize()` resolves.
+   *
+   * Receives the initialized `NodeDuckDbConnector` (with `getInstance()` and
+   * `getConnection()` available).
+   *
+   * `context.signal` aborts on `destroy()`. Do not await
+   * `connector.initialize()` or DuckDB slice methods such as
+   * `db.getConnector()` inside this hook: they wait for it and never resolve.
+   */
+  onInitialized?: (
+    connector: NodeDuckDbConnector,
+    context: {signal: AbortSignal},
+  ) => Promise<void> | void;
+
+  /**
    * Configuration options passed to DuckDB instance.
    */
   config?: Record<string, string>;
@@ -74,7 +91,12 @@ export interface NodeDuckDbConnector extends DuckDbConnector {
 export function createNodeDuckDbConnector(
   options: NodeDuckDbConnectorOptions = {},
 ): NodeDuckDbConnector {
-  const {dbPath = ':memory:', initializationQuery = '', config = {}} = options;
+  const {
+    dbPath = ':memory:',
+    initializationQuery = '',
+    onInitialized,
+    config = {},
+  } = options;
 
   let instance: DuckDBInstance | null = null;
   let connection: DuckDBConnection | null = null;
@@ -212,7 +234,13 @@ export function createNodeDuckDbConnector(
   };
 
   const baseConnector = createBaseDuckDbConnector(
-    {dbPath, initializationQuery},
+    {
+      dbPath,
+      initializationQuery,
+      onInitialized: onInitialized
+        ? (_, context) => onInitialized(connector, context)
+        : undefined,
+    },
     impl,
   );
 
@@ -233,7 +261,7 @@ export function createNodeDuckDbConnector(
     return destroyPromise;
   };
 
-  return {
+  const connector: NodeDuckDbConnector = {
     ...baseConnector,
     initialize,
     destroy,
@@ -247,4 +275,6 @@ export function createNodeDuckDbConnector(
       return ensureConnection();
     },
   };
+
+  return connector;
 }

@@ -37,6 +37,7 @@ export function createStore(mdToken: string) {
 
 - MotherDuck WASM client connection params (for example `mdToken`)
 - optional `initializationQuery` string to run at connector init
+- optional `onInitialized` hook `(connector: WasmMotherDuckDbConnector, context: {signal: AbortSignal}) => Promise<void> | void` invoked once per `initialize()` lifecycle after `initializationQuery` completes (reset on `destroy()`, which also aborts `signal`)
 
 ## Type guard and advanced access
 

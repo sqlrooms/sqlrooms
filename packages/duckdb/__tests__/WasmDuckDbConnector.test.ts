@@ -36,3 +36,67 @@ describe('WasmDuckDbConnector temp objects', () => {
     ).rejects.toThrow('DuckDB connection not initialized');
   });
 });
+
+describe('WasmDuckDbConnector destroy() during initialize()', () => {
+  // A worker that never answers, like one whose script failed to load.
+  class SilentWorker {
+    static instances: SilentWorker[] = [];
+    terminated = false;
+    constructor() {
+      SilentWorker.instances.push(this);
+    }
+    addEventListener() {}
+    removeEventListener() {}
+    postMessage() {}
+    terminate() {
+      this.terminated = true;
+    }
+  }
+
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const original = {
+    Worker: globals.Worker,
+    window: globals.window,
+    location: globals.location,
+  };
+  const bundles = {
+    mvp: {mainModule: '/duckdb.wasm', mainWorker: '/duckdb.worker.js'},
+  };
+  const destroyedError = 'DuckDB connector was destroyed during initialization';
+
+  beforeEach(() => {
+    SilentWorker.instances = [];
+    globals.Worker = SilentWorker;
+    globals.window = globalThis;
+    globals.location = {origin: 'http://localhost'};
+  });
+
+  afterEach(() => {
+    Object.assign(globals, original);
+  });
+
+  it('rejects initialize() and terminates the worker', async () => {
+    const connector = createWasmDuckDbConnector({bundles});
+    const initPromise = connector.initialize();
+    initPromise.catch(() => {});
+    while (SilentWorker.instances.length === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    await connector.destroy();
+
+    await expect(initPromise).rejects.toThrow(destroyedError);
+    expect(SilentWorker.instances.map((w) => w.terminated)).toEqual([true]);
+  });
+
+  it('does not start a worker after destroy()', async () => {
+    const connector = createWasmDuckDbConnector({bundles});
+    const initPromise = connector.initialize();
+    initPromise.catch(() => {});
+
+    await connector.destroy();
+
+    await expect(initPromise).rejects.toThrow(destroyedError);
+    expect(SilentWorker.instances).toEqual([]);
+  });
+});
