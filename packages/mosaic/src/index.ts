@@ -37,6 +37,7 @@ export {
 export {
   createDefaultMosaicConfig,
   createMosaicSlice,
+  DEFAULT_MOSAIC_PREAGG_SCHEMA,
   MosaicSliceConfig,
   type CreateCoordinatorMosaicSliceProps,
   type CreateDuckDbMosaicSliceProps,

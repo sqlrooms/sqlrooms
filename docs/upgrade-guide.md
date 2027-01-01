@@ -60,6 +60,51 @@ it with `loadTableSchemasFilter`/`loadSchemaCatalogFilter`. If you read a temp
 table only through Mosaic, create it with
 `connector.getConnection().query('CREATE TEMP TABLE ...')`.
 
+### `@sqlrooms/mosaic`: pre-aggregate tables default to `__sqlrooms_mosaic`
+
+When `createMosaicSlice()` is backed by the room's DuckDB slice, Mosaic's
+`preagg_*` cache tables are now written to the `__sqlrooms_mosaic` schema
+(`DEFAULT_MOSAIC_PREAGG_SCHEMA`) instead of `mosaic`. The default
+`@sqlrooms/duckdb` filters hide that schema, so the tables no longer appear in
+`db.tables` or `db.schemaTrees`. A caller-supplied `coordinator` and an explicit
+`preagg.schema` are unchanged.
+
+To keep the previous schema:
+
+```ts
+createMosaicSlice({preagg: {schema: 'mosaic'}});
+```
+
+If you pass your own `loadTableSchemasFilter` or `loadSchemaCatalogFilter`, it
+replaces the default filter. A filter that hides the `mosaic` schema by name
+must now also hide `__sqlrooms_mosaic`, or call `defaultLoadTableSchemasFilter`
+/ `defaultLoadSchemaCatalogFilter` first.
+
+In a persistent database (OPFS or a file on disk), the old `mosaic.preagg_*`
+tables are no longer used, but they stay in the file and still appear in
+`db.tables`. Skip this cleanup if you kept `preagg: {schema: 'mosaic'}`: Mosaic
+still uses those tables.
+
+To remove them, first check that the schema holds nothing else. Mosaic names
+its cache tables `preagg_` followed by a hexadecimal hash. This query lists
+every other table and view of the schema in the current database, and must
+return no rows:
+
+```sql
+SELECT table_name, table_type FROM information_schema.tables
+WHERE table_catalog = current_database()
+  AND table_schema = 'mosaic'
+  AND NOT (table_type = 'BASE TABLE'
+           AND regexp_full_match(table_name, 'preagg_[0-9a-f]{1,8}'));
+```
+
+Then drop the schema. `CASCADE` also drops any macros, sequences and types
+defined in it:
+
+```sql
+DROP SCHEMA IF EXISTS mosaic CASCADE;
+```
+
 ### `@sqlrooms/duckdb`, `@sqlrooms/ai`, `@sqlrooms/mcp`: one hidden-name check
 
 The data source panel, `db.tables` and the agent table tools now share
