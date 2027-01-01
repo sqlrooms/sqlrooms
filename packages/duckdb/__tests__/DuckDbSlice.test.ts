@@ -9,6 +9,7 @@ import {
 import {createBaseRoomSlice, BaseRoomStoreState} from '@sqlrooms/room-store';
 import * as arrow from 'apache-arrow';
 import {
+  type DataTable,
   DuckDbConnector,
   getTableIdentity,
   makeQualifiedTableName,
@@ -863,6 +864,64 @@ describe('DuckDbSlice', () => {
 
       expect(result.numRows).toBe(1);
     });
+
+    it('re-runs an in-flight query when the version changes', async () => {
+      const sql = 'SELECT val FROM metrics';
+      const connector = createNodeDuckDbConnector({dbPath: ':memory:'});
+      let runs = 0;
+      let markFirstRunRead = () => {};
+      const firstRunRead = new Promise<void>((resolve) => {
+        markFirstRunRead = resolve;
+      });
+      let finishFirstRun = () => {};
+      const firstRunGate = new Promise<void>((resolve) => {
+        finishFirstRun = resolve;
+      });
+      // The first run reads its rows before the UPDATE but settles after it,
+      // like a slow SELECT on its own Wasm connection.
+      const query: DuckDbConnector['query'] = (queryStr, options) => {
+        const handle = connector.query(queryStr, options);
+        if (queryStr !== sql || ++runs > 1) return handle;
+        const result = handle.result.then(async (table) => {
+          markFirstRunRead();
+          await firstRunGate;
+          return table;
+        });
+        return Object.assign(result, {
+          result,
+          signal: handle.signal,
+          cancel: handle.cancel,
+        });
+      };
+      const slowStore = createStore<TestStoreState>()((...args) => ({
+        ...createBaseRoomSlice()(...args),
+        ...createDuckDbSlice({connector: {...connector, query}})(...args),
+      }));
+      const {db} = slowStore.getState();
+
+      try {
+        await db.connector.initialize();
+        await connector.query('CREATE TABLE metrics AS SELECT 10 AS val');
+
+        const first = db.executeSql(sql, 1);
+        await firstRunRead;
+        await connector.query('UPDATE metrics SET val = 42');
+        const second = db.executeSql(sql, 2);
+        const sameVersion = db.executeSql(sql, 2);
+        // Let both calls look up the cache while the first run is in flight
+        await new Promise((resolve) => setTimeout(resolve));
+        finishFirstRun();
+
+        const tables = await Promise.all([first, second, sameVersion]);
+        expect(tables.map((t) => t?.getChild('val')?.get(0))).toEqual([
+          10, 42, 42,
+        ]);
+        expect(runs).toBe(2);
+      } finally {
+        finishFirstRun();
+        await db.destroy();
+      }
+    });
   });
 
   describe('sqlSelectToJson', () => {
@@ -1057,6 +1116,411 @@ describe('DuckDbSlice', () => {
       });
 
       expect(exists).toBe(true);
+    });
+  });
+
+  describe('dataVersion', () => {
+    it('starts at 0 and increments on refreshTableSchemas even when schemas are unchanged', async () => {
+      const freshStore = createStore<BaseRoomStoreState & DuckDbSliceState>()(
+        (set, get, api) => ({
+          ...createBaseRoomSlice()(set, get, api),
+          ...createDuckDbSlice({
+            connector: createNodeDuckDbConnector(),
+          })(set, get, api),
+        }),
+      );
+
+      try {
+        expect(freshStore.getState().db.dataVersion).toBe(0);
+
+        const connector = await freshStore.getState().db.getConnector();
+        await connector.query(
+          'CREATE TABLE metrics AS SELECT 1::INT AS id, 10.0::DOUBLE AS val',
+        );
+        await freshStore.getState().db.refreshTableSchemas();
+
+        const versionAfterCreate = freshStore.getState().db.dataVersion;
+        const tablesAfterCreate = freshStore.getState().db.tables;
+        const treesAfterCreate = freshStore.getState().db.schemaTrees;
+        expect(versionAfterCreate).toBe(1);
+
+        // Mutate values while keeping identical schema and row count
+        await connector.query('UPDATE metrics SET val = 42.0');
+        await freshStore.getState().db.refreshTableSchemas();
+
+        expect(freshStore.getState().db.dataVersion).toBe(
+          versionAfterCreate + 1,
+        );
+        // References stay stable when schemas and metadata did not change
+        expect(freshStore.getState().db.tables).toBe(tablesAfterCreate);
+        expect(freshStore.getState().db.schemaTrees).toBe(treesAfterCreate);
+      } finally {
+        await freshStore.getState().db.destroy();
+      }
+    });
+
+    it('does not increment when a refresh fails, and recovers on the next one', async () => {
+      const captured: unknown[] = [];
+      const connector = createNodeDuckDbConnector({dbPath: ':memory:'});
+      let shouldFail = true;
+      const query: DuckDbConnector['query'] = (queryStr, options) => {
+        if (shouldFail) {
+          shouldFail = false;
+          throw new Error('boom');
+        }
+        return connector.query(queryStr, options);
+      };
+      const failOnceStore = createStore<TestStoreState>()((...args) => ({
+        ...createBaseRoomSlice({
+          captureException: (err) => captured.push(err),
+        })(...args),
+        ...createDuckDbSlice({connector: {...connector, query}})(...args),
+      }));
+
+      try {
+        await failOnceStore.getState().db.refreshTableSchemas();
+        expect(captured).toHaveLength(1);
+        expect(failOnceStore.getState().db.dataVersion).toBe(0);
+
+        await failOnceStore.getState().db.refreshTableSchemas();
+        expect(captured).toHaveLength(1);
+        expect(failOnceStore.getState().db.dataVersion).toBe(1);
+      } finally {
+        await failOnceStore.getState().db.destroy();
+      }
+    });
+
+    /** A store whose connector runs `query` in place of the real one. */
+    function createRefreshTestStore(
+      wrapQuery: (connector: DuckDbConnector) => DuckDbConnector['query'],
+    ) {
+      const captured: unknown[] = [];
+      const connector = createNodeDuckDbConnector({dbPath: ':memory:'});
+      const refreshStore = createStore<TestStoreState>()((...args) => ({
+        ...createBaseRoomSlice({
+          captureException: (err) => captured.push(err),
+        })(...args),
+        ...createDuckDbSlice({
+          connector: {...connector, query: wrapQuery(connector)},
+        })(...args),
+      }));
+      return {captured, connector, refreshStore};
+    }
+
+    // Every refresh pass starts with this query.
+    const isRefreshPassStart = (queryStr: string) =>
+      queryStr.includes('current_schema()');
+    const tableNames = (tables: DataTable[]) =>
+      tables.map((t) => t.table.table);
+
+    // One letter per refresh pass: S loads the catalog, F fails. Call k is
+    // made while pass k - 1 is in flight, so it has to wait for pass k.
+    const passOutcomes = [1, 2, 3].flatMap((length) =>
+      Array.from({length: 2 ** length}, (_, bits) =>
+        Array.from({length}, (_, i) => ((bits >> i) & 1 ? 'F' : 'S')).join(''),
+      ),
+    );
+
+    it.each(passOutcomes)(
+      'gives each overlapping call the result of its own pass (%s)',
+      async (outcomes) => {
+        let passes = 0;
+        const calls: Promise<DataTable[]>[] = [];
+        const {captured, connector, refreshStore} = createRefreshTestStore(
+          (real) => (queryStr, options) => {
+            if (calls.length > 0 && isRefreshPassStart(queryStr)) {
+              passes += 1;
+              if (passes < outcomes.length) {
+                calls.push(refreshStore.getState().db.refreshTableSchemas());
+              }
+              if (outcomes[passes - 1] === 'F') throw new Error('boom');
+            }
+            return real.query(queryStr, options);
+          },
+        );
+
+        try {
+          const {db} = refreshStore.getState();
+          await db.getConnector();
+          await connector.query('CREATE TABLE overlap AS SELECT 1::INT AS id');
+
+          calls.push(db.refreshTableSchemas());
+          const results: DataTable[][] = [];
+          for (let i = 0; i < outcomes.length; i++) {
+            results.push(await calls[i]!);
+          }
+
+          const loaded = [...outcomes].filter((o) => o === 'S').length;
+          expect(passes).toBe(outcomes.length);
+          expect(results.map(tableNames)).toEqual(
+            [...outcomes].map((o) => (o === 'S' ? ['overlap'] : [])),
+          );
+          expect(captured).toHaveLength(outcomes.length - loaded);
+          expect(refreshStore.getState().db.dataVersion).toBe(loaded);
+          expect(tableNames(refreshStore.getState().db.tables)).toEqual(
+            loaded > 0 ? ['overlap'] : [],
+          );
+          expect(refreshStore.getState().db.isRefreshingTableSchemas).toBe(
+            false,
+          );
+        } finally {
+          await refreshStore.getState().db.destroy();
+        }
+      },
+    );
+
+    it('shares one pass between the calls made during the same refresh', async () => {
+      let passes = 0;
+      const {connector, refreshStore} = createRefreshTestStore(
+        (real) => (queryStr, options) => {
+          if (isRefreshPassStart(queryStr)) passes += 1;
+          return real.query(queryStr, options);
+        },
+      );
+
+      const refreshing: boolean[] = [];
+      const unsubscribe = refreshStore.subscribe((state, previous) => {
+        if (
+          state.db.isRefreshingTableSchemas !==
+          previous.db.isRefreshingTableSchemas
+        ) {
+          refreshing.push(state.db.isRefreshingTableSchemas);
+        }
+      });
+
+      try {
+        const {db} = refreshStore.getState();
+        await db.getConnector();
+        await connector.query('CREATE TABLE overlap AS SELECT 1::INT AS id');
+
+        const results = await Promise.all([
+          db.refreshTableSchemas(),
+          db.refreshTableSchemas(),
+          db.refreshTableSchemas(),
+        ]);
+
+        expect(passes).toBe(2);
+        // Stays on between the pass in flight and the queued one
+        expect(refreshing).toEqual([true, false]);
+        expect(results.map(tableNames)).toEqual([
+          ['overlap'],
+          ['overlap'],
+          ['overlap'],
+        ]);
+        expect(refreshStore.getState().db.dataVersion).toBe(2);
+      } finally {
+        unsubscribe();
+        await refreshStore.getState().db.destroy();
+      }
+    });
+
+    it('runs a refresh requested from a store listener', async () => {
+      let passes = 0;
+      const {refreshStore} = createRefreshTestStore(
+        (real) => (queryStr, options) => {
+          if (isRefreshPassStart(queryStr)) passes += 1;
+          return real.query(queryStr, options);
+        },
+      );
+      const {db} = refreshStore.getState();
+      let requested: Promise<DataTable[]> | undefined;
+      // The first refresh is still settling when the listener runs.
+      const unsubscribe = refreshStore.subscribe((state, previous) => {
+        if (!requested && state.db.dataVersion !== previous.db.dataVersion) {
+          requested = db.refreshTableSchemas();
+        }
+      });
+
+      try {
+        await db.refreshTableSchemas();
+        await requested;
+
+        expect(passes).toBe(2);
+        expect(refreshStore.getState().db.dataVersion).toBe(2);
+      } finally {
+        unsubscribe();
+        await db.destroy();
+      }
+    });
+
+    it('queues behind the pass in flight for a listener that sees it start', async () => {
+      // dataVersion at the start of each pass: 1 means the pass before it
+      // had already committed, so the two did not run at the same time.
+      const versionAtPassStart: number[] = [];
+      const {refreshStore} = createRefreshTestStore(
+        (real) => (queryStr, options) => {
+          if (isRefreshPassStart(queryStr)) {
+            versionAtPassStart.push(refreshStore.getState().db.dataVersion);
+          }
+          return real.query(queryStr, options);
+        },
+      );
+      const {db} = refreshStore.getState();
+      let requested: Promise<DataTable[]> | undefined;
+      const unsubscribe = refreshStore.subscribe((state) => {
+        if (!requested && state.db.isRefreshingTableSchemas) {
+          requested = db.refreshTableSchemas();
+        }
+      });
+
+      try {
+        await db.refreshTableSchemas();
+        await requested;
+
+        expect(versionAtPassStart).toEqual([0, 1]);
+        expect(refreshStore.getState().db.isRefreshingTableSchemas).toBe(false);
+      } finally {
+        unsubscribe();
+        await db.destroy();
+      }
+    });
+
+    it('lists a table added while a refresh is in flight and keeps it', async () => {
+      let holdCatalog = false;
+      let markCatalogRead = () => {};
+      const catalogRead = new Promise<void>((resolve) => {
+        markCatalogRead = resolve;
+      });
+      let releaseCatalog = () => {};
+      const catalogGate = new Promise<void>((resolve) => {
+        releaseCatalog = resolve;
+      });
+      // The first pass reads the catalog before `added` exists and only gets
+      // the result after addTable() has asked for its own refresh.
+      const {refreshStore} = createRefreshTestStore(
+        (real) => (queryStr, options) => {
+          const handle = real.query(queryStr, options);
+          if (!holdCatalog || isRefreshPassStart(queryStr)) return handle;
+          const result = handle.result.then(async (table) => {
+            markCatalogRead();
+            await catalogGate;
+            return table;
+          });
+          return Object.assign(result, {
+            result,
+            signal: handle.signal,
+            cancel: handle.cancel,
+          });
+        },
+      );
+      const {db} = refreshStore.getState();
+      const hasAdded = () =>
+        tableNames(refreshStore.getState().db.tables).includes('added');
+      const visibility: boolean[] = [];
+      const unsubscribe = refreshStore.subscribe(() => {
+        if (visibility.at(-1) !== hasAdded()) visibility.push(hasAdded());
+      });
+
+      try {
+        await db.getConnector();
+        holdCatalog = true;
+        const refresh = db.refreshTableSchemas();
+        await catalogRead;
+        holdCatalog = false;
+
+        let markRefreshRequested = () => {};
+        const refreshRequested = new Promise<void>((resolve) => {
+          markRefreshRequested = resolve;
+        });
+        refreshStore.setState((state) => ({
+          db: {
+            ...state.db,
+            refreshTableSchemas: () => {
+              markRefreshRequested();
+              return db.refreshTableSchemas();
+            },
+          },
+        }));
+        let addTableSettled = false;
+        const added = db.addTable('added', [{id: 1}]).finally(() => {
+          addTableSettled = true;
+        });
+        await refreshRequested;
+        releaseCatalog();
+        // The pass in flight read the catalog too early to list the table,
+        expect(tableNames(await refresh)).toEqual([]);
+        // so addTable() is still waiting for the pass it asked for.
+        expect(addTableSettled).toBe(false);
+        const table = await added;
+
+        expect(table).toBe(db.findTable('added'));
+        // Listed once, and never taken out again by the earlier pass
+        expect(visibility).toEqual([false, true]);
+      } finally {
+        unsubscribe();
+        releaseCatalog();
+        await db.destroy();
+      }
+    });
+
+    it('resolves addTable() when the refresh fails, without listing the table', async () => {
+      let failRefresh = false;
+      const {captured, refreshStore} = createRefreshTestStore(
+        (real) => (queryStr, options) => {
+          if (failRefresh && isRefreshPassStart(queryStr)) {
+            throw new Error('boom');
+          }
+          return real.query(queryStr, options);
+        },
+      );
+      const {db} = refreshStore.getState();
+
+      try {
+        await db.refreshTableSchemas();
+        failRefresh = true;
+        const table = await db.addTable('added', [{id: 1}]);
+
+        expect(table.table.table).toBe('added');
+        expect(captured).toHaveLength(1);
+        expect(db.findTable('added')).toBeUndefined();
+
+        failRefresh = false;
+        await db.refreshTableSchemas();
+        expect(db.findTable('added')?.columns).toEqual(table.columns);
+      } finally {
+        await db.destroy();
+      }
+    });
+
+    it('runs the refresh when a listener throws as it starts', async () => {
+      const {captured, connector, refreshStore} = createRefreshTestStore(
+        (real) => real.query,
+      );
+      const {db} = refreshStore.getState();
+      const unsubscribe = refreshStore.subscribe((state, previous) => {
+        if (
+          state.db.isRefreshingTableSchemas &&
+          !previous.db.isRefreshingTableSchemas
+        ) {
+          throw new Error('listener');
+        }
+      });
+
+      try {
+        await db.getConnector();
+        await connector.query('CREATE TABLE overlap AS SELECT 1::INT AS id');
+
+        expect(tableNames(await db.refreshTableSchemas())).toEqual(['overlap']);
+        expect(captured).toEqual([new Error('listener')]);
+        expect(refreshStore.getState().db.isRefreshingTableSchemas).toBe(false);
+      } finally {
+        unsubscribe();
+        await db.destroy();
+      }
+    });
+
+    it('reports a refresh as running as soon as it is requested', async () => {
+      const {refreshStore} = createRefreshTestStore((real) => real.query);
+      const {db} = refreshStore.getState();
+
+      try {
+        const refresh = db.refreshTableSchemas();
+        expect(refreshStore.getState().db.isRefreshingTableSchemas).toBe(true);
+        await refresh;
+        expect(refreshStore.getState().db.isRefreshingTableSchemas).toBe(false);
+      } finally {
+        await db.destroy();
+      }
     });
   });
 });

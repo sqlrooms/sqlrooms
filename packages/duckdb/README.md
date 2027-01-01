@@ -77,6 +77,71 @@ function UserList() {
 
 For more information and examples on using the `useSql` hook, see the [useSql API documentation](/api/duckdb/functions/useSql).
 
+### Reacting to Data Updates (`db.dataVersion`)
+
+`db.tables` and `db.schemaTrees` keep their references while the loaded
+metadata is unchanged, and are replaced together when either changes. That
+metadata includes columns and the estimated `rowCount`, but not cell values, so
+an `UPDATE` can leave both unchanged.
+`db.dataVersion` is a monotonic counter that each successful schema refresh
+increments once. A `db.refreshTableSchemas()` call made while a refresh is
+running waits for the next refresh, so it reflects every write made before the
+call; calls made during the same refresh share that next one.
+Pass it as `version` to `useSql()` (or subscribe to it directly) to re-run
+queries whenever table data may have changed:
+
+```tsx
+import {useSql} from '@sqlrooms/duckdb';
+import {useRoomStore} from './store';
+
+function RowCount() {
+  const dataVersion = useRoomStore((state) => state.db.dataVersion);
+  const {data, error} = useSql<{count: number}>({
+    query: 'SELECT COUNT(*)::INT AS count FROM users',
+    version: dataVersion,
+  });
+
+  if (error) return <span>Error: {error.message}</span>;
+  // Previous data stays available while a new version loads
+  if (!data) return <span>Loading...</span>;
+  return <span>{data.getRow(0).count}</span>;
+}
+```
+
+`db.createTableFromQuery()` and direct connector writes do not refresh the
+schemas themselves. Await `db.refreshTableSchemas()` after them, otherwise
+`db.dataVersion` does not change and the queries keep their old results:
+
+```tsx
+const {db} = roomStore.getState();
+
+await db.createTableFromQuery('users', 'SELECT * FROM staged_users');
+await db.refreshTableSchemas();
+
+const connector = await db.getConnector();
+await connector.query('UPDATE users SET active = true');
+await db.refreshTableSchemas();
+```
+
+`db.dataVersion` counts refreshes, not data changes: a refresh with no write,
+such as the one at startup or a manual refresh, also increments it and re-runs
+every query that uses it. Do not write and refresh, or call
+`db.refreshTableSchemas()`, in response to a `db.dataVersion` change; that loops
+forever:
+
+```tsx
+// Never settles: the refresh increments dataVersion and runs the effect again
+useEffect(() => {
+  void (async () => {
+    await db.createTableFromQuery('derived', 'SELECT * FROM users');
+    await db.refreshTableSchemas();
+  })();
+}, [dataVersion]);
+```
+
+Write derived tables where the source data is written, and refresh once after
+the last write.
+
 ### Table visibility and catalog inspection
 
 By default, any database, schema or table whose name starts with `__sqlrooms`
