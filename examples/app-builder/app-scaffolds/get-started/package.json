@@ -9,8 +9,8 @@
     "preview": "vite preview --port 5173"
   },
   "dependencies": {
-    "@sqlrooms/duckdb": "v0.26.0-rc.0",
-    "@sqlrooms/room-store": "v0.26.0-rc.0",
+    "@sqlrooms/duckdb": "0.29.0",
+    "@sqlrooms/room-store": "0.29.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
